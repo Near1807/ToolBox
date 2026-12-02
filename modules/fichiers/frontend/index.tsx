@@ -173,47 +173,62 @@ function LegacyCards(props: { onError: (message: string | null) => void }) {
 
   return (
     <>
-      {data.folders.map((f) => {
-        const size =
-          f.bytes === null
-            ? 'taille en cours de calcul'
-            : `${formatBytes(f.bytes)}, ${f.files} fichier(s)`;
-        return (
-          <Card key={f.path} title="Ancien Coffre gardé ici">
-            <p>
-              Les copies de l’ancien Coffre n’ont pas été effacées : elles sont dans{' '}
-              <code>{f.path}</code> ({size}). ToolBox n’y touche plus.
-            </p>
-            <div className="fichiers-legacy__actions">
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  void run(() => module.api.post('/legacy/folders/open', { path: f.path }))
-                }
-              >
-                Ouvrir le dossier
-              </Button>
-              <Button
-                variant="danger"
-                disabled={f.bytes === null}
-                onClick={() => {
-                  if (
-                    !window.confirm(
-                      `Envoyer « ${f.name} » (${formatBytes(f.bytes)}, ${f.files} fichier(s)) à la Corbeille de Windows ?\n\nVérifie d’abord que tes fichiers sont bien ailleurs (tes dossiers, ta sauvegarde). Tu pourras encore le récupérer depuis la Corbeille tant qu’elle n’est pas vidée.`,
-                    )
-                  )
-                    return;
-                  void run(() =>
-                    module.api.post('/legacy/folders/trash', { path: f.path, confirm: true }),
-                  );
-                }}
-              >
-                Supprimer définitivement…
-              </Button>
-            </div>
-          </Card>
-        );
-      })}
+      {data.folders.length > 0 && (
+        <Card title="Ancien Coffre gardé ici">
+          <p>
+            Les copies de l’ancien Coffre n’ont pas été effacées : elles sont gardées ci-dessous,
+            lisibles sans ToolBox. ToolBox n’y touche plus.
+          </p>
+          <ul className="fichiers-roots__list">
+            {data.folders.map((f) => {
+              const internal = /[\\/]modules[\\/][^\\/]+$/.test(f.path);
+              const size =
+                f.bytes === null
+                  ? 'taille en cours de calcul'
+                  : `${formatBytes(f.bytes)}, ${f.files} fichier(s)`;
+              return (
+                <li key={f.path} className="fichiers-root">
+                  <div className="fichiers-root__main">
+                    <code className="fichiers-root__path">{f.path}</code>
+                    <span className="muted">
+                      {internal ? 'données internes' : 'tes fichiers copiés'} · {size}
+                    </span>
+                  </div>
+                  <div className="fichiers-legacy__actions">
+                    <Button
+                      variant="secondary"
+                      small
+                      onClick={() =>
+                        void run(() => module.api.post('/legacy/folders/open', { path: f.path }))
+                      }
+                    >
+                      Ouvrir le dossier
+                    </Button>
+                    <Button
+                      variant="danger"
+                      small
+                      disabled={f.bytes === null}
+                      onClick={() => {
+                        if (
+                          !window.confirm(
+                            `Envoyer « ${f.path} » (${formatBytes(f.bytes)}, ${f.files} fichier(s)) à la Corbeille de Windows ?\n\nVérifie d’abord que tes fichiers sont bien ailleurs (tes dossiers, ta sauvegarde). Tu pourras encore le récupérer depuis la Corbeille tant qu’elle n’est pas vidée.`,
+                          )
+                        )
+                          return;
+                        void run(() =>
+                          module.api.post('/legacy/folders/trash', { path: f.path, confirm: true }),
+                        );
+                      }}
+                    >
+                      Supprimer définitivement…
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
       {data.disks.map((d) => (
         <Card key={d.id} title={`Ancien disque du Coffre branché : ${d.name}`}>
           <p>
