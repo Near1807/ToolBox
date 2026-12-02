@@ -1,5 +1,7 @@
 # Coffre — cahier des charges
 
+> **Remplacé (v0.52.0, ADR 0069).** Le Coffre est retiré : ToolBox devient une interface sur les vrais dossiers du PC (module « Fichiers »). Ce cahier des charges est gardé pour l’histoire ; il ne décrit plus l’application.
+
 > Référence des sessions du module « Coffre ». **Réécrit en v0.50.0** : le modèle « tout est dossier » remplace celui des v0.45–v0.49. Pourquoi, et ce que l'ancien modèle contenait : ADR 0067.
 > Chaque point porte sa version. Ce qui change ici change dans le même commit que le code.
 

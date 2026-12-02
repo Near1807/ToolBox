@@ -4,6 +4,33 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.52.0] — 2026-12-02
+
+**Fichiers : le socle** (remplace le Coffre). Tout est marqué « Expérimental ». ADR 0069.
+
+### Ajouté
+
+- Module **Fichiers** (section Outils, PC) : ToolBox comme interface sur les vrais dossiers du PC, là où ils sont ; rien n'est jamais déplacé ni copié dans ToolBox. Cette version ne scanne rien encore (v0.52.1).
+- **Réglages › Fichiers › Dossiers scannés** : Documents et Bureau par défaut, là où Windows les met (OneDrive compris) ; Ajouter…, Retirer (avec Annuler), Monter / Descendre. Refusés avec un message clair : dossier inexistant, réseau, sur un disque amovible (le disque externe servira à la sauvegarde), déjà inclus dans un autre ou en contenant un. Un dossier géré par OneDrive est signalé ; rien n'est téléchargé.
+- Carte **« Ancien Coffre gardé ici »** : taille, « Ouvrir le dossier », « Supprimer définitivement… » (Corbeille de Windows, confirmation qui dit la taille).
+- **Ancien disque du Coffre** branché : « Renommer en ToolBox-Coffre-ancien-<date> », seulement après un clic et une confirmation. Un disque sans `ToolBox-Coffre` (le nouveau SSD) n'est jamais écrit ; l'absence de l'ancien disque n'est pas une erreur.
+- Socle : **modules retirés** (`RETIRED_MODULES`, MODULES.md §6) — sauvegarde, puis tables et lignes du socle supprimées en une transaction, sauvegarde restaurée en cas d'échec, dossiers renommés jamais supprimés ; `ctx.files.legacyFolders()`, `ctx.files.knownFolder(name)`.
+
+### Changé
+
+- Clic droit « Ranger dans ToolBox » et « Envoyer vers » : ouvrent la page « Fichiers reçus de Windows », qui dit que le rangement revient en v0.53.1 ; rien n'est fait.
+- Code utile du Coffre déplacé dans Fichiers sans changer son comportement (parcours, exclusions, Git en lecture, copie vérifiée, volumes, extraction du texte, index des fichiers intérieurs, lecteurs, carte, arbre, tâches) ; pas encore branché.
+- L'auto-test du build vérifie la lecture des PDF par Fichiers (au lieu du dépôt dans le Coffre).
+
+### Retiré
+
+- **Le Coffre** (module `coffre`) : dépôt, bibliothèque de copies, disque, archivage, réinitialisation, recherche et écrans. L'étape CI « Coffre sur un vrai volume NTFS » part avec ses tests.
+
+### Données
+
+- Au premier démarrage : sauvegarde `hub-…-avant-retrait-coffre-v0.db`, puis suppression des tables `coffre__*` et des lignes du Coffre dans les tables du socle (exception datée, décidée par Thomas, ADR 0069). Le dossier `%APPDATA%\ToolBox\coffre` (les copies) est **renommé** `coffre-ancien-<date>`, jamais supprimé.
+- Migration 1 de Fichiers : `fichiers__roots` (dossiers scannés), `fichiers__legacy_disks` (disques connus du Coffre, copiés de `coffre__disks` avant le retrait).
+
 ## [0.51.0] — 2026-11-27
 
 Coffre : **projets avancés**. Tout est marqué « Expérimental ». Migration 9 du Coffre (ajouts seulement, sauvegarde de la base avant) ; ADR 0068.

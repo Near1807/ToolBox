@@ -220,7 +220,7 @@ Fermer la fenêtre alors que des tâches tournent (envoi YouTube, rendu) — zon
 
 ### Workers des modules (v0.47.1)
 
-Un module PC peut faire tourner un travail lourd hors du fil du serveur : un fichier `modules/<dossier>/backend/<nom>.worker.ts` est construit par `scripts/esbuild-config.mjs` dans `build/main/workers/<dossier>/<nom>.worker.cjs` (dépaqueté de l'asar), que le module lance avec `worker_threads`. En développement et dans les tests, le module le construit lui-même à la volée (esbuild). Premier usage : la lecture des textes du Coffre.
+Un module PC peut faire tourner un travail lourd hors du fil du serveur : un fichier `modules/<dossier>/backend/<nom>.worker.ts` est construit par `scripts/esbuild-config.mjs` dans `build/main/workers/<dossier>/<nom>.worker.cjs` (dépaqueté de l'asar), que le module lance avec `worker_threads`. En développement et dans les tests, le module le construit lui-même à la volée (esbuild). Premier usage : la lecture des textes du Coffre, déplacée dans Fichiers en v0.52.0 (ADR 0069).
 
 ### Fenêtres de lecture (v0.47.0, ADR 0058)
 
@@ -274,16 +274,16 @@ sequenceDiagram
 
 ## Données
 
-| Donnée                                         | Emplacement (Windows)                                                                                                                                                 |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base SQLite                                    | `%APPDATA%\ToolBox\hub.db` (tables `core__*` du socle, `<module>__*` des modules)                                                                                     |
-| Fichiers des modules                           | `%APPDATA%\ToolBox\modules\<id>\`                                                                                                                                     |
-| Fichiers de l'utilisateur gardés par un module | `%APPDATA%\ToolBox\<id>\` (`ctx.files.libraryDir`, v0.45 : le Coffre, `%APPDATA%\ToolBox\coffre\Cours\…`, lisible sans ToolBox ; ADR 0051)                            |
-| Sauvegardes automatiques                       | `%APPDATA%\ToolBox\backups\` (deux rotations séparées : 10 dernières avant migration, 10 dernières avant suppression via `ctx.db.backup`)                             |
-| Journaux                                       | `%APPDATA%\ToolBox\logs\` (14 jours)                                                                                                                                  |
-| Comptes connectés                              | table `core__accounts` (jetons OAuth chiffrés par safeStorage) ; client OAuth dans `core__settings` (portée `accounts`, secret chiffré)                               |
-| Fichiers générés (vidéos…)                     | dossier de sortie réglable (par défaut `Vidéos\ToolBox\<id>\`), registre `core__outputs` (vérifié au démarrage et à chaque affichage ; suppression vers la Corbeille) |
-| Application                                    | dossier d'installation, en lecture seule                                                                                                                              |
+| Donnée                                         | Emplacement (Windows)                                                                                                                                                                                               |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base SQLite                                    | `%APPDATA%\ToolBox\hub.db` (tables `core__*` du socle, `<module>__*` des modules)                                                                                                                                   |
+| Fichiers des modules                           | `%APPDATA%\ToolBox\modules\<id>\`                                                                                                                                                                                   |
+| Fichiers de l'utilisateur gardés par un module | `%APPDATA%\ToolBox\<id>\` (`ctx.files.libraryDir`, v0.45 : le Coffre, ADR 0051 ; v0.52.0 : Coffre retiré, ses copies gardées dans `%APPDATA%\ToolBox\coffre-ancien-<date>\`, jamais supprimées sans clic, ADR 0069) |
+| Sauvegardes automatiques                       | `%APPDATA%\ToolBox\backups\` (deux rotations séparées : 10 dernières avant migration, 10 dernières avant suppression via `ctx.db.backup`)                                                                           |
+| Journaux                                       | `%APPDATA%\ToolBox\logs\` (14 jours)                                                                                                                                                                                |
+| Comptes connectés                              | table `core__accounts` (jetons OAuth chiffrés par safeStorage) ; client OAuth dans `core__settings` (portée `accounts`, secret chiffré)                                                                             |
+| Fichiers générés (vidéos…)                     | dossier de sortie réglable (par défaut `Vidéos\ToolBox\<id>\`), registre `core__outputs` (vérifié au démarrage et à chaque affichage ; suppression vers la Corbeille)                                               |
+| Application                                    | dossier d'installation, en lecture seule                                                                                                                                                                            |
 
 Rien n'est jamais écrit dans le dossier d'installation. La désinstallation ne supprime pas `%APPDATA%\ToolBox` (`deleteAppDataOnUninstall: false`, vérifié par la CI Windows : `scripts/uninstall-keeps-data.ps1`). La variable `TOOLBOX_USER_DATA_DIR` permet d'utiliser un profil isolé (tests, CI).
 
