@@ -20,9 +20,9 @@ const phoneAppDir = path.join(root, 'mobile', 'app', 'src');
  */
 export const PC_ONLY_MODULES = [
   'assistant',
-  // v0.45.0: keeps the user's files and opens their applications (PC only, ADR 0052).
-  'coffre',
   'custom-reels',
+  // v0.52.0: the real folders of THIS PC, opens their applications (PC only, ADR 0069).
+  'fichiers',
   'instagram-video',
   'master-analysis',
   'music-library',

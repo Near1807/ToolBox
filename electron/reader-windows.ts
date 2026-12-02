@@ -69,7 +69,7 @@ export function initReaderWindows(url: string, preloadPath: string): void {
   preload = preloadPath;
 }
 
-/** Opens `route` (« /m/coffre/lire/<id> ») in a new reading window. */
+/** Opens `route` (« /m/fichiers/lire/<id> ») in a new reading window. */
 export function openReaderWindow(route: string, title: string): void {
   if (!appUrl || !preload) return;
   if (!/^\/m\/[a-z0-9-]+\/[\w\-/%.?=&]*$/i.test(route)) return;

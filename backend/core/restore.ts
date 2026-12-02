@@ -1,6 +1,6 @@
 // v0.47.0 (Expérimental): restore ToolBox from a copy of its database (ADR
-// 0063) — an automatic backup, or a copy chosen by Thomas (the Coffre's disk
-// keeps one in ToolBox-Coffre/_ToolBox/Base/hub.db).
+// 0063) — an automatic backup, or a copy chosen by Thomas (the retired
+// Coffre's old disk keeps one in ToolBox-Coffre/_ToolBox/Base/hub.db).
 //   1. Preview (read only): when, the app version that wrote it, its modules
 //      and how many elements each has. A base written by a NEWER ToolBox (a
 //      migration this app does not know, or a higher app version) is refused.

@@ -966,7 +966,7 @@ export function useChartGradient(
 }
 
 /**
- * v0.47.0: an extract of the search (Ctrl+K, the Coffre): the found words,
+ * v0.47.0: an extract of the search (Ctrl+K): the found words,
  * between U+0001 and U+0002 (SEARCH_MARK_OPEN / SEARCH_MARK_CLOSE of the
  * contract), are shown in <mark>. Plain text otherwise (never HTML).
  */

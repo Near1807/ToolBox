@@ -126,7 +126,26 @@ export interface Migration {
   up: string | ((db: MigrationDatabase) => void);
 }
 
+/**
+ * v0.50.0: thrown by a migration whose data is not ready for it (e.g. it needs
+ * the module's data emptied first). Nothing is changed (the migration's
+ * transaction is rolled back, the database restored); the module is NOT loaded
+ * at this start, with this message, but stays enabled: the migration is tried
+ * again at the next start.
+ */
+export class MigrationRefusal extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'MigrationRefusal';
+  }
+}
+
 export interface MigrationDatabase {
+  /**
+   * v0.50.0: the folder of the user's files this module keeps (ModuleFiles.libraryDir,
+   * PC only; undefined on the phone). Read only: a migration never writes files.
+   */
+  readonly libraryDir?: string;
   exec(sql: string): void;
   prepare(sql: string): Statement;
   /** Full table name for this module, e.g. table('tracks') → "music_library__tracks". */
@@ -232,7 +251,7 @@ export interface ModuleDatabase {
   /**
    * v0.46.0 (PC, absent on the phone): writes a consistent copy of the WHOLE
    * database (SQLite's own copy, never a copy of the open file) to `file`,
-   * an absolute path the module chose (the Coffre's disk: write it under a
+   * an absolute path the module chose (an external disk: write it under a
    * temporary name, then rename it). Replaces `file` if it exists.
    */
   snapshotTo?(file: string): void;
@@ -498,9 +517,26 @@ export interface ModuleFiles {
   /**
    * Sends a file of the module's data folder (dataDir) to the Recycle Bin,
    * after a deletion the user asked for (e.g. a recipe image replaced or
-   * removed). Refuses any path outside dataDir; a missing file is no error.
+   * removed). v0.49.0: also a file or folder of libraryDir (the user's files
+   * the module keeps). Refuses any other path and these folders themselves;
+   * a missing file is no error. v0.52.0: also exactly one of legacyFolders()
+   * (sent whole to the Recycle Bin, after the user confirmed).
    */
   trash(path: string): Promise<void>;
+  /**
+   * v0.52.0 (PC, ADR 0069): the folders a RETIRED module left to this one (its
+   * successor): renamed « <id>-ancien-<date> » by the core, never deleted;
+   * those that still exist. The module shows them; only the user sends one to
+   * the Recycle Bin (trash). Empty for any other module.
+   */
+  legacyFolders(): string[];
+  /**
+   * v0.52.0 (PC): a folder Windows knows for the user — `documents`,
+   * `desktop`, `downloads` — where Windows says it is (redirected to OneDrive
+   * included); outside the desktop app, under the user's home folder. Null
+   * when Windows gives none.
+   */
+  knownFolder(name: 'documents' | 'desktop' | 'downloads'): string | null;
   /**
    * The whole content of a file: one of the module's data, or one the user
    * picked (a path from the file dialog). Throws when it cannot be read.
@@ -538,7 +574,7 @@ export interface ModuleFiles {
   /**
    * v0.46.0 (PC, absent on the phone): lets mediaUrl serve the files of a
    * folder OUTSIDE ToolBox's own folders — an external disk the user chose
-   * (the Coffre's disk). Returns the function that withdraws it. The module
+   * (an external disk). Returns the function that withdraws it. The module
    * registers only a folder the user chose, and withdraws it when the folder
    * goes away (disk unplugged).
    */
@@ -795,6 +831,32 @@ export interface JobInfo {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
+  /** v0.49.0: what the job reports beyond a fraction (counts, current item, errors), or null. */
+  details: JobDetails | null;
+}
+
+/**
+ * v0.49.0 (MODULES.md §5.6 bis): the detail of a background task — « 1 234 /
+ * 5 000 fichiers », what it works on now, the time left, every item that
+ * failed with its reason (« Réessayer ceux-là »).
+ */
+export interface JobDetails {
+  done: number | null;
+  total: number | null;
+  /** The unit, plural (« fichiers »). */
+  unit: string | null;
+  /** What is being worked on now (a file name), or null. */
+  current: string | null;
+  /** Seconds left, estimated by the hub from the progress so far, or null. */
+  etaSeconds: number | null;
+  /** The items that failed and why (the first 500). */
+  errors: { item: string; reason: string }[];
+  /** Every item that failed (more than kept above, possibly). */
+  errorCount: number;
+  /** « Réessayer ceux-là » is possible (the job type declares retry). */
+  retryable: boolean;
+  /** Re-queued at a start after ToolBox closed while it ran (resumable job). */
+  resumed: boolean;
 }
 
 export interface JobRunContext<TInput> {
@@ -804,12 +866,41 @@ export interface JobRunContext<TInput> {
   readonly signal: AbortSignal;
   /** Reports progress (0..1) and an optional French status message. */
   progress(fraction: number | null, message?: string): void;
+  /**
+   * v0.49.0: reports « done / total unit » and the item being worked on; the
+   * fraction and the time left follow. `total` null: unknown yet.
+   */
+  step(
+    done: number,
+    total: number | null,
+    options?: { unit?: string; current?: string | null },
+  ): void;
+  /** v0.49.0: one item failed (it stays where it was): listed in the report, never silent. */
+  problem(item: string, reason: string): void;
+  /**
+   * v0.49.0: what a resumable job saved last (checkpoint), given back when it
+   * is resumed after a restart; null the first time.
+   */
+  readonly state: unknown;
+  /** v0.49.0: saves where the job is (resumable jobs): kept across a restart. */
+  checkpoint(state: unknown): void;
   readonly logger: ModuleLogger;
 }
 
 export interface JobDefinitionOptions {
   /** How many jobs of this type may run at the same time (default 1). */
   concurrency?: number;
+  /**
+   * v0.49.0: queued again at the next start when ToolBox closed while it ran
+   * (its last checkpoint in `state`). Otherwise it is « interrompue » with
+   * what it had done.
+   */
+  resumable?: boolean;
+  /**
+   * v0.49.0: « Réessayer ceux-là » — the input of a new job for the items
+   * that failed (null: nothing to retry).
+   */
+  retry?: (input: unknown, errors: { item: string; reason: string }[], result: unknown) => unknown;
 }
 
 export interface ModuleJobs {
@@ -958,7 +1049,7 @@ export interface SearchResult {
   hint?: string;
   /** An icon of the SDK (« file », « folder »…); the module's own by default. */
   icon?: string;
-  /** UI route that opens the result (« /m/coffre/voir/<id>?page=3&q=mot »). */
+  /** UI route that opens the result (« /m/fichiers/voir/<id>?page=3&q=mot »). */
   open: string;
 }
 
@@ -1253,7 +1344,7 @@ export interface ModuleUi {
    */
   setOverlay(visible: boolean): void;
   /**
-   * v0.47.0: opens one of the module's routes (« /m/coffre/lire/<id> ») in a
+   * v0.47.0: opens one of the module's routes (« /m/fichiers/lire/<id> ») in a
    * window of its own, without the ToolBox interface (Alt+Tab, several at
    * once, F11; ADR 0058). Returns false where there is no such window (the
    * phone, the tests without a desktop host).

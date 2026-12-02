@@ -222,7 +222,7 @@ export default defineBackendModule({
 
     const categories = registerCategories(ctx, store);
     registerImports(ctx, store, categories);
-    // v0.45.0: the courses of the imported timetables, read only (the Coffre recognises them).
+    // v0.45.0: the courses of the imported timetables, read only (a module recognises them in file names).
     ctx.services.provide<AgendaService>('agenda', {
       courses: () =>
         coursesOf(
@@ -233,7 +233,7 @@ export default defineBackendModule({
             .all() as ImportedRow[],
           localNow(),
         ),
-      // v0.47.0: « Maintenant » of the Coffre — the slots around now only (read only).
+      // v0.47.0: « Maintenant » (first used by the retired Coffre) — the slots around now only (read only).
       coursesNow: (withinMinutes) => {
         const now = localNow();
         const within = Math.max(0, Math.min(180, withinMinutes));

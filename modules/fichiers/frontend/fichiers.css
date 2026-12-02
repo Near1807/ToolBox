@@ -1,0 +1,888 @@
+/* v0.52.0 (moved from the Coffre, ADR 0069): the styles of the moved components
+   (readers, map, tree, background tasks, downloads), theme tokens only. */
+
+/* Sections and dashboard */
+.fichiers-h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  color: var(--text-2);
+  text-transform: uppercase;
+}
+
+.fichiers-panel {
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--elev-raised);
+}
+
+/* Previews in cards */
+.fichiers-reader-icon,
+.fichiers-reader-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  color: var(--text-3);
+}
+
+.fichiers-reader-icon svg {
+  width: 36px;
+  height: 36px;
+}
+
+.fichiers-reader-none svg {
+  width: 64px;
+  height: 64px;
+}
+
+.fichiers-reader-thumb-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fichiers-reader-thumb-pdf {
+  display: block;
+  width: 100% !important;
+  height: auto;
+  background: var(--media-bg);
+}
+
+.fichiers-reader-thumb-text,
+.fichiers-reader-thumb-md {
+  margin: 0;
+  padding: 8px 10px;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  line-height: 1.35;
+  color: var(--text-2);
+  white-space: pre;
+}
+
+.fichiers-reader-thumb-md {
+  font-family: inherit;
+  white-space: normal;
+}
+
+.fichiers-reader-thumb-md * {
+  margin: 0 0 4px;
+  padding: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.fichiers-reader-thumb-md :is(h1, h2, h3) {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.fichiers-reader-thumb-md ul {
+  padding-left: 12px;
+}
+
+.fichiers-reader-thumb-frame {
+  width: 200%;
+  height: 200%;
+  transform: scale(0.5);
+  transform-origin: 0 0;
+  border: 0;
+  pointer-events: none;
+  background: var(--media-bg);
+}
+
+/* Full readers */
+.fichiers-reader-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+  margin: auto;
+  cursor: zoom-in;
+}
+
+/* v0.47.0: the image with its zoom. */
+.fichiers-reader-image-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.fichiers-reader-image-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.fichiers-reader-image-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.fichiers-reader-image-view--zoomed {
+  overflow: auto;
+}
+
+.fichiers-reader-image-view--zoomed .fichiers-reader-image {
+  cursor: zoom-out;
+  margin: 0;
+}
+
+.fichiers-reader-video {
+  max-width: 100%;
+  max-height: 100%;
+  display: block;
+  margin: auto;
+  background: var(--media-bg);
+}
+
+.fichiers-reader-audio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin: auto;
+  color: var(--text-3);
+}
+
+.fichiers-reader-audio svg {
+  width: 64px;
+  height: 64px;
+}
+
+.fichiers-reader-text,
+.fichiers-reader-code {
+  margin: 0;
+  padding: 16px 18px;
+  width: 100%;
+  min-height: 100%;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  white-space: pre;
+  tab-size: 4;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.fichiers-reader-markdown {
+  padding: 18px 26px;
+  max-width: 860px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+
+.fichiers-reader-markdown pre,
+.fichiers-reader-markdown code {
+  font-family: var(--font-mono);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+}
+
+.fichiers-reader-markdown pre {
+  padding: 10px 12px;
+  overflow: auto;
+}
+
+.fichiers-reader-markdown a {
+  color: var(--accent);
+  cursor: default;
+}
+
+.fichiers-reader-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--media-bg);
+}
+
+.fichiers-reader-pdf-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+}
+
+.fichiers-reader-pdf {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  width: 100%;
+}
+
+/* v0.47.0: one page (drawn when seen), its text layer above (selectable, the words marked). */
+.fichiers-reader-pdf__page {
+  position: relative;
+  flex: none;
+  box-shadow: var(--elev-raised);
+  background: var(--media-bg);
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+
+.fichiers-reader-pdf__page canvas {
+  display: block;
+}
+
+.fichiers-reader-pdf__page .textLayer {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  transform-origin: 0 0;
+  forced-color-adjust: none;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.fichiers-reader-pdf__page .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+
+.fichiers-reader-pdf__page .textLayer > :not(.markedContent),
+.fichiers-reader-pdf__page .textLayer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.fichiers-reader-pdf__page .textLayer .markedContent {
+  display: contents;
+}
+
+.fichiers-reader-pdf__page .textLayer ::selection {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.fichiers-reader-pdf__page .textLayer mark.fichiers-hit {
+  color: transparent;
+  background: color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
+.fichiers-reader-pdf__page .textLayer mark.fichiers-hit--current {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.fichiers-reader-pdf__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.fichiers-reader-pdf__goto,
+.fichiers-reader-pdf__zoom,
+.fichiers-reader-pdf__find {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fichiers-reader-pdf__goto .input {
+  width: 4.5em;
+  text-align: right;
+}
+
+.fichiers-reader-pdf__pct {
+  min-width: 3.5em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.fichiers-reader-pdf__find {
+  margin-left: auto;
+}
+
+.fichiers-reader-pdf__find .input {
+  width: 16em;
+}
+
+.fichiers-reader-pdf__count {
+  font-variant-numeric: tabular-nums;
+}
+
+/* v0.47.0: a search's words in the text readers. */
+mark.fichiers-hit {
+  background: color-mix(in srgb, var(--warning) 40%, transparent);
+  color: inherit;
+  border-radius: 2px;
+}
+
+mark.fichiers-hit--current {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* v0.47.0: code with its line numbers. */
+.fichiers-reader-lines {
+  display: flex;
+  width: 100%;
+  min-height: 100%;
+  background: var(--surface-2);
+}
+
+.fichiers-reader-lines .fichiers-reader-code {
+  flex: 1;
+  min-width: 0;
+}
+
+.fichiers-reader-lines__numbers {
+  margin: 0;
+  padding: 16px 8px 16px 14px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: right;
+  color: var(--text-3);
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  user-select: none;
+}
+
+/* v0.47.0: a Markdown's table of contents (reading window). */
+.fichiers-reader-md-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) 1fr;
+  width: 100%;
+  min-height: 0;
+}
+
+.fichiers-reader-toc {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  max-height: 100vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 10px;
+  border-right: 1px solid var(--border);
+}
+
+.fichiers-reader-toc__title {
+  padding: 0 8px 6px;
+}
+
+.fichiers-reader-toc__item {
+  border: 0;
+  background: none;
+  text-align: left;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.fichiers-reader-toc__item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.fichiers-reader-error,
+.fichiers-reader-wait {
+  margin: auto;
+  padding: 16px;
+}
+
+.fichiers-reader-error {
+  color: var(--danger);
+}
+
+/* Modal windows (rangement, question) */
+.fichiers-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--overlay);
+}
+
+.fichiers-modal__box {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-solid);
+  box-shadow: var(--elev-modal);
+}
+
+.fichiers-picker__empty {
+  color: var(--text-3);
+  font-size: 0.8rem;
+}
+
+.fichiers-picker__empty {
+  padding: 6px 8px;
+}
+
+/* Folder page, filters, list */
+.fichiers-folder {
+  position: relative;
+}
+
+.fichiers-linklike {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fichiers-update__progress {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.fichiers-update__message {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.fichiers-reader-pdf__zoom .icon-button,
+.fichiers-reader-image-tools .icon-button {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.fichiers-downloads__list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+
+.fichiers-downloads__list li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fichiers-downloads__actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.fichiers-existing {
+  max-width: 560px;
+}
+
+.fichiers-existing__list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.fichiers-existing__list li {
+  padding: 3px 0;
+}
+
+.fichiers-existing__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.fichiers-map {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.fichiers-map__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.fichiers-map__search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+
+.fichiers-map__search .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.fichiers-map__tools {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.fichiers-map__minus {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  background: currentcolor;
+  vertical-align: middle;
+}
+
+.fichiers-map__svg {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.fichiers-map__svg:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.fichiers-map__svg.is-dragging {
+  cursor: grabbing;
+}
+
+.fichiers-map__edges line {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.fichiers-map__edges line.is-lit {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.fichiers-map__root circle {
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.fichiers-map__root text,
+.fichiers-map__label {
+  fill: var(--text);
+  font-size: 13px;
+  font-family: var(--font-sans);
+  paint-order: stroke;
+  stroke: var(--surface-solid);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.fichiers-map__root.is-target circle {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.fichiers-map__node {
+  cursor: pointer;
+  outline: none;
+}
+
+.fichiers-map__dot {
+  fill: var(--node-color);
+  fill-opacity: 0.85;
+  stroke: var(--surface-solid);
+  stroke-width: 2;
+}
+
+.fichiers-map__node:hover .fichiers-map__dot,
+.fichiers-map__node:focus-visible .fichiers-map__dot {
+  stroke: var(--text);
+}
+
+.fichiers-map__node.is-lit .fichiers-map__dot {
+  stroke: var(--accent);
+  stroke-width: 4;
+}
+
+.fichiers-map__node.is-lit .fichiers-map__label {
+  font-weight: 700;
+}
+
+.fichiers-map__node.is-target .fichiers-map__dot {
+  stroke: var(--accent);
+  stroke-width: 5;
+  stroke-dasharray: 4 3;
+}
+
+.fichiers-map__node.is-dragging {
+  opacity: 0.4;
+}
+
+.fichiers-map__ghost {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.fichiers-map__fresh {
+  fill: var(--accent);
+  stroke: var(--surface-solid);
+  stroke-width: 1.5;
+}
+
+.fichiers-map__pending {
+  fill: var(--warning);
+  stroke: var(--surface-solid);
+  stroke-width: 1.5;
+}
+
+.fichiers-map__info {
+  margin: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+  min-height: 1.6em;
+}
+
+.fichiers-tree {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding: 8px;
+}
+
+.fichiers-tree__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px 6px;
+}
+
+.fichiers-tree__head .fichiers-h2 {
+  margin: 0;
+}
+
+.fichiers-tree__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 420px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+}
+
+.fichiers-tree__list.is-target {
+  outline: 2px dashed var(--accent);
+}
+
+.fichiers-tree__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  outline: none;
+}
+
+.fichiers-tree__row:hover {
+  background: var(--surface-hover);
+}
+
+.fichiers-tree__row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.fichiers-tree__row.is-current {
+  background: var(--accent-soft);
+}
+
+.fichiers-tree__row.is-target {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.fichiers-tree__twisty {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  flex: none;
+}
+
+.fichiers-tree__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.fichiers-tree__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fichiers-tree__fresh {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+.fichiers-tree__count {
+  color: var(--text-3);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* v0.49.0: the module's tasks (Expérimental) */
+.fichiers-tasks {
+  max-width: 1180px;
+  padding: 10px 36px 0;
+  display: grid;
+  gap: 8px;
+}
+
+.fichiers-tasks:empty {
+  display: none;
+}
+
+.fichiers-tasks__reading {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* v0.50.0 (ADR 0067): « tout est dossier » — badges, folder header, default
+   labels, named sets, the inside of a Fin de route / Projet, À ranger. */
+.fichiers-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  font-size: 0.72rem;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.fichiers-kind--project {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.fichiers-map__badge {
+  fill: none;
+  stroke: var(--text-3);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.fichiers-map__node.is-project .fichiers-map__dot {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.fichiers-map__node.is-end .fichiers-map__dot {
+  stroke: var(--text-3);
+  stroke-width: 2;
+}
+
+/* v0.52.0: scanned folders (Réglages › Fichiers and the page), old Coffre. */
+.fichiers-roots {
+  display: grid;
+  gap: var(--space-3, 12px);
+}
+.fichiers-roots__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.fichiers-root {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 6px);
+}
+.fichiers-root__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.fichiers-root__path {
+  overflow-wrap: anywhere;
+}
+.fichiers-root__actions,
+.fichiers-legacy__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

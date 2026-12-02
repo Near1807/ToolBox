@@ -1,6 +1,6 @@
 // v0.47.0 (Expérimental): the hub's search — Ctrl+K anywhere (MODULES.md
 // §5.18, ADR 0057). The tools (the navigation's search, as before) and the
-// results of every module that provides a search (the Coffre: its elements,
+// results of every module that provides a search (e.g. « Fichiers »: its elements,
 // their page, the word marked). Results while typing, asked from the server;
 // ↑ ↓ to move, Entrée to open, Échap to close. Read only: opening a result is
 // only going to a page.

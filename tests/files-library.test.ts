@@ -19,7 +19,7 @@ describe('ctx.files: the user files kept by a module', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'toolbox-lib-'));
     const opened: string[] = [];
     const files = createModuleFiles({
-      moduleId: 'coffre',
+      moduleId: 'kept',
       modulesDataDir: path.join(root, 'modules'),
       assetsDir: path.join(root, 'assets'),
       getOutputRoot: () => path.join(root, 'out'),
@@ -31,9 +31,9 @@ describe('ctx.files: the user files kept by a module', () => {
 
   it('the library is <userData>/<id>/, beside the modules’ data; nothing outside it', () => {
     const { root, files } = setup();
-    expect(files.libraryDir).toBe(path.join(root, 'coffre'));
+    expect(files.libraryDir).toBe(path.join(root, 'kept'));
     expect(files.libraryPath('Cours', 'Thermo', 'a.pdf')).toBe(
-      path.join(root, 'coffre', 'Cours', 'Thermo', 'a.pdf'),
+      path.join(root, 'kept', 'Cours', 'Thermo', 'a.pdf'),
     );
     expect(() => files.libraryPath('..', 'hub.db')).toThrow();
   });

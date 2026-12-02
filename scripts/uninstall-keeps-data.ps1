@@ -1,5 +1,5 @@
-# v0.45.0: the user's data survives uninstalling ToolBox (the Coffre keeps
-# Thomas's files in %APPDATA%\ToolBox\coffre). Run by the Windows CI after
+# v0.45.0: the user's data survives uninstalling ToolBox (v0.52.0:
+# the old Coffre's copies, set aside in %APPDATA%\ToolBox\coffre-ancien-<date>). Run by the Windows CI after
 # `npm run dist:win`: silent install (per user), a marker file in the data
 # folder, silent uninstall, then the marker must still be there.
 # v0.47.0: also « Ranger dans ToolBox » (right click, HKCU) and « Envoyer vers »:
@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\ToolBox'
 $dataDir = Join-Path $env:APPDATA 'ToolBox'
-$marker = Join-Path $dataDir 'coffre\Cours\marqueur-desinstallation.txt'
+$marker = Join-Path $dataDir 'fichiers\Test\marqueur-desinstallation.txt'
 $content = "garde-moi $(Get-Date -Format o)"
 
 function Wait-Until([scriptblock]$Condition, [string]$What) {
@@ -62,6 +62,6 @@ Write-Host "OK : clic droit et « Envoyer vers » retirés par la désinstallati
 if (-not (Test-Path $marker)) { throw "ÉCHEC : la désinstallation a effacé les données ($marker)" }
 $read = (Get-Content -Path $marker -Raw -Encoding utf8).Trim()
 if ($read -ne $content) { throw "ÉCHEC : le marqueur a changé ($read)" }
-Write-Host "OK : après désinstallation, le dossier de données et le Coffre sont intacts ($dataDir)."
+Write-Host "OK : après désinstallation, le dossier de données et ses fichiers sont intacts ($dataDir)."
 
-Remove-Item -Recurse -Force (Join-Path $dataDir 'coffre\Cours\marqueur-desinstallation.txt')
+Remove-Item -Recurse -Force $marker

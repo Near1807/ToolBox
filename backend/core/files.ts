@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type { ModuleFiles } from '../../packages/sdk/backend';
 import { isRunnable, mountsDisk, parseZoneIdentifier } from '../../packages/sdk/core';
@@ -28,6 +29,8 @@ export function createModuleFiles(options: {
   mediaUrl: (filePath: string) => string;
   /** v0.46.0: an external folder the UI may show (ctx.files.allowMediaRoot). */
   allowMediaRoot?: (dir: string) => () => void;
+  /** v0.52.0: the folders retired modules left to this one (ModuleFiles.legacyFolders). */
+  legacyFolders?: () => string[];
 }): ModuleFiles {
   const dataDir = path.join(options.modulesDataDir, options.moduleId);
   mkdirSync(dataDir, { recursive: true });
@@ -81,11 +84,34 @@ export function createModuleFiles(options: {
       writeFileSync(target, data);
       return target;
     },
+    legacyFolders: () => options.legacyFolders?.() ?? [],
+    knownFolder: (name) => {
+      const given = options.host.knownFolder?.(name);
+      if (given !== undefined) return given;
+      const folder = { documents: 'Documents', desktop: 'Desktop', downloads: 'Downloads' }[name];
+      return path.join(os.homedir(), folder);
+    },
     trash: async (target) => {
-      // Only a file of this module's own data folder.
-      const inside = safeJoin(dataDir, path.relative(dataDir, path.resolve(target)));
-      if (inside === path.resolve(dataDir))
-        throw new Error('Refus : le dossier du module lui-même');
+      // Only a file of this module's own data folder, or (v0.49.0) of the user's files it
+      // keeps (libraryDir) — never one of these folders themselves. v0.52.0: or exactly a
+      // folder a retired module left to it (legacyFolders), after Thomas confirmed.
+      const resolved = path.resolve(target);
+      if (options.legacyFolders?.().some((f) => path.resolve(f) === resolved)) {
+        await options.host.trashItem(resolved);
+        return;
+      }
+      let library: string | null;
+      try {
+        library = path.resolve(libraryDir());
+      } catch {
+        library = null; // a reserved module name: no library folder
+      }
+      const base =
+        library && (resolved === library || resolved.startsWith(library + path.sep))
+          ? library
+          : dataDir;
+      const inside = safeJoin(base, path.relative(base, resolved));
+      if (inside === path.resolve(base)) throw new Error('Refus : le dossier du module lui-même');
       if (existsSync(inside)) await options.host.trashItem(inside);
     },
     readFile: (target) => readFileSync(target),

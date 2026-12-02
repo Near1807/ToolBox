@@ -2,6 +2,9 @@ import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+/** v0.52.0: the user's folders Windows knows (HostAdapter.knownFolder). */
+export type KnownFolder = 'documents' | 'desktop' | 'downloads';
+
 /** A key going down or up, from the system-wide keyboard hook. */
 export interface HostKeyEvent {
   type: 'down' | 'up';
@@ -37,6 +40,12 @@ export interface HostAdapter {
   }): Promise<string | null>;
   /** Default root for generated files (e.g. the user's Videos folder). */
   getDefaultOutputRoot(): string;
+  /**
+   * v0.52.0: a folder Windows knows for the user (Documents, Bureau,
+   * Téléchargements), as Windows gives it — redirected (OneDrive) included.
+   * Absent outside the desktop app (the user's home folder is used then).
+   */
+  knownFolder?(name: KnownFolder): string | null;
   /** Restarts the whole application. */
   relaunch(): void;
   /** Opens a web page in the user's default browser (OAuth consent, YouTube Studio…). */

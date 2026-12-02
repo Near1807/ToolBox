@@ -1,5 +1,5 @@
 // v0.45.0: the courses of the imported timetables, for the Agenda's service
-// `agenda.courses()` (read only): the Coffre recognises a course in a file's
+// `agenda.courses()` (read only): a module recognises a course in a file's
 // name and shows its code, teachers and next slot. Pure (tested).
 import type { AgendaCourse, AgendaCourseNow } from '../contract';
 import { describeEvent } from './import-item';

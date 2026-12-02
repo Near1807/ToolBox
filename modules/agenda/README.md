@@ -236,5 +236,5 @@ Rappels et notifications (consultation seulement). Abonnement à une URL ICS (pr
 
 ## Service `agenda` (lecture seule)
 
-- `courses()` (v0.45.0) : les cours des horaires importés (nom, code, profs, prochain créneau), pour le Coffre.
-- `coursesNow(withinMinutes)` (v0.47.0, facultatif dans le contrat) : les créneaux de cours importés **en cours** ou qui commencent dans les `withinMinutes` minutes (180 au plus), celui en cours d'abord (« Maintenant » du Coffre, ADR 0062). Rien n'est écrit. Calcul pur : `coursesNow` (`shared/courses.ts`).
+- `courses()` (v0.45.0) : les cours des horaires importés (nom, code, profs, prochain créneau), pour qui en a besoin (le Coffre, retiré en v0.52.0, ADR 0069 ; « Fichiers » plus tard).
+- `coursesNow(withinMinutes)` (v0.47.0, facultatif dans le contrat) : les créneaux de cours importés **en cours** ou qui commencent dans les `withinMinutes` minutes (180 au plus), celui en cours d'abord (« Maintenant » de l’ancien Coffre, ADR 0062 ; retiré en v0.52.0). Rien n'est écrit. Calcul pur : `coursesNow` (`shared/courses.ts`).

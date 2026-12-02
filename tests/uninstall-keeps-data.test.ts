@@ -1,5 +1,5 @@
-// v0.45.0: uninstalling ToolBox never deletes the user's data (the Coffre keeps
-// Thomas's files there). The installer's setting, and the Windows CI step that
+// v0.45.0: uninstalling ToolBox never deletes the user's data (the old Coffre's
+// copies are kept there, ADR 0069). The installer's setting, and the Windows CI step that
 // really installs, writes a marker, uninstalls and checks it (scripts/uninstall-keeps-data.ps1).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -13,11 +13,11 @@ describe('désinstallation : les données restent', () => {
     expect(read('electron-builder.yml')).toMatch(/^\s*deleteAppDataOnUninstall:\s*false\s*$/m);
   });
 
-  it('la CI Windows installe, désinstalle et vérifie un fichier du Coffre', () => {
+  it('la CI Windows installe, désinstalle et vérifie un fichier des données', () => {
     const workflow = read('.github/workflows/build-windows.yml');
     expect(workflow).toContain('scripts/uninstall-keeps-data.ps1');
     const script = read('scripts/uninstall-keeps-data.ps1');
-    expect(script).toContain("'coffre\\Cours\\marqueur-desinstallation.txt'");
+    expect(script).toContain("'fichiers\\Test\\marqueur-desinstallation.txt'");
     expect(script).toMatch(/ÉCHEC : la désinstallation a effacé les données/);
   });
 });

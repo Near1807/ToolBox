@@ -35,9 +35,9 @@ export function WindowsCard() {
       >
         <p className="muted">
           « Ranger dans ToolBox » dans le clic droit de l’explorateur (fichiers et dossiers) et dans
-          « Envoyer vers » : la fenêtre de rangement du Coffre s’ouvre avec ces fichiers (plusieurs
-          fichiers : une seule fenêtre). Rien n’est rangé sans ton clic. Ajouté à l’installation,
-          retiré à la désinstallation.
+          « Envoyer vers » : la page Fichiers s’ouvre avec ces fichiers (plusieurs fichiers : une
+          seule fenêtre). Le rangement lui-même revient dans une prochaine version : pour l’instant,
+          rien n’est fait. Ajouté à l’installation, retiré à la désinstallation.
         </p>
         <p>
           Clic droit : <strong>{s.menu ? 'présent' : 'absent'}</strong> · Envoyer vers :{' '}

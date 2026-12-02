@@ -4,6 +4,123 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.52.0] — 2026-12-02
+
+**Fichiers : le socle** (remplace le Coffre). Tout est marqué « Expérimental ». ADR 0069.
+
+### Ajouté
+
+- Module **Fichiers** (section Outils, PC) : ToolBox comme interface sur les vrais dossiers du PC, là où ils sont ; rien n'est jamais déplacé ni copié dans ToolBox. Cette version ne scanne rien encore (v0.52.1).
+- **Réglages › Fichiers › Dossiers scannés** : Documents et Bureau par défaut, là où Windows les met (OneDrive compris) ; Ajouter…, Retirer (avec Annuler), Monter / Descendre. Refusés avec un message clair : dossier inexistant, réseau, sur un disque amovible (le disque externe servira à la sauvegarde), déjà inclus dans un autre ou en contenant un. Un dossier géré par OneDrive est signalé ; rien n'est téléchargé.
+- Carte **« Ancien Coffre gardé ici »** : taille, « Ouvrir le dossier », « Supprimer définitivement… » (Corbeille de Windows, confirmation qui dit la taille).
+- **Ancien disque du Coffre** branché : « Renommer en ToolBox-Coffre-ancien-<date> », seulement après un clic et une confirmation. Un disque sans `ToolBox-Coffre` (le nouveau SSD) n'est jamais écrit ; l'absence de l'ancien disque n'est pas une erreur.
+- Socle : **modules retirés** (`RETIRED_MODULES`, MODULES.md §6) — sauvegarde, puis tables et lignes du socle supprimées en une transaction, sauvegarde restaurée en cas d'échec, dossiers renommés jamais supprimés ; `ctx.files.legacyFolders()`, `ctx.files.knownFolder(name)`.
+
+### Changé
+
+- Clic droit « Ranger dans ToolBox » et « Envoyer vers » : ouvrent la page « Fichiers reçus de Windows », qui dit que le rangement revient en v0.53.1 ; rien n'est fait.
+- Code utile du Coffre déplacé dans Fichiers sans changer son comportement (parcours, exclusions, Git en lecture, copie vérifiée, volumes, extraction du texte, index des fichiers intérieurs, lecteurs, carte, arbre, tâches) ; pas encore branché.
+- L'auto-test du build vérifie la lecture des PDF par Fichiers (au lieu du dépôt dans le Coffre).
+
+### Retiré
+
+- **Le Coffre** (module `coffre`) : dépôt, bibliothèque de copies, disque, archivage, réinitialisation, recherche et écrans. L'étape CI « Coffre sur un vrai volume NTFS » part avec ses tests.
+
+### Données
+
+- Au premier démarrage : sauvegarde `hub-…-avant-retrait-coffre-v0.db`, puis suppression des tables `coffre__*` et des lignes du Coffre dans les tables du socle (exception datée, décidée par Thomas, ADR 0069). Le dossier `%APPDATA%\ToolBox\coffre` (les copies) est **renommé** `coffre-ancien-<date>`, jamais supprimé.
+- Migration 1 de Fichiers : `fichiers__roots` (dossiers scannés), `fichiers__legacy_disks` (disques connus du Coffre, copiés de `coffre__disks` avant le retrait).
+
+## [0.51.0] — 2026-11-27
+
+Coffre : **projets avancés**. Tout est marqué « Expérimental ». Migration 9 du Coffre (ajouts seulement, sauvegarde de la base avant) ; ADR 0068.
+
+### Ajouté
+
+- **Fichiers intérieurs d'un projet** trouvables et ouvrables un par un : dans la recherche (Coffre et Ctrl+K), chaque fichier d'un projet est un résultat, par son nom et par son contenu (« main.py — Cours › GPU › Labos (projet) », extrait, ligne ou page) ; il s'ouvre seul dans la vue de son projet (arborescence positionnée, lecteur à la ligne), en plein écran, ou dans VS Code sur le projet à la ligne. Vues par étiquette : les fichiers intérieurs groupés par projet (langage et année déduits, le reste du projet ; pas de fiche par fichier, dit). Index construit en tâche de fond, seuls les fichiers changés relus ; mesuré sur 10 000 fichiers et 50 projets.
+- **Mise à jour du disque fichier par fichier** pour un projet : seuls les fichiers ajoutés ou modifiés sont copiés ; supprimés ou renommés vers l'historique ; un projet « à jour » seulement quand tous ses fichiers correspondent ; interrompue, elle se termine à la suivante. Le plan dit « n fichiers à copier ». Manifeste lisible de chaque projet sur le disque (`_ToolBox/Base/projets/`).
+- **Versions d'un fichier** d'un projet et « Restaurer cette version » (l'actuelle gardée d'abord, confirmation, Annuler).
+- **Exclusions par projet** : liste par défaut + `.gitignore` (racine et sous-dossiers, syntaxe complète) + « Ne pas sauvegarder ce dossier » / « Le sauvegarder quand même », avec la place gagnée ; `.git` jamais exclu ; exclu = ni sauvegardé, ni indexé, ni cherché, grisé avec sa raison. Ce qu'une copie du disque contient et qui n'est plus sauvegardé : proposé (un clic, vers l'historique), jamais retiré seul.
+- **Git sans risque** : jamais de copie pendant que Git écrit (`.lock`) — reporté, sinon « pas encore sur le disque » avec la raison ; modifications non commitées affichées (lues dans l'index de git) ; aucune commande git.
+- **Projet suivi en place** : « Laisser en place et le suivre » au rangement ; badge et chemin réel ; jamais déplacé, archivé ni supprimé sur le PC par le Coffre ; « Retirer du Coffre » ; introuvable → « Le retrouver… » ; conversions copié ↔ suivi.
+
+### Changé
+
+- Les projets copiés entiers en v0.50 passent au manifeste à la première mise à jour **sans recopie** (empreintes comparées).
+- Vérifier, archiver et réactiver un projet relisent d'après son manifeste ; archiver un projet qui a des fichiers non sauvegardés (hors liste par défaut) est refusé, avec la raison.
+- Le texte d'un projet est lu fichier par fichier (l'ancien texte « projet entier » est relu, index dérivé).
+
+### Données
+
+- Migration 9 du Coffre (ajouts) : colonnes `tracked_path`, `missing_at`, `exclusions_json` sur `coffre__items`, `inner_rel` sur `coffre__versions` ; tables `coffre__inner_files` (index dérivé de ce PC) et `coffre__inner_copies` (manifeste du disque).
+- Dépendance bundlée : `ignore` 7.0.14.
+
+## [0.50.0] — 2026-11-26
+
+Coffre : **le modèle « tout est dossier »**, qui **remplace** l'ancien (contextes, attributs, « aussi utilisé », Arrivée, import d'arborescence, liens). Tout est marqué « Expérimental ». Migration 8 du Coffre, **seulement sur un Coffre vide** ; ADR 0067.
+
+### Ajouté
+
+- **Dossiers et routes** : un fichier est à un seul endroit ; « Nouveau dossier » (un nom ou une route « Réseaux/Slides », les dossiers manquants créés, Annuler) et « Nouveau fichier… » (créé vide, proposé à l'ouverture : code → VS Code, un script jamais lancé sans confirmation).
+- **Étiquettes** par famille (Nature, Langage, Année, Origine + site, Cours, Prof, libres) : « deviné » avec sa raison ou « choisi » (jamais remplacé) ; **étiquettes par défaut** d'un dossier (proposées aux fichiers qui y arrivent, la plus proche l'emporte, « Appliquer aux fichiers déjà présents » avec aperçu et Annuler) ; **ensembles** nommés (créer, réutiliser, renommer, supprimer) ; **copier / coller** les étiquettes (Ctrl+Maj+C / Ctrl+Maj+V, Ajouter ou Remplacer, Annuler) ; vues par étiquette.
+- **Fin de route** : son intérieur se lit dans ToolBox — arbre à gauche, lecteur à droite, README par défaut, ↑ ↓ → ← Entrée, Ctrl+P ; dossiers cachés derrière une case.
+- **Projet** : une Fin de route indivisible (une seule entrée : le disque le copie, l'archive et le vérifie entier), proposé à l'arrivée d'un dossier avec sa raison (`.git`, `package.json`, code…), jamais posé seul ; branche et dernier commit lus dans `.git` (sans commande git) ; « Ouvrir dans VS Code ». Badges posés ou enlevés sans bouger de fichier.
+- **À ranger** en haut de la carte avec son compteur ; la carte et l'arbre ne montrent que les dossiers et s'arrêtent aux fins de route.
+- Socle : une migration peut **refuser** de s'exécuter (`MigrationRefusal`) : rien n'est touché, le module n'est pas chargé mais reste activé, la migration est retentée au démarrage suivant.
+- SDK : `useTaskFollow`, `runJob`, `announceJobs` (MODULES.md §5.5 bis).
+
+### Changé
+
+- Déposer un dossier : il arrive **tel quel** (plus de choix « Un projet / un par un / arborescence ») ; un dossier gardé « pour plus tard » est refusé (un dossier se range).
+- Recherche : noms, **étiquettes** et contenu.
+- Un fichier Markdown s'ouvre dans son application (ou l'aperçu), un script (`.bat`…) dans VS Code ou l'aperçu, jamais lancé.
+
+### Retiré
+
+- L'ancien modèle du Coffre : contextes, attributs, « aussi utilisé », liens externes, Arrivée, import d'arborescence et adoption de dossiers ajoutés à la main ; leurs routes (`/items`, `/contexts`, `/import`…) et leurs tables (migration 8). Les règles apprises (elles visaient d'anciens contextes).
+
+### Corrigé
+
+- **Page qui semblait figée** (déjà possible en v0.49, selon le moment) : chaque écoute des tâches ouvrait son propre flux d'événements ; avec la synchro, le Timer et l'assistant, la page atteignait les 6 connexions que le navigateur garde vers ToolBox et toute autre requête attendait sans fin. Désormais un seul flux des tâches pour toute la page (`subscribeJobs`).
+- Ranger un dossier : plus de « Ranger plus tard » ni de route « À ranger » proposés pour un dossier (sans route, il va en haut du Coffre).
+- **Fenêtre de mise à jour du disque** : un clic sur « Mettre à jour » ne montrait rien (la tâche pas encore reçue était lue comme finie). Désormais « Démarrage… » dès le clic, puis la jauge ; jamais deux lancements ; une tâche introuvable n'est jamais lue comme terminée. Même correction pour la vérification et la restauration du disque, et liste des tâches relue tout de suite pour archiver, réactiver, réinitialiser, déposer.
+
+### Données
+
+- Migration 8 du Coffre : exige un Coffre vide (sinon refus, rien n'est touché ; message : réinstaller la v0.49.0, « Réinitialiser le Coffre », revenir) ; supprime les tables de l'ancien modèle (**exception datée** à la règle, décidée par Thomas) ; crée `coffre__folders`, `coffre__items`, `coffre__labels`, `coffre__label_sets` (et recrée copies, versions, texte, Téléchargements) ; garde le disque, le journal et les réglages ; vide `coffre__rules`. Base sauvegardée avant (socle).
+
+## [0.49.0] — 2026-11-26
+
+Coffre : **fiabilité**. Plus jamais de page figée : toute opération longue est une tâche de fond suivie. Tout est marqué « Expérimental ». Migration 8 du socle (ajouts seulement, sauvegarde de la base avant) ; aucune migration du Coffre ; ADR 0066.
+
+### Ajouté
+
+- **Tâches de fond du socle** (règle MODULES.md §5.5 bis : toute opération pouvant dépasser 1 s) :
+  - la requête répond tout de suite par un numéro de tâche ; l'interface suit ;
+  - progression « 1 234 / 5 000 fichiers », fichier en cours, temps restant, Annuler, rang dans la file ;
+  - erreurs gardées une à une avec leur raison, « Réessayer ceux-là » ;
+  - une tâche qui le permet reprend seule au redémarrage, sinon elle est signalée ; fermer ToolBox pendant une tâche demande confirmation ;
+  - carte de tâche partagée du SDK (`JobCard`), témoin dans la barre latérale.
+- **Coffre, panneau des tâches** dans les deux onglets : dépôt (fichiers, dossier en projet, un par un), analyse et import d'une arborescence, adoption, déplacer / fusionner des contextes, archiver / réactiver, mise à jour et vérification du disque, lecture des textes, restauration depuis le disque.
+- **Écarter avant de compter** : `node_modules`, `.venv`, `venv`, `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.pio`, `.gradle`, `.next`, `.nuxt`, `.cache` (et dans un projet : `build`, `dist`, `bin`, `obj`, `out`, `target`) sont mis de côté avant tout comptage, empreinte ou copie ; montrés dans l'aperçu avec leur taille, décochés par défaut.
+- **Seuil** : au-delà de 20 000 fichiers (après exclusions) ou 20 Go, avertissement chiffré avant de commencer : « Continuer » / « Choisir ce qu'on garde ».
+- **Réinitialiser le Coffre** (Gestion › Zone sensible) :
+  - aperçu de ce qui est vidé et avertissements pour ce qui n'existe que dans le Coffre (original absent ou différent, archivé, sans original), « Exporter ces éléments d'abord » ;
+  - inventaire CSV + JSON toujours écrit avant ; confirmation en tapant « vider » ;
+  - base sauvegardée avant ; fichiers du Coffre dans la corbeille de Windows ; seules les tables du Coffre sont vidées (règles apprises seulement si coché) ;
+  - disque : rien supprimé, dossier renommé « ToolBox-Coffre-ancien-<date> » ; disque absent : renommage proposé au prochain branchement, jamais seul.
+
+### Changé
+
+- Déposer des fichiers : un fichier en erreur ne fait plus échouer tout le lot ; il reste à sa place d'origine, rien n'est à moitié écrit (nom temporaire, relu, puis mis en place).
+- La mise à jour du disque est refusée pendant un dépôt ou un import (« Import en cours : la mise à jour sera possible à la fin ») et proposée à la fin.
+- Parcours des dossiers, empreintes et copies en flux, sans bloquer le processus principal.
+
+### Corrigé
+
+- Reprise d'un import de projet arrêté entre le dossier mis en place et sa fiche : plus de doublon « (2) ».
+- Déposer un gros projet en « un par un » figeait la page plusieurs secondes (52 902 propositions) : les dépendances sont maintenant écartées avant.
+
 ## [0.48.0] — 2026-11-24
 
 Coffre : **organisation**. Tout est marqué « Expérimental ». Migration 7 du Coffre (ajouts seulement, sauvegarde de la base avant) ; ADR 0064 et 0065.
