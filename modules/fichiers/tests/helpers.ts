@@ -1,6 +1,6 @@
 // v0.52.0: what the tests of « Fichiers » share — a hub with the module loaded
 // (its own data folder), a module database for the moved classes.
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -63,4 +63,22 @@ export function memoryContext(prefix = 'fichiers__'): {
     },
   } as unknown as ModuleContext;
   return { ctx, db };
+}
+
+/**
+ * Every file and folder under `dir`, with its size and modification time:
+ * two equal snapshots = nothing written, renamed nor deleted there.
+ */
+export function snapshot(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name);
+      const s = statSync(full);
+      out.push(`${path.relative(dir, full)}|${e.isDirectory() ? 'd' : s.size}|${s.mtimeMs}`);
+      if (e.isDirectory()) walk(full);
+    }
+  };
+  walk(dir);
+  return out.sort();
 }

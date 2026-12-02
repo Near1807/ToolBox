@@ -104,7 +104,7 @@ export function oneDriveOf(dir: string, roots: readonly string[]): string | null
 
 /**
  * Why `dir` cannot be added to `listed` (the folders already scanned), or
- * null when it can. In this order: not absolute, not there, not a folder, on
+ * null when it can. In this order: network, not absolute, not there, not a folder, on
  * a removable disk, already listed, inside one listed, containing one listed.
  */
 export async function refusal(
@@ -112,9 +112,9 @@ export async function refusal(
   listed: readonly string[],
   removable: (dir: string) => Promise<boolean | null> = isRemovable,
 ): Promise<string | null> {
-  if (!path.isAbsolute(dir)) return 'Chemin incomplet : choisis le dossier avec « Ajouter… »';
   if (/^[\\/]{2}/.test(dir))
     return `« ${dir} » est un dossier réseau : seuls les dossiers de ce PC sont scannés`;
+  if (!path.isAbsolute(dir)) return 'Chemin incomplet : choisis le dossier avec « Ajouter… »';
   if (!existsSync(dir)) return `« ${dir} » n’existe pas (ou plus) sur ce PC`;
   if (!statSync(dir).isDirectory()) return `« ${dir} » n’est pas un dossier`;
   if (await removable(dir))
