@@ -1,5 +1,5 @@
 // v0.42.0 (moved to the SDK in v0.45.0: the Agenda's categories and the
-// Coffre's contexts share it): the colours of a category. Sixteen hues of the
+// old Coffre's contexts shared it): the colours of a category. Sixteen hues of the
 // palette, each a theme token (« --hue-<id> », defined for the light AND the
 // dark schemes in frontend/src/themes/palette.css, the text's contrast
 // checked in both), or a free colour « #rrggbb » chosen by Thomas. Stored as

@@ -609,7 +609,7 @@ export function SettingsPage() {
         {
           key: 'restore',
           label: 'Restaurer ToolBox depuis une sauvegarde',
-          description: 'disque du coffre, sauvegarde automatique',
+          description: 'sauvegarde automatique, ancien disque du Coffre',
         },
       ],
     },

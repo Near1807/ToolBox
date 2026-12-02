@@ -56,6 +56,14 @@ export function createElectronHost(): HostAdapter {
       return result.canceled ? null : (result.filePath ?? null);
     },
     getDefaultOutputRoot: () => path.join(app.getPath('videos'), 'ToolBox'),
+    // v0.52.0: Windows' own answer (SHGetKnownFolderPath): a folder redirected to OneDrive included.
+    knownFolder: (name) => {
+      try {
+        return app.getPath(name);
+      } catch {
+        return null;
+      }
+    },
     relaunch: () => {
       app.relaunch();
       app.quit();

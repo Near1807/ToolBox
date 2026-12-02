@@ -71,7 +71,7 @@ export const copyModuleAssetsPlugin = {
 };
 
 /**
- * v0.47.0: pdf.js's Node build (the Coffre reads the text of PDF for its
+ * v0.47.0: pdf.js's Node build (« Fichiers » reads the text of PDF for its
  * search), copied next to the bundle: build/main/pdfjs/ (unpacked from
  * app.asar, loaded by Node itself; its worker beside it).
  */

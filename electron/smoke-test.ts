@@ -105,29 +105,26 @@ export async function runSmokeTest(
     });
     check('module-route', created.ok, `HTTP ${created.status}`);
 
-    // v0.47.0: pdf.js's Node build is found in the packaged app (unpacked from the asar):
-    // a PDF put in the Coffre is found by a word of its page 2.
+    // v0.47.0: pdf.js's Node build is found in the packaged app (unpacked from the asar).
+    // v0.52.0: read by « Fichiers » (moved from the retired Coffre, ADR 0069): the word
+    // of page 2 is found in page 2. Also proves the module « Fichiers » is loaded.
     try {
       const dir = mkdtempSync(path.join(tmpdir(), 'toolbox-smoke-'));
       const pdf = path.join(dir, 'smoke.pdf');
       writeFileSync(pdf, tinyPdf(['Page un', 'Le mot fusibleSmoke est ici']));
-      const deposit = await fetch(`${apiUrl}/api/modules/coffre/deposit/apply`, {
+      const read = await fetch(`${apiUrl}/api/modules/fichiers/probe/text`, {
         method: 'POST',
         headers: authed,
-        body: JSON.stringify({ entries: [{ path: pdf, newContext: ['Smoke'], attributes: [] }] }),
+        body: JSON.stringify({ path: pdf }),
       });
-      let found = '';
-      for (let i = 0; i < 60 && deposit.ok && !found; i++) {
-        const r = (await (
-          await fetch(`${apiUrl}/api/modules/coffre/search?q=fusiblesmoke`, { headers: authed })
-        ).json()) as { results: { hits: { part: string }[] }[] };
-        found = r.results[0]?.hits[0]?.part ?? '';
-        if (!found) await new Promise((resolve) => setTimeout(resolve, 500));
-      }
+      const r = read.ok
+        ? ((await read.json()) as { status: string; parts: { part: string; text: string }[] })
+        : null;
+      const found = r?.parts.find((p) => /fusibleSmoke/i.test(p.text))?.part ?? '';
       check(
         'pdf-text',
         found === '2',
-        deposit.ok ? `page=${found || 'introuvable'}` : `HTTP ${deposit.status}`,
+        read.ok ? `status=${r?.status} page=${found || 'introuvable'}` : `HTTP ${read.status}`,
       );
     } catch (error) {
       check('pdf-text', false, String(error));

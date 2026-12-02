@@ -1,6 +1,6 @@
 // v0.47.0 (Expérimental): Réglages › Sauvegardes › « Restaurer ToolBox depuis
 // une sauvegarde » (ADR 0063). Choose a copy (an automatic backup, or a file:
-// the Coffre's disk keeps one in ToolBox-Coffre/_ToolBox/Base/hub.db), see
+// the retired Coffre's old disk keeps one in ToolBox-Coffre/_ToolBox/Base/hub.db), see
 // what it holds, then — confirmed — the current base is saved first and the
 // copy replaces it at the next start (any failure: the base of before comes
 // back by itself).
@@ -122,10 +122,10 @@ export function RestoreCard() {
         ) : (
           <>
             <p className="muted">
-              Choisis une copie : une sauvegarde automatique, ou un fichier (le disque du coffre en
-              garde une : <code>ToolBox-Coffre\_ToolBox\Base\hub.db</code>). Tu vois d’abord ce
-              qu’elle contient ; rien ne change avant ta confirmation, et le remplacement n’a lieu
-              qu’au redémarrage.
+              Choisis une copie : une sauvegarde automatique, ou un fichier (l’ancien disque du
+              Coffre en garde une : <code>ToolBox-Coffre\_ToolBox\Base\hub.db</code>). Tu vois
+              d’abord ce qu’elle contient ; rien ne change avant ta confirmation, et le remplacement
+              n’a lieu qu’au redémarrage.
             </p>
             <div className="settings-restore__actions">
               <Button variant="secondary" onClick={() => void choose()}>

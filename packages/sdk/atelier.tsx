@@ -1,4 +1,4 @@
-// v0.45.0: the « atelier » components (first used by the Coffre, reusable
+// v0.45.0: the « atelier » components (first used by the retired Coffre, reusable
 // anywhere): a circular gauge, a counter, a card in relief with a preview, a
 // filter pill, a context tile. Only theme tokens (docs/THEMES.md): the ONE
 // vivid colour is the theme's accent, for the action and what matters; each

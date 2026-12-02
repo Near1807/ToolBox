@@ -1,0 +1,10 @@
+{
+  "id": "fichiers",
+  "name": "Fichiers",
+  "description": "Tes vrais dossiers du PC, là où ils sont : retrouver, voir, ouvrir. Rien n'est jamais déplacé ni copié dans ToolBox. Le scan arrive dans la prochaine version.",
+  "version": "0.1.0",
+  "section": "Outils",
+  "icon": "folder",
+  "order": 7,
+  "experimental": true
+}

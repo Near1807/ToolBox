@@ -2739,8 +2739,7 @@ input[type='range'] {
 .search-palette__snippet {
   color: var(--text-2);
 }
-.search-palette__snippet mark,
-.coffre-snippet mark {
+.search-palette__snippet mark {
   background: var(--accent-soft);
   color: var(--text);
   border-radius: 3px;

@@ -28,6 +28,17 @@ import {
 import { AssistantRegistry, rightKey } from './assistant';
 import { registerCoreActions } from './assistant-core';
 import { createAutomaticBackup, restoreBackup, snapshotDatabase } from './backups';
+import {
+  dropModuleData,
+  leftoverRows,
+  leftoverTables,
+  legacyFoldersOf,
+  readNote,
+  RETIRED_MODULES,
+  setAsideFolders,
+  writeNote,
+  type RetiredModule,
+} from './retired-modules';
 import { coreMigrations } from './core-migrations';
 import { randomUUID } from 'node:crypto';
 import { SyncEngine } from './sync/engine';
@@ -47,6 +58,7 @@ import {
   applyMigrations,
   assertNotSchemaChange,
   ensureMigrationsTable,
+  getAppliedVersion,
   getPendingMigrations,
   MigrationError,
   prefixedTable,
@@ -85,6 +97,10 @@ export interface HubOptions {
   assetsRoot: string;
   /** Endpoint overrides of the OAuth providers (tests: mock servers). */
   accountProviders?: Record<string, Partial<OAuthProvider>>;
+  /** v0.52.0: the retired modules (tests); default RETIRED_MODULES. */
+  retiredModules?: readonly RetiredModule[];
+  /** v0.52.0 (tests): called after each part of a retirement; throwing simulates a failure. */
+  retireStep?: (moduleId: string, step: string) => void;
 }
 
 interface ModuleRecord {
@@ -181,7 +197,7 @@ export class Hub {
       this.modulesDataDir,
       // v0.45.0: the user's files kept by modules (<userData>/<id>/, ctx.files.libraryDir).
       ...this.libraryDirs,
-      // v0.46.0: an external folder a module was given by the user (the Coffre's disk).
+      // v0.46.0: an external folder a module was given by the user (e.g. an external disk).
       ...[...this.extraMediaRoots.values()].flatMap((set) => [...set]),
       this.getOutputRoot(),
       options.assetsRoot,
@@ -418,6 +434,75 @@ export class Hub {
   }
 
   // -------------------------------------------------------------------------
+  // Retired modules (v0.52.0, ADR 0069, MODULES.md §6)
+  // -------------------------------------------------------------------------
+
+  /**
+   * Each retired module still present in the base leaves it: a backup of
+   * hub.db first, then its tables and its rows in the core's tables in ONE
+   * transaction; on any failure the backup comes back (the base identical) and
+   * it is tried again at the next start. Its folders are renamed, never
+   * deleted. A module shipped again under that id is never touched; one with a
+   * successor waits for the successor's first migration.
+   */
+  private retireModules(): void {
+    const db = this.handle.db;
+    for (const r of this.options.retiredModules ?? RETIRED_MODULES) {
+      if (this.records.has(r.id)) continue;
+      try {
+        const before = readNote(db, r.id);
+        let done: { tables: string[]; rows: number } | null = null;
+        if (leftoverTables(db, r.id).length || leftoverRows(db, r.id)) {
+          if (r.successor && this.records.has(r.successor) && !getAppliedVersion(db, r.successor)) {
+            this.logger.warn(
+              `Module retiré « ${r.id} » : ses données attendent « ${r.successor} » (sa migration n’a pas eu lieu)`,
+            );
+            continue;
+          }
+          const backup = createAutomaticBackup(
+            db,
+            this.backupsDir,
+            `avant-retrait-${r.id}-v0`,
+            'migration',
+          );
+          this.logger.info(`Sauvegarde avant le retrait de « ${r.id} » : ${path.basename(backup)}`);
+          try {
+            done = dropModuleData(db, r.id, (step) => this.options.retireStep?.(r.id, step));
+          } catch (error) {
+            restoreBackup(this.handle, backup);
+            this.logger.error(
+              `Retrait de « ${r.id} » impossible, base restaurée depuis ${path.basename(backup)} : ${errorMessage(error)}`,
+            );
+            continue;
+          }
+          this.logger.info(
+            `Module retiré « ${r.id} » (${r.reason}) : ${done.tables.length} table(s), ${done.rows} ligne(s) du socle`,
+          );
+        }
+        const folders = setAsideFolders(
+          [this.dataDir, this.modulesDataDir],
+          r.id,
+          new Date(),
+          (message) => this.logger.warn(message),
+        );
+        for (const f of folders) this.logger.info(`Dossier de « ${r.id} » gardé sous ${f}`);
+        if (done || folders.length)
+          writeNote(db, {
+            id: r.id,
+            since: r.since,
+            successor: r.successor ?? null,
+            retiredAt: done ? new Date().toISOString() : (before?.retiredAt ?? null),
+            tables: [...(before?.tables ?? []), ...(done?.tables ?? [])],
+            rows: (before?.rows ?? 0) + (done?.rows ?? 0),
+            folders: [...(before?.folders ?? []), ...folders],
+          });
+      } catch (error) {
+        this.logger.error(`Module retiré « ${r.id} » : ${errorMessage(error)}`, error);
+      }
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // Module lifecycle
   // -------------------------------------------------------------------------
 
@@ -496,6 +581,9 @@ export class Hub {
         }
       }
     }
+    // 1 bis. v0.52.0: the modules ToolBox no longer ships leave the base (after their
+    //    successor's migrations, before any register(): a restore reopens the base).
+    this.retireModules();
     plan = planModuleLoading(
       valid.map((r) => r.manifest!),
       unavailable,
@@ -572,6 +660,8 @@ export class Hub {
         moduleId: id,
         modulesDataDir: this.modulesDataDir,
         libraryDir: this.libraryDirOf(id),
+        legacyFolders: () =>
+          legacyFoldersOf(this.handle.db, id, this.options.retiredModules ?? RETIRED_MODULES),
         assetsDir: path.join(this.options.assetsRoot, record.folder, 'assets'),
         getOutputRoot: () => this.getOutputRoot(),
         host: this.host,

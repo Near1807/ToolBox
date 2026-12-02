@@ -72,7 +72,7 @@ function confirmBusy(main: BrowserWindow): boolean {
     type: 'warning',
     title: 'ToolBox',
     message: 'Une tâche est en cours : fermer quand même ?',
-    detail: `${busy.slice(0, 5).join('\n')}${busy.length > 5 ? `\n… et ${busy.length - 5} autre(s)` : ''}\n\nAu prochain lancement, une tâche qui sait reprendre (import du Coffre, envoi YouTube…) repart là où elle s’était arrêtée ; les autres sont marquées « interrompues » avec ce qu’elles avaient fait (page Tâches). Rien n’est laissé à moitié écrit.`,
+    detail: `${busy.slice(0, 5).join('\n')}${busy.length > 5 ? `\n… et ${busy.length - 5} autre(s)` : ''}\n\nAu prochain lancement, une tâche qui sait reprendre (envoi YouTube…) repart là où elle s’était arrêtée ; les autres sont marquées « interrompues » avec ce qu’elles avaient fait (page Tâches). Rien n’est laissé à moitié écrit.`,
     buttons: ['Fermer quand même', 'Annuler'],
     defaultId: 1,
     cancelId: 1,

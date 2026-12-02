@@ -251,7 +251,7 @@ export interface ModuleDatabase {
   /**
    * v0.46.0 (PC, absent on the phone): writes a consistent copy of the WHOLE
    * database (SQLite's own copy, never a copy of the open file) to `file`,
-   * an absolute path the module chose (the Coffre's disk: write it under a
+   * an absolute path the module chose (an external disk: write it under a
    * temporary name, then rename it). Replaces `file` if it exists.
    */
   snapshotTo?(file: string): void;
@@ -519,9 +519,24 @@ export interface ModuleFiles {
    * after a deletion the user asked for (e.g. a recipe image replaced or
    * removed). v0.49.0: also a file or folder of libraryDir (the user's files
    * the module keeps). Refuses any other path and these folders themselves;
-   * a missing file is no error.
+   * a missing file is no error. v0.52.0: also exactly one of legacyFolders()
+   * (sent whole to the Recycle Bin, after the user confirmed).
    */
   trash(path: string): Promise<void>;
+  /**
+   * v0.52.0 (PC, ADR 0069): the folders a RETIRED module left to this one (its
+   * successor): renamed « <id>-ancien-<date> » by the core, never deleted;
+   * those that still exist. The module shows them; only the user sends one to
+   * the Recycle Bin (trash). Empty for any other module.
+   */
+  legacyFolders(): string[];
+  /**
+   * v0.52.0 (PC): a folder Windows knows for the user — `documents`,
+   * `desktop`, `downloads` — where Windows says it is (redirected to OneDrive
+   * included); outside the desktop app, under the user's home folder. Null
+   * when Windows gives none.
+   */
+  knownFolder(name: 'documents' | 'desktop' | 'downloads'): string | null;
   /**
    * The whole content of a file: one of the module's data, or one the user
    * picked (a path from the file dialog). Throws when it cannot be read.
@@ -559,7 +574,7 @@ export interface ModuleFiles {
   /**
    * v0.46.0 (PC, absent on the phone): lets mediaUrl serve the files of a
    * folder OUTSIDE ToolBox's own folders — an external disk the user chose
-   * (the Coffre's disk). Returns the function that withdraws it. The module
+   * (an external disk). Returns the function that withdraws it. The module
    * registers only a folder the user chose, and withdraws it when the folder
    * goes away (disk unplugged).
    */
@@ -1034,7 +1049,7 @@ export interface SearchResult {
   hint?: string;
   /** An icon of the SDK (« file », « folder »…); the module's own by default. */
   icon?: string;
-  /** UI route that opens the result (« /m/coffre/voir/<id>?page=3&q=mot »). */
+  /** UI route that opens the result (« /m/fichiers/voir/<id>?page=3&q=mot »). */
   open: string;
 }
 
@@ -1329,7 +1344,7 @@ export interface ModuleUi {
    */
   setOverlay(visible: boolean): void;
   /**
-   * v0.47.0: opens one of the module's routes (« /m/coffre/lire/<id> ») in a
+   * v0.47.0: opens one of the module's routes (« /m/fichiers/lire/<id> ») in a
    * window of its own, without the ToolBox interface (Alt+Tab, several at
    * once, F11; ADR 0058). Returns false where there is no such window (the
    * phone, the tests without a desktop host).

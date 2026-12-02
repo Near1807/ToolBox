@@ -24,9 +24,9 @@ extraResources:
 
 asarUnpack:
   - build/modules/*/assets/**
-  # v0.47.0: pdf.js (Node build), loaded by Node for the Coffre's search.
+  # v0.47.0: pdf.js (Node build), loaded by Node for the text reading of « Fichiers » (moved from the retired Coffre, ADR 0069).
   - build/main/pdfjs/**
-  # v0.47.1: the modules' worker threads (the Coffre's text reading), started from a real file.
+  # v0.47.1: the modules' worker threads (the text reading of « Fichiers »), started from a real file.
   - build/main/workers/**
   - node_modules/ffmpeg-static/**
   - node_modules/@derhuerst/ffprobe-static/**
