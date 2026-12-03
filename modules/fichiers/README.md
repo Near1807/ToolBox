@@ -11,14 +11,32 @@ PC seulement (`PC_ONLY_MODULES`). Pas de synchro : les chemins sont ceux de ce P
 - **Fichiers reçus de Windows** (clic droit « Ranger dans ToolBox », « Envoyer vers ») : page `recus/<lot>`, message clair, rien n'est fait (le rangement revient en v0.53.1).
 - Route `POST /probe/text` : lit le texte d'un fichier du **dossier temporaire** seulement (auto-test du build : pdf.js et le worker hors de l'asar). Lecture seule.
 
+## v0.52.1 : scanner et voir (lecture seule, ADR 0070)
+
+Rien n'est écrit, déplacé, renommé ni supprimé dans les dossiers scannés ; aucun fichier caché ni cache n'y est créé. Tout ce que ToolBox sait est dans sa base.
+
+- **Scan** (`backend/scan.ts`, tâche `scan` dans `backend/scanning.ts`) : `readdir` + `lstat` (bigint, jamais `stat`), règles de `walk.ts` sur les noms (dossiers recréables et cachés notés, jamais parcourus ; projets reconnus), liens et jonctions jamais suivis. Reprise par `listed_scan` (= identifiant du scan) ; écriture seulement de ce qui a changé ; disparus → `deleted_at` (descendants compris) ; identité `file_id` + `volume` (un renommage reprend la ligne). Modes « rapide » (dossier dont la date n'a pas changé sauté) et « complet ». `.gitignore` non lu (ce serait lire un contenu).
+- **OneDrive** (`backend/attributes.ts`) : pour un dossier dans OneDrive, un PowerShell persistant liste le dossier (`EnumerateFileSystemInfos`, données de `FindFirstFile`, aucun fichier ouvert). « En ligne uniquement » (`RECALL_ON_DATA_ACCESS`, `RECALL_ON_OPEN`, `OFFLINE`) → jamais `lstat`é.
+- **Porte unique vers le contenu** (`backend/content.ts`, `ContentGuard.contentReadable`) : dans un dossier scanné, pas masqué, attributs relus en direct, pas un lien, un fichier. Seule à signer l'URL d'un aperçu, à ouvrir un fichier, à lire du texte. `tests/content-door.test.ts` vérifie qu'aucun autre fichier du backend ne lit de contenu.
+- **Suivi** (`backend/watch.ts`) : `fs.watch` récursif par dossier, 1,5 s de regroupement, dossiers concernés relus ; signal perdu → scan rapide. Scan rapide au démarrage, complet si le dernier a plus de 24 h (vérifié chaque heure). Réglage `paused` « Mettre le suivi en pause » : arrête le suivi et ces scans automatiques ; « Scanner maintenant » reste.
+- **Écran** (`frontend/ScanPanel.tsx`, `Explorer.tsx`) : état du scan (jauge, Annuler, Problèmes), arbre, carte (arrêtée aux projets), vue d'un dossier virtualisée et triable, fil d'Ariane, aperçus (`ReaderView`), Ouvrir (`open-rules.ts` : code dans VS Code, programme après confirmation, fichier seulement sur OneDrive : « Ouvrir quand même »), Afficher dans l'Explorateur. Menu contextuel sans action qui modifie un fichier ; « Ne pas afficher ni scanner » (Annuler) ; case « Afficher les dossiers cachés ». Réglages › Fichiers › Dossiers masqués.
+
+Routes (préfixe `/api/m/fichiers`) : `GET/POST /scan`, `GET /problems`, `GET /tree`, `GET /folder?root&rel&hidden`, `GET /entries/:id/preview`, `POST /entries/:id/open` (`runnable`, `download`, `vscode`), `POST /entries/:id/reveal`, `GET/POST /hidden`, `DELETE /hidden/:id`, `GET /tools`.
+
+Variables d'environnement de test : `TOOLBOX_FICHIERS_NO_AUTO=1` (aucun scan ni suivi automatique), `TOOLBOX_FICHIERS_FAKE_ONLINE` (expression : fichiers simulés « en ligne uniquement »), `TOOLBOX_FICHIERS_DIR_TIMEOUT_MS`, `TOOLBOX_FICHIERS_DEBOUNCE_MS`.
+
 ## Tables
 
-| Table                    | Contenu                                                                                        |
-| ------------------------ | ---------------------------------------------------------------------------------------------- |
-| `fichiers__roots`        | Dossiers scannés : chemin, position, source (`documents`, `desktop`, `chosen`), `deleted_at`   |
-| `fichiers__legacy_disks` | Disques connus de l'ancien Coffre : identité, chemin relatif, dernier chemin, renommé où/quand |
+| Table                    | Contenu                                                                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fichiers__roots`        | Dossiers scannés : chemin, position, source (`documents`, `desktop`, `chosen`), `deleted_at`                                                         |
+| `fichiers__legacy_disks` | Disques connus de l'ancien Coffre : identité, chemin relatif, dernier chemin, renommé où/quand                                                       |
+| `fichiers__entries`      | Entrées scannées : dossier scanné, chemin relatif, taille, date, attributs, en ligne uniquement, lien, identité, projet, `listed_scan`, `deleted_at` |
+| `fichiers__problems`     | Problèmes du dernier passage sur chaque dossier (recalculés : un cache)                                                                              |
+| `fichiers__scans`        | Par dossier scanné : dernier scan, dernier complet, introuvable, erreur                                                                              |
+| `fichiers__hidden`       | « Ne pas afficher ni scanner » (suppression logique)                                                                                                 |
 
-## Code déplacé du Coffre (pas encore branché)
+## Code déplacé du Coffre (branché en v0.52.1 : `walk.ts` (règles des noms), `open.ts`, `open-rules.ts`, lecteurs, carte, arbre, `extract-pool` pour la sonde ; le reste pas encore)
 
 Renommé `coffre` → `fichiers` sans changer son comportement ; compile et ses tests passent. Variables d'environnement de test : `TOOLBOX_FICHIERS_*` (anciennement `TOOLBOX_COFFRE_*`).
 
@@ -43,4 +61,4 @@ Supprimé avec le Coffre (ne servait que le modèle des copies) : dépôt, bibli
 
 ## Tests
 
-`tests/roots.test.ts` (dossiers scannés), `tests/legacy.test.ts` (ancien dossier et ancien disque sur une vraie base v0.51 : `tests/fixtures/coffre-v0.51/hub.db`), plus les tests du code déplacé. Le retrait lui-même est testé par le socle : `tests/retired-modules.test.ts`.
+`tests/roots.test.ts` (dossiers scannés), `tests/scan.test.ts` (arbre de test : lecture seule prouvée par instantané, noms, accès refusé, délai, OneDrive simulé avec espion, reprise, incrémental, renommage), `tests/scan-hub.test.ts` (dans le hub : routes, aperçus, OneDrive, masqués, reprise après redémarrage, suivi, 50 000 fichiers), `tests/content-door.test.ts`, `tests/attributes-windows.test.ts` (Windows seulement : PowerShell, identité stable), `tests/explorer-logic.test.ts`, `tests/legacy.test.ts` (ancien dossier et ancien disque sur une vraie base v0.51 : `tests/fixtures/coffre-v0.51/hub.db`), plus les tests du code déplacé. Le retrait lui-même est testé par le socle : `tests/retired-modules.test.ts`.

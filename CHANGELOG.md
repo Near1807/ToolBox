@@ -4,6 +4,25 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.52.1] — 2026-12-03
+
+**Fichiers : scanner et voir.** Tout est marqué « Expérimental ». **Lecture seule** : rien n'est écrit, déplacé, renommé ni supprimé dans les dossiers scannés, aucun fichier caché ni cache n'y est créé. ADR 0070.
+
+### Ajouté
+
+- **Scan des dossiers scannés** en tâche de fond (jauge, Annuler, reprise après redémarrage sans doublon) : noms, tailles, dates et attributs, jamais le contenu. Dossiers recréables et cachés (`node_modules`, `.git`…) notés sans être parcourus ; liens et jonctions jamais suivis.
+- **OneDrive** : les attributs viennent de l'énumération du dossier (PowerShell, aucune nouvelle dépendance) ; un fichier « en ligne uniquement » n'est jamais ouvert, ni par le scan ni par les aperçus.
+- **Identité Windows** (numéro de fichier NTFS + volume) : un fichier renommé ou déplacé dans l'Explorateur garde sa ligne.
+- **Problèmes** : chemin de plus de 260 caractères, nom refusé, accès refusé, lien ou jonction, dossier qui ne répond pas, erreur de lecture.
+- **Incrémental et suivi** : suivi des changements en direct (vus en 1 à 2 s), scan rapide au démarrage, scan complet chaque jour ; une entrée disparue est marquée supprimée, jamais oubliée ; un dossier scanné introuvable est signalé et ses données gardées. Réglage **« Mettre le suivi en pause »**.
+- **Écran** : carte « Dossiers scannés » (Scanner maintenant, compteurs, dernier scan, Problèmes), arbre, carte des dossiers (arrêtée aux projets), vue d'un dossier triable (nom, date, taille, type), fil d'Ariane, liste virtualisée (10 000 fichiers et plus).
+- **Aperçus et ouverture** par une seule porte (`contentReadable`) : PDF, image, média, Markdown, code, texte ; « Ouvrir » (code dans VS Code, programme seulement après confirmation), « Afficher dans l'Explorateur » ; fichier seulement sur OneDrive : message et « Ouvrir quand même ».
+- **« Ne pas afficher ni scanner »** sur un dossier (clic droit, Annuler) et Réglages › Fichiers › Dossiers masqués ; case « Afficher les dossiers cachés ».
+
+### Données
+
+- Migration 2 de Fichiers : `fichiers__entries`, `fichiers__problems`, `fichiers__scans`, `fichiers__hidden` (nouvelles tables, aucune donnée existante touchée).
+
 ## [0.52.0] — 2026-12-02
 
 **Fichiers : le socle** (remplace le Coffre). Tout est marqué « Expérimental ». ADR 0069.
