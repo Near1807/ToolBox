@@ -4,6 +4,27 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.52.4] — 2026-12-03
+
+**Fichiers : étiquettes et projets.** Tout est marqué « Expérimental ». **Lecture seule** : les étiquettes vivent dans la base de ToolBox, jamais dans les fichiers. ADR 0072.
+
+### Ajouté
+
+- **Étiquettes** sur les fichiers et les dossiers (Nature, Langage, Année, Cours, Prof, libres) : ajouter, retirer avec « Annuler », plusieurs éléments à la fois (Ctrl + clic, Maj + clic), copier / coller. L'étiquette d'un dossier vaut pour son contenu (« héritée de … »), un fichier peut la retirer pour lui seul.
+- **Propositions** en pointillé, avec leur raison (extension, date, cours et prof de l'Agenda, nature apprise de tes choix) : acceptées ou refusées en un clic, jamais écrites sans clic, jamais à la place d'un choix.
+- **L'étiquette suit son fichier** renommé ou déplacé dans l'Explorateur : identité Windows, puis nom + taille + date, puis empreinte du contenu (par la porte unique ; un fichier « en ligne uniquement » n'est jamais lu), seulement quand un seul fichier correspond ; le rattachement est affiché sur le fichier. Sinon, **« Étiquettes en attente »** : ancien chemin, candidats, « Rattacher à… » ou « Oublier » (confirmation).
+- **Voir et chercher par étiquette** : étiquettes sur chaque ligne, pastilles de filtre (ET entre familles, OU dans une famille, avec les nombres), page « Étiquettes » (familles, valeurs, fichiers de tous les dossiers scannés), filtre « Étiquette » de la recherche, étiquettes dans Ctrl+K.
+- **Projets** : vue « Intérieur du projet » (arbre intérieur, README, Git en lecture seule : branche, dernier commit, changements non commités ; OneDrive en ligne uniquement : « Informations Git indisponibles »).
+- **Fin de route** (clic droit sur un dossier, « Annuler ») : ses sous-dossiers quittent l'arbre et la carte ; sa vue montre son intérieur.
+
+### Corrigé
+
+- L'arbre ne compte plus les liens et les jonctions comme des fichiers (mêmes nombres que la carte).
+
+### Données
+
+- Migration 4 de Fichiers : tables `fichiers__labels`, `fichiers__anchors`, `fichiers__attach_log`, `fichiers__marks` (ajout seulement ; aucune donnée existante modifiée).
+
 ## [0.52.3] — 2026-12-03
 
 **Fichiers : la carte en anneaux.** Tout est marqué « Expérimental ». **Lecture seule** : rien n'est écrit dans les dossiers scannés.
