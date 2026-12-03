@@ -472,6 +472,12 @@ export function parseZoneIdentifier(text: string): FileProvenance | null {
   return { zone, hostUrl, referrerUrl };
 }
 
+/** v0.52.2: options of `ctx.files.allowMediaRoot` (ADR 0071). */
+export interface MediaRootOptions {
+  /** May this file be served now? Called on every request, before the file is opened. */
+  check?: (file: string) => boolean | Promise<boolean>;
+}
+
 export interface ModuleFiles {
   /** Private data folder: <userData>/modules/<id>/ (created when the module loads). */
   readonly dataDir: string;
@@ -577,8 +583,14 @@ export interface ModuleFiles {
    * (an external disk). Returns the function that withdraws it. The module
    * registers only a folder the user chose, and withdraws it when the folder
    * goes away (disk unplugged).
+   *
+   * v0.52.2 (ADR 0071): `check`, when given, is called on EVERY request of a
+   * signed URL under this folder (a video's partial « Range » requests
+   * included), before anything is opened: false → refused (409), the file is
+   * not served. For a file whose readability may change after its URL was
+   * signed (a OneDrive file that became « en ligne uniquement »).
    */
-  allowMediaRoot?(dir: string): () => void;
+  allowMediaRoot?(dir: string, options?: MediaRootOptions): () => void;
   /** Read-only files shipped with the module: modules/<id>/assets/ (fonts, images…). */
   readonly assetsDir: string;
   /** Path inside assetsDir; throws if it escapes the folder. */

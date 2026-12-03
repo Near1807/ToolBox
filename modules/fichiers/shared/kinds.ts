@@ -143,3 +143,15 @@ export const LANGUAGE_CHOICES = [...new Set(Object.values(CODE))].sort((a, b) =>
 
 /** The language an extension names (« py » → « Python »), for the code reader. */
 export const languageOfExt = (ext: string): string | null => CODE[ext.toLowerCase()] ?? null;
+
+/**
+ * v0.52.2: the families of the search's « Type » filter — the natures above,
+ * plus « code » and « fichier d'application » — each with its extensions.
+ */
+export function kindFamilies(): { family: string; exts: string[] }[] {
+  return [
+    ...NATURES.map(([family, exts]) => ({ family, exts })),
+    { family: 'code', exts: Object.keys(CODE) },
+    { family: "fichier d'application", exts: Object.keys(APPLICATIONS) },
+  ];
+}

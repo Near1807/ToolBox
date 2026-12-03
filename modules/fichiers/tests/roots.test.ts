@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestHost } from '@hub/sdk/testing';
 import type { RootDto } from '../backend/index';
 import { refusal } from '../backend/places';
-import { API, fichiersHub, ok, snapshot, type FichiersHub } from './helpers';
+import { API, fichiersHub, idle, ok, snapshot, type FichiersHub } from './helpers';
 
 const ENV = ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial', 'TOOLBOX_FICHIERS_REMOVABLE'];
 const saved = Object.fromEntries(ENV.map((k) => [k, process.env[k]]));
@@ -50,6 +50,23 @@ const open = (p: ReturnType<typeof pc>, dataDir?: string) =>
     }),
   });
 
+/**
+ * A folder added or brought back starts its scan once OneDrive's places are
+ * read again (asynchronous: PowerShell on Windows). Waits for that scan (the
+ * `n`-th task of the module) and its end, so the hub is never closed while
+ * the server still has to answer it.
+ */
+async function scanned(w: FichiersHub, n: number): Promise<void> {
+  const end = Date.now() + 30_000;
+  for (;;) {
+    const jobs = (await w.hub.request<unknown[]>('GET', '/api/core/jobs?module=fichiers')).body;
+    if (jobs.length >= n) break;
+    if (Date.now() > end) throw new Error(`Scan n° ${n} jamais lancé`);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  await idle(w);
+}
+
 const roots = (w: FichiersHub) => ok<RootDto[]>(w, 'GET', `${API}/roots`);
 const refused = async (w: FichiersHub, dir: string) => {
   const r = await w.hub.request<{ error: string }>('POST', `${API}/roots`, { path: dir });
@@ -82,6 +99,7 @@ describe('dossiers scannés', () => {
         path: p.projets,
       });
       expect(added.roots.map((r) => r.path)).toEqual([p.documents, p.desktop, p.projets]);
+      await scanned(w, 1);
 
       expect(await refused(w, path.join(home, 'absent'))).toMatch(/n’existe pas/);
       expect(await refused(w, p.usb)).toMatch(/disque amovible/);
@@ -97,6 +115,7 @@ describe('dossiers scannés', () => {
       await ok(w, 'DELETE', `${API}/roots/${added.id}`);
       expect((await roots(w)).map((r) => r.path)).toEqual([p.documents, p.desktop]);
       await ok(w, 'POST', `${API}/roots/${added.id}/restore`);
+      await scanned(w, 2);
       expect((await roots(w)).map((r) => r.path)).toEqual([p.documents, p.desktop, p.projets]);
 
       // Reorder: every id once, or refused.
@@ -117,6 +136,7 @@ describe('dossiers scannés', () => {
     const dataDir = w.dataDir;
     for (const r of await roots(w)) await ok(w, 'DELETE', `${API}/roots/${r.id}`);
     await ok(w, 'POST', `${API}/roots`, { path: p.projets });
+    await scanned(w, 1);
     await w.close();
     const { rmSync } = await import('node:fs');
     rmSync(p.projets, { recursive: true });

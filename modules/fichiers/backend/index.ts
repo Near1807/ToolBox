@@ -1,19 +1,21 @@
 // « Fichiers » (v0.52.0, Expérimental, ADR 0069): ToolBox as an interface on
 // the REAL folders of the PC, where they are. Nothing is ever moved nor copied
-// into ToolBox. This version is the base only:
+// into ToolBox. v0.52.1 (ADR 0070): the scan, read only (scanning.ts: task,
+// change tracking, tree, folder, preview through contentReadable). v0.52.2
+// (ADR 0071): the search by name and in the content, Ctrl+K (searching.ts).
+// The base:
 // - « Dossiers scannés » (Réglages › Fichiers): Documents and Bureau by
 //   default (where Windows says they are), add / remove (« Annuler ») /
 //   reorder; refused: missing, removable disk, network, already included;
-//   OneDrive signalled (nothing downloaded). No scan yet (v0.52.1).
+//   OneDrive signalled (nothing downloaded).
 // - What the retired Coffre left (legacy.ts): its folder in ToolBox's data
 //   and its « ToolBox-Coffre » on an old external disk, never touched without
 //   a click and a confirmation.
 // - Files sent by Windows (clic droit « Ranger dans ToolBox », « Envoyer
 //   vers »): shown with a clear message, nothing done (rangement: v0.53.1).
-// The engine moved from the Coffre (walk, exclusions, git, copy, volumes,
-// extraction, inner index, downloads…) is not wired yet: README, ADR 0069.
+// The rest of the engine moved from the Coffre (exclusions, git, copy,
+// volumes, inner index, downloads…) is not wired yet: README, ADR 0069.
 import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
   defineBackendModule,
@@ -22,9 +24,11 @@ import {
   uuidParam,
   type ModuleContext,
 } from '@hub/sdk/core';
-import { ExtractPool } from './extract-pool';
+import { TextProbe } from './content';
 import { Legacy, type LegacyDto } from './legacy';
 import { MIGRATIONS } from './migrations';
+import { registerScan } from './scanning';
+import { registerSearch } from './searching';
 import { isInside, isRemovable, oneDriveOf, oneDriveRoots, refusal } from './places';
 
 /** A scanned folder (fichiers__roots). */
@@ -36,6 +40,8 @@ interface RootRow {
   path: string;
   position: number;
   source: string;
+  /** v0.52.2: « Lire aussi le contenu » (off by default). */
+  read_content: number;
 }
 
 /** A scanned folder, as Réglages › Fichiers and the page show it. */
@@ -48,6 +54,8 @@ export interface RootDto {
   exists: boolean;
   /** The OneDrive folder that manages it, or null (signalled, never downloaded). */
   oneDrive: string | null;
+  /** v0.52.2 (ADR 0071): « Lire aussi le contenu », off by default. */
+  readContent: boolean;
 }
 
 /** The scanned folders, in order. */
@@ -85,6 +93,8 @@ export default defineBackendModule({
     const roots = ctx.db.table('roots');
     seedRoots(ctx, roots);
     const legacy = new Legacy(ctx);
+    const scan = registerScan(ctx, () => listRoots(ctx, roots));
+    registerSearch(ctx, scan);
 
     /** The list with its state (exists, OneDrive), read only. */
     const rootsDto = async (): Promise<RootDto[]> => {
@@ -95,6 +105,7 @@ export default defineBackendModule({
         source: r.source,
         exists: existsSync(r.path),
         oneDrive: oneDriveOf(r.path, od),
+        readContent: r.read_content === 1,
       }));
     };
 
@@ -123,6 +134,7 @@ export default defineBackendModule({
         )
         .run(id, now, now, path.resolve(dir.trim()), position);
       ctx.logger.info(`Dossier scanné ajouté : ${dir}`);
+      scan.rootsChanged(id);
       return { id, roots: await rootsDto() };
     });
 
@@ -136,6 +148,7 @@ export default defineBackendModule({
         )
         .run(now, now, id);
       if (r.changes === 0) throw new HttpError(404, 'Dossier introuvable dans la liste');
+      scan.rootsChanged();
       return { roots: await rootsDto() };
     });
 
@@ -154,6 +167,7 @@ export default defineBackendModule({
         ctx.db
           .prepare(`UPDATE ${roots} SET deleted_at = NULL, updated_at = ? WHERE id = ?`)
           .run(now, id);
+        scan.rootsChanged(id);
       }
       return { roots: await rootsDto() };
     });
@@ -202,20 +216,12 @@ export default defineBackendModule({
     });
 
     // ---- Text reading (moved from the Coffre), checked by the packaged app's
-    // smoke test: pdf.js and the worker are found outside the asar. Read only,
-    // a file of the temporary folder only, until the scan uses it (v0.52.1).
-    let pool: ExtractPool | null = null;
-    ctx.routes.post('/probe/text', async (request) => {
-      const file = (request.body as { path?: unknown } | undefined)?.path;
-      if (typeof file !== 'string' || !isInside(file, tmpdir()))
-        throw new HttpError(400, 'Seul un fichier du dossier temporaire peut être lu ici');
-      pool ??= new ExtractPool();
-      const ext = path.extname(file).slice(1).toLowerCase();
-      return pool.run(file, ext);
-    });
-    ctx.onShutdown(async () => {
-      await pool?.stop();
-    });
+    // smoke test (pdf.js and the worker outside the asar): content.ts.
+    const probe = new TextProbe();
+    ctx.routes.post('/probe/text', (request) =>
+      probe.run((request.body as { path?: unknown } | undefined)?.path),
+    );
+    ctx.onShutdown(() => probe.stop());
 
     // ---- Files sent by Windows: shown, nothing done (rangement: v0.53.1) ----
     const received = new Map<string, { at: number; paths: string[] }>();

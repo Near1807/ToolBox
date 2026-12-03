@@ -1,9 +1,12 @@
 // « Fichiers » (v0.52.0, Expérimental, ADR 0069): the page and Réglages ›
-// Fichiers. This version: the list of scanned folders (no scan yet), what the
-// retired Coffre left (never touched without a click and a confirmation) and
-// the files Windows sends (shown, nothing done).
-import { useCallback, useState } from 'react';
-import { useParams } from 'react-router';
+// Fichiers — the list of scanned folders, what the retired Coffre left (never
+// touched without a click and a confirmation), the files Windows sends (shown,
+// nothing done). v0.52.1 (ADR 0070): the scan's state and the explorer (tree,
+// map, folder view, previews), the folders hidden (Réglages). Read only.
+// v0.52.2 (ADR 0071): « Chercher » at the top of the page (also its page
+// « chercher », opened by Ctrl+K) and « Lire aussi le contenu » per folder.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   Button,
   Card,
@@ -16,8 +19,13 @@ import {
   pickFolder,
   UndoToast,
   useApi,
+  useJobs,
   useModule,
 } from '@hub/sdk/frontend';
+import type { HiddenDto, ScanStateDto } from '../shared/scan-types';
+import { Explorer, type ExplorerFocus } from './Explorer';
+import { ContentPanel, SearchPanel } from './Search';
+import { ScanPanel } from './ScanPanel';
 import './fichiers.css';
 
 /** A scanned folder (GET /roots). */
@@ -27,6 +35,8 @@ interface Root {
   source: string;
   exists: boolean;
   oneDrive: string | null;
+  /** v0.52.2: « Lire aussi le contenu » (off by default). */
+  readContent: boolean;
 }
 
 interface Legacy {
@@ -98,16 +108,26 @@ function RootsPanel() {
   return (
     <div className="fichiers-roots">
       <p className="muted">
-        Les dossiers de ce PC que Fichiers parcourra, là où ils sont : rien n’est déplacé ni copié.
-        Le scan arrive dans la prochaine version. Un disque amovible (clé USB, disque externe) n’est
-        pas scanné ; un dossier géré par OneDrive est signalé, et ses fichiers « en ligne uniquement
-        » ne seront jamais téléchargés.
+        Les dossiers de ce PC que Fichiers parcourt, là où ils sont : rien n’est déplacé ni copié,
+        rien n’est écrit dedans. Le scan lit les noms, tailles, dates et attributs, jamais le
+        contenu. Un disque amovible (clé USB, disque externe) n’est pas scanné ; dans un dossier
+        géré par OneDrive, les fichiers « en ligne uniquement » ne sont jamais téléchargés.
       </p>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {list.length === 0 && !roots.loading && <EmptyState title="Aucun dossier dans la liste." />}
       <ul className="fichiers-roots__list">
         {list.map((r, i) => (
           <RootLine key={r.id} root={r}>
+            <label className="fichiers-content__switch small">
+              <input
+                type="checkbox"
+                checked={r.readContent}
+                onChange={(e) =>
+                  void run(() => module.api.put(`/roots/${r.id}/content`, { on: e.target.checked }))
+                }
+              />
+              Lire aussi le contenu
+            </label>
             <Button
               variant="secondary"
               small
@@ -142,6 +162,7 @@ function RootsPanel() {
         ))}
       </ul>
       <Button onClick={() => void add()}>Ajouter…</Button>
+      <HiddenList />
       {undo && (
         <UndoToast
           message={`« ${undo.path} » retiré de la liste (rien n’est touché sur le disque).`}
@@ -149,6 +170,49 @@ function RootsPanel() {
           onDismiss={dismiss}
         />
       )}
+    </div>
+  );
+}
+
+/** v0.52.1: the folders « Ne pas afficher ni scanner », shown again from here. */
+function HiddenList() {
+  const module = useModule();
+  const hidden = useApi<HiddenDto[]>(module.url('/hidden'));
+  const [error, setError] = useState<string | null>(null);
+  const list = hidden.data ?? [];
+  return (
+    <div className="fichiers-roots">
+      <h3 className="fichiers-h2">Dossiers masqués</h3>
+      <p className="muted">
+        Ni affichés ni scannés (« Ne pas afficher ni scanner », clic droit sur un dossier). Les
+        dossiers recréables (node_modules, .git, caches…) sont écartés d’office ; « Afficher les
+        dossiers cachés » les montre sur la page.
+      </p>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      {!list.length && !hidden.loading && <p className="muted">Aucun.</p>}
+      <ul className="fichiers-roots__list">
+        {list.map((h) => (
+          <li key={h.id} className="fichiers-root">
+            <div className="fichiers-root__main">
+              <code className="fichiers-root__path">{h.path}</code>
+            </div>
+            <div className="fichiers-root__actions">
+              <Button
+                variant="secondary"
+                small
+                onClick={() =>
+                  void module.api
+                    .delete(`/hidden/${h.id}`)
+                    .then(() => hidden.reload())
+                    .catch((err: unknown) => setError(errorMessage(err)))
+                }
+              >
+                Afficher et scanner de nouveau
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -253,28 +317,78 @@ function LegacyCards(props: { onError: (message: string | null) => void }) {
 
 function Home() {
   const module = useModule();
-  const roots = useApi<Root[]>(module.url('/roots'));
+  const scan = useApi<ScanStateDto>(module.url('/scan'));
+  const { jobs, cancel } = useJobs(module.manifest.id);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
+  // The scan's tasks: their state read again as they move; the explorer as they run and end.
+  const signature = useMemo(
+    () => jobs.map((j) => `${j.id}:${j.status}:${j.details?.done ?? ''}`).join('|'),
+    [jobs],
+  );
+  const running = jobs.some((j) => j.status === 'running' || j.status === 'queued');
+  const finished = jobs.filter((j) => j.status !== 'running' && j.status !== 'queued').length;
+  const reloadScan = scan.reload;
+  useEffect(() => {
+    reloadScan();
+  }, [signature, reloadScan]);
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => setTick((k) => k + 1), 3000);
+    return () => clearInterval(t);
+  }, [running]);
+  const refreshKey = finished * 1_000_000 + tick;
+
+  // The search: its words and the result to open live in the address (Ctrl+K opens it).
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const query = params.get('q') ?? '';
+  const openId = params.get('open');
+  const openPage = Number(params.get('page')) || undefined;
+  const initial = useMemo(
+    () => (openId ? { id: openId, page: openPage } : null),
+    [openId, openPage],
+  );
+  const onQuery = useCallback(
+    (q: string) =>
+      navigate(
+        q ? `/m/fichiers/chercher?${new URLSearchParams({ q }).toString()}` : '/m/fichiers',
+        {
+          replace: true,
+        },
+      ),
+    [navigate],
+  );
+  const [focus, setFocus] = useState<ExplorerFocus | null>(null);
+  const showInFolder = useCallback((f: Omit<ExplorerFocus, 'key'>) => {
+    setFocus({ ...f, key: Date.now() });
+    requestAnimationFrame(() =>
+      document.querySelector('.fichiers-explorer')?.scrollIntoView({ behavior: 'smooth' }),
+    );
+  }, []);
+  const roots = scan.data?.roots ?? [];
+
   return (
     <Page title={module.manifest.name} subtitle="Tes vrais dossiers, là où ils sont.">
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <LegacyCards onError={setError} />
-      <Card
-        title="Dossiers scannés"
-        actions={
-          <a className="button button--secondary button--small" href="#/settings?s=fichiers">
-            Modifier dans les Réglages
-          </a>
-        }
-      >
-        <p className="muted">Le scan arrive dans la prochaine version.</p>
-        {roots.data?.length === 0 && <EmptyState title="Aucun dossier dans la liste." />}
-        <ul className="fichiers-roots__list">
-          {(roots.data ?? []).map((r) => (
-            <RootLine key={r.id} root={r} />
-          ))}
-        </ul>
-      </Card>
+      <ScanPanel
+        state={scan.data}
+        jobs={jobs}
+        onCancel={(id) => void cancel(id)}
+        onChanged={() => scan.reload()}
+      />
+      {roots.length > 0 && (
+        <SearchPanel
+          query={query}
+          onQuery={onQuery}
+          initial={initial}
+          roots={roots}
+          onShowInFolder={showInFolder}
+        />
+      )}
+      {roots.length > 0 && <Explorer refreshKey={refreshKey} focus={focus} />}
+      {roots.length > 0 && <ContentPanel refreshKey={refreshKey} />}
     </Page>
   );
 }
@@ -309,6 +423,7 @@ function Received() {
 export default defineFrontendModule({
   pages: [
     { path: '', component: Home },
+    { path: 'chercher', component: Home },
     { path: 'recus/:batch', component: Received },
   ],
   settingsPanel: { label: 'Dossiers scannés', component: RootsPanel },

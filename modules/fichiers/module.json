@@ -1,10 +1,19 @@
 {
   "id": "fichiers",
   "name": "Fichiers",
-  "description": "Tes vrais dossiers du PC, là où ils sont : retrouver, voir, ouvrir. Rien n'est jamais déplacé ni copié dans ToolBox. Le scan arrive dans la prochaine version.",
-  "version": "0.1.0",
+  "description": "Tes vrais dossiers du PC, là où ils sont : voir, parcourir, ouvrir. Rien n'est jamais déplacé ni copié dans ToolBox, rien n'est écrit dans tes dossiers.",
+  "version": "0.2.0",
   "section": "Outils",
   "icon": "folder",
   "order": 7,
-  "experimental": true
+  "experimental": true,
+  "settings": [
+    {
+      "key": "paused",
+      "type": "boolean",
+      "label": "Mettre le suivi en pause",
+      "description": "En pause : ToolBox ne relit plus tes dossiers tout seul (au démarrage, chaque jour, à chaque changement). « Scanner maintenant » marche toujours. Le scan ne lit que les noms, tailles, dates et attributs, jamais le contenu, et n'écrit rien dans tes dossiers.",
+      "default": false
+    }
+  ]
 }

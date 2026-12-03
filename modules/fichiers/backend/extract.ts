@@ -10,7 +10,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { strFromU8, Unzip, UnzipInflate } from 'fflate';
-import { extOf, languageOfExt } from '../shared/kinds';
+import { extOf, kindFamilies, languageOfExt } from '../shared/kinds';
 
 export interface TextPart {
   /** « 3 » (a PDF's page, a slide), « src/main.c » (a project's file), or « ». */
@@ -51,6 +51,17 @@ export function readable(ext: string): boolean {
     OFFICE_EXTS.has(e) ||
     languageOfExt(e) !== null
   );
+}
+
+/** v0.52.2: every extension read for the search (the SQL of the content reading). */
+export function readableExts(): string[] {
+  return [
+    'pdf',
+    ...TEXT_EXTS,
+    ...HTML_EXTS,
+    ...OFFICE_EXTS,
+    ...(kindFamilies().find((f) => f.family === 'code')?.exts ?? []),
+  ].filter((e, i, all) => all.indexOf(e) === i && readable(e));
 }
 
 /** Lets the PC breathe between two pieces of work (low priority). */

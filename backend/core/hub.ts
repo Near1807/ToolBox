@@ -157,6 +157,11 @@ export class Hub {
   private readonly libraryDirs: string[];
   /** v0.46.0: folders outside userData a module lets the UI show (ctx.files.allowMediaRoot), by module. */
   private readonly extraMediaRoots = new Map<string, Set<string>>();
+  /** v0.52.2 (ADR 0071): the checks made on every request of a media under a root, by root. */
+  private readonly mediaChecks = new Map<
+    string,
+    Set<(file: string) => boolean | Promise<boolean>>
+  >();
   readonly handle: DatabaseHandle;
   readonly logs: LogStore;
   readonly logger: ModuleLogger;
@@ -281,6 +286,26 @@ export class Hub {
     const dir = path.join(this.dataDir, id);
     if (!this.libraryDirs.includes(dir)) this.libraryDirs.push(dir);
     return dir;
+  }
+
+  /**
+   * v0.52.2 (ADR 0071): may this signed media file be served now? Every check
+   * a module gave for a root holding it (ctx.files.allowMediaRoot) must say
+   * yes; a check that throws says no. Called on every request (Range included).
+   */
+  async mediaAllowed(file: string): Promise<boolean> {
+    const absolute = path.resolve(file);
+    for (const [root, checks] of this.mediaChecks) {
+      if (absolute !== root && !absolute.startsWith(root + path.sep)) continue;
+      for (const check of checks) {
+        try {
+          if (!(await check(absolute))) return false;
+        } catch {
+          return false;
+        }
+      }
+    }
+    return true;
   }
 
   getOutputRoot(): string {
@@ -666,13 +691,20 @@ export class Hub {
         getOutputRoot: () => this.getOutputRoot(),
         host: this.host,
         mediaUrl: (filePath) => this.media.url(filePath),
-        allowMediaRoot: (dir) => {
+        allowMediaRoot: (dir, rootOptions) => {
           const resolved = path.resolve(dir);
           const set = this.extraMediaRoots.get(id) ?? new Set<string>();
           set.add(resolved);
           this.extraMediaRoots.set(id, set);
+          const check = rootOptions?.check;
+          if (check) {
+            const checks = this.mediaChecks.get(resolved) ?? new Set();
+            checks.add(check);
+            this.mediaChecks.set(resolved, checks);
+          }
           return () => {
             this.extraMediaRoots.get(id)?.delete(resolved);
+            if (check) this.mediaChecks.get(resolved)?.delete(check);
           };
         },
       }),
