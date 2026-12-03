@@ -78,7 +78,8 @@ describe('Fichiers : scanner et voir (serveur)', () => {
     expect(names).not.toContain('Divers/.cache');
     expect(names).not.toContain('Projets/site/src');
     expect(tree1.find((n) => n.rel === 'Projets/site')?.project).toBe('.git');
-    expect(tree1.find((n) => n.rel === '')?.total).toBeGreaterThanOrEqual(10);
+    // v0.52.4: links and junctions are no longer counted (9 real files on Windows, which refuses two names).
+    expect(tree1.find((n) => n.rel === '')?.total).toBeGreaterThanOrEqual(9);
     const withHidden = await ok<FolderNodeDto[]>(w, 'GET', `${API}/tree?hidden=1`);
     expect(withHidden.map((n) => n.rel)).toContain('Divers/.cache');
 
