@@ -27,6 +27,7 @@ import {
 import { TextProbe } from './content';
 import { Legacy, type LegacyDto } from './legacy';
 import { MIGRATIONS } from './migrations';
+import { registerLabels } from './labeling';
 import { registerScan } from './scanning';
 import { registerSearch } from './searching';
 import { isInside, isRemovable, oneDriveOf, oneDriveRoots, refusal } from './places';
@@ -94,7 +95,11 @@ export default defineBackendModule({
     seedRoots(ctx, roots);
     const legacy = new Legacy(ctx);
     const scan = registerScan(ctx, () => listRoots(ctx, roots));
-    registerSearch(ctx, scan);
+    const labels = registerLabels(ctx, scan);
+    registerSearch(ctx, scan, {
+      clause: (selection) => labels.selectionClause(selection),
+      values: () => labels.values(),
+    });
 
     /** The list with its state (exists, OneDrive), read only. */
     const rootsDto = async (): Promise<RootDto[]> => {

@@ -154,11 +154,14 @@ const MAX_REHASH = 2000;
 export async function gitChanges(
   root: string,
   saved: readonly string[],
+  /** v0.52.4: may this file's content be read (contentReadable)? Refused: « non détecté » (null). */
+  canRead: (file: string) => Promise<boolean> = () => Promise.resolve(true),
 ): Promise<GitChanges | null> {
   const dir = gitDir(root);
   if (!dir) return null;
   let entries: IndexEntry[] | null;
   try {
+    if (!(await canRead(path.join(dir, 'index')))) return null;
     entries = readGitIndex(await readFile(path.join(dir, 'index')));
   } catch {
     return null;
@@ -180,6 +183,7 @@ export async function gitChanges(
     }
     if (Math.floor(s.mtimeMs / 1000) === e.mtimeSec) continue;
     if (++reread > MAX_REHASH) return null;
+    if (!(await canRead(file))) return null;
     if (gitBlobSha(await readFile(file)) !== e.sha1) result.modified++;
   }
   const followed = new Set(entries.map((e) => e.path));

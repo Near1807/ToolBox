@@ -72,4 +72,31 @@ describe('une seule porte vers le contenu des fichiers', () => {
     expect(searching.match(/pool\.run\(/g)).toHaveLength(1);
     expect(searching).toMatch(/extract: \(file, ext\) => pool\.run\(file, ext\)/);
   });
+
+  it('v0.52.4 : empreintes, README et Git lus seulement après contentReadable', () => {
+    const labels = read('labels.ts');
+    // One read: the fingerprint, after contentReadable on the same file.
+    expect(labels.match(/this\.hash\(/g)).toHaveLength(1);
+    expect(labels).toMatch(
+      /private async fingerprint\([\s\S]*?await this\.d\.guard\.contentReadable\(abs\)[\s\S]*?if \(!check\.ok\)[\s\S]*?this\.hash\(abs\)/,
+    );
+    for (const re of CONTENT) expect(labels).not.toMatch(re);
+    const inside = read('inside.ts');
+    expect(inside.match(/readFile\(/g)).toHaveLength(1);
+    expect(inside).toMatch(
+      /guard\.contentReadable\(file\)[\s\S]*?if \(!check\.ok\)[\s\S]*?readFile\(file\)/,
+    );
+    // Git: its files checked first (HEAD, logs/HEAD), then each one gitChanges reads.
+    expect(inside).toMatch(
+      /guard\.contentReadable\(f\)\)\);[\s\S]*?online-only[\s\S]*?readGit\(abs\)/,
+    );
+    expect(inside).toMatch(
+      /gitChanges\(\s*abs,\s*saved,\s*async \(f\) => \(await guard\.contentReadable\(f\)\)\.ok,?\s*\)/,
+    );
+    const git = read('git.ts');
+    expect(git).toMatch(
+      /await canRead\(path\.join\(dir, 'index'\)\)[\s\S]*?readFile\(path\.join\(dir, 'index'\)\)/,
+    );
+    expect(git).toMatch(/await canRead\(file\)[\s\S]*?gitBlobSha\(await readFile\(file\)\)/);
+  });
 });

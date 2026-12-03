@@ -42,6 +42,8 @@ export interface SearchFilters {
   maxSize?: number;
   /** Recreatable and hidden folders and files too (« Afficher les dossiers cachés »). */
   hidden?: boolean;
+  /** v0.52.4: labels « famille:valeur » (AND between families, OR inside one). */
+  labels?: string[];
 }
 
 /** One entry found by its name. */
@@ -139,5 +141,6 @@ export function searchQuery(query: string, f: SearchFilters): string {
   if (f.minSize !== undefined) p.set('min', String(f.minSize));
   if (f.maxSize !== undefined) p.set('max', String(f.maxSize));
   if (f.hidden) p.set('hidden', '1');
+  for (const l of f.labels ?? []) p.append('l', l);
   return p.toString();
 }

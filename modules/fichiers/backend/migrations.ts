@@ -139,4 +139,59 @@ export const MIGRATIONS: Migration[] = [
       for (const r of rows) set.run(nameKey(r.name), r.id);
     },
   },
+  {
+    version: 4,
+    description:
+      'v0.52.4 : étiquettes des fichiers et dossiers (dans la base, jamais dans les fichiers), ancres pour les retrouver après un déplacement, journal des rattachements, « Fin de route » (ADR 0072)',
+    up: `
+      CREATE TABLE fichiers__labels (
+        ${SYNC_COLUMNS},
+        entry_id TEXT NOT NULL,
+        family TEXT NOT NULL,
+        value TEXT NOT NULL,
+        mode TEXT NOT NULL DEFAULT 'set'
+      );
+      CREATE INDEX fichiers__labels_entry ON fichiers__labels (entry_id);
+      CREATE INDEX fichiers__labels_value ON fichiers__labels (family, value);
+      CREATE TABLE fichiers__anchors (
+        ${SYNC_COLUMNS},
+        entry_id TEXT NOT NULL,
+        root_id TEXT NOT NULL,
+        rel TEXT NOT NULL,
+        name TEXT NOT NULL,
+        is_dir INTEGER NOT NULL,
+        size INTEGER NOT NULL DEFAULT 0,
+        mtime_ms INTEGER,
+        file_id TEXT,
+        volume TEXT,
+        online_only INTEGER NOT NULL DEFAULT 0,
+        fingerprint TEXT,
+        fp_size INTEGER,
+        fp_mtime INTEGER,
+        fp_state TEXT,
+        state TEXT NOT NULL DEFAULT 'ok',
+        seen_at TEXT NOT NULL,
+        lost_at TEXT,
+        candidates TEXT
+      );
+      CREATE UNIQUE INDEX fichiers__anchors_entry ON fichiers__anchors (entry_id);
+      CREATE TABLE fichiers__attach_log (
+        id TEXT PRIMARY KEY,
+        at TEXT NOT NULL,
+        anchor_id TEXT NOT NULL,
+        from_entry TEXT NOT NULL,
+        to_entry TEXT NOT NULL,
+        old_path TEXT NOT NULL,
+        new_path TEXT NOT NULL,
+        how TEXT NOT NULL
+      );
+      CREATE INDEX fichiers__attach_log_to ON fichiers__attach_log (to_entry);
+      CREATE TABLE fichiers__marks (
+        ${SYNC_COLUMNS},
+        entry_id TEXT NOT NULL,
+        kind TEXT NOT NULL
+      );
+      CREATE INDEX fichiers__marks_entry ON fichiers__marks (entry_id);
+    `,
+  },
 ];

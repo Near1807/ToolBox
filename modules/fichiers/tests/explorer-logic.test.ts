@@ -17,6 +17,8 @@ const e = (name: string, more: Partial<EntryDto> = {}): EntryDto => ({
   hidden: false,
   userHidden: false,
   readonly: false,
+  labels: [],
+  endOfRoute: false,
   ...more,
 });
 

@@ -15,6 +15,8 @@ export interface RingNode {
   totalBytes: number;
   /** The project's marker (« .git », « contient du code »…), or null. */
   project: string | null;
+  /** v0.52.4: « Fin de route » (Thomas's mark): never split, like a project. */
+  endOfRoute?: boolean;
   /** Visible sub-folders. Not filled inside a project (a project is never split). */
   children: RingNode[];
 }
@@ -41,6 +43,8 @@ export interface RingArc {
   /** Index in {@link RING_HUES} of the center's direct child it descends from; null = neutral. */
   hue: number | null;
   project: string | null;
+  /** v0.52.4: « Fin de route » (a folder arc). */
+  endOfRoute?: boolean;
   /** For `others`: how many folders are grouped. */
   grouped: number;
   /** The key of the arc it sits on (null on the first ring). */
@@ -154,6 +158,7 @@ export function buildRings(center: RingNode, options: RingOptions): RingArc[] {
           bytes: c.totalBytes,
           hue: hue ?? i % RING_HUES.length,
           project: c.project,
+          endOfRoute: c.endOfRoute === true,
           grouped: 0,
           parent,
         },
@@ -206,7 +211,8 @@ export function buildRings(center: RingNode, options: RingOptions): RingArc[] {
       const to = i === pieces.length - 1 ? end : at + (p.value / total) * span;
       const arc: RingArc = { ...p.arc, start: at, end: to };
       out.push(arc);
-      if (p.node && !p.node.project) place(p.node, at, to, level + 1, arc.hue, arc.key);
+      if (p.node && !p.node.project && !p.node.endOfRoute)
+        place(p.node, at, to, level + 1, arc.hue, arc.key);
       at = to;
     });
   };

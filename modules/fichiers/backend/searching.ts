@@ -5,9 +5,13 @@
 // folders; the text read goes to ToolBox's base.
 import { HttpError, uuidParam, type ModuleContext, type SearchResult } from '@hub/sdk/core';
 import { kindFamilies } from '../shared/kinds';
-import type { SearchFilters } from '../shared/search';
+import { FAMILY_LABEL } from '../shared/labels';
+import { nameKey, queryWords, type SearchFilters } from '../shared/search';
+import type { LabelFamily } from '../shared/types';
 import { ExtractPool } from './extract-pool';
 import type { ScanHandle } from './scanning';
+import type { Clause } from './labels';
+import { selectionOf } from './labeling';
 import { HIT_COLUMNS, hitOf, searchNames, visibleClause, type HitRow } from './search-names';
 import { ContentIndex } from './text-index';
 
@@ -28,6 +32,10 @@ export function filtersOf(q: Record<string, string | undefined>): SearchFilters 
   };
 }
 
+/** v0.52.4: the « Étiquettes » page on one label. */
+export const labelRoute = (label: string) =>
+  `/m/fichiers/etiquettes?${new URLSearchParams({ l: label }).toString()}`;
+
 /** The page of the search, with a query (and a result to open). */
 export const searchRoute = (query: string, open?: { id: string; page?: string }) => {
   const p = new URLSearchParams({ q: query });
@@ -38,7 +46,15 @@ export const searchRoute = (query: string, open?: { id: string; page?: string })
   return `/m/fichiers/chercher?${p.toString()}`;
 };
 
-export function registerSearch(ctx: ModuleContext, scan: ScanHandle): ContentIndex {
+export function registerSearch(
+  ctx: ModuleContext,
+  scan: ScanHandle,
+  /** v0.52.4: the labels (labels.ts): the SQL of a selection, the values used. */
+  labels: {
+    clause: (selection: string[]) => Clause | null;
+    values: () => { family: LabelFamily; value: string }[];
+  } = { clause: () => null, values: () => [] },
+): ContentIndex {
   const auto = process.env.TOOLBOX_FICHIERS_NO_AUTO !== '1';
   const pool = new ExtractPool();
   ctx.onShutdown(() => pool.stop());
@@ -85,13 +101,24 @@ export function registerSearch(ctx: ModuleContext, scan: ScanHandle): ContentInd
   }
 
   // ---- Routes ----
+  /** The filters of a request, the labels' SQL added (« l=famille:valeur », repeated). */
+  const withLabels = (query: unknown): SearchFilters & { labelClause?: Clause } => {
+    const q = query as Record<string, string | undefined>;
+    const filters = filtersOf(q);
+    const selection = selectionOf((query as { l?: unknown }).l);
+    const clause = selection.length ? labels.clause(selection) : null;
+    // A label chosen but unknown: nothing carries it.
+    return selection.length
+      ? { ...filters, labels: selection, labelClause: clause ?? { sql: '0', params: [] } }
+      : filters;
+  };
   ctx.routes.get('/search/names', (request) => {
     const q = request.query as Record<string, string | undefined>;
-    return searchNames(ctx, scan.roots(), scan.hiddenOf, q.q ?? '', filtersOf(q));
+    return searchNames(ctx, scan.roots(), scan.hiddenOf, q.q ?? '', withLabels(request.query));
   });
   ctx.routes.get('/search/content', (request) => {
     const q = request.query as Record<string, string | undefined>;
-    return index.search(q.q ?? '', filtersOf(q));
+    return index.search(q.q ?? '', withLabels(request.query));
   });
   /** One entry, as a result (Ctrl+K opens it on the page): only a visible one. */
   ctx.routes.get('/entries/:id/hit', (request) => {
@@ -125,13 +152,27 @@ export function registerSearch(ctx: ModuleContext, scan: ScanHandle): ContentInd
     label: 'Fichiers',
     search: (query, limit) => {
       const names = searchNames(ctx, scan.roots(), scan.hiddenOf, query, {}, limit);
-      const out: SearchResult[] = names.results.map((h) => ({
-        id: h.id,
-        title: h.name,
-        hint: h.where + (h.onlineOnly ? ' · seulement sur OneDrive' : ''),
-        icon: h.dir ? 'folder' : 'file',
-        open: searchRoute(query, { id: h.id }),
+      // v0.52.4: the labels whose value holds every word (« thermo » → Cours : Thermo).
+      const words = queryWords(query);
+      const found = words.length
+        ? labels.values().filter((l) => words.every((w) => nameKey(l.value).includes(w)))
+        : [];
+      const out: SearchResult[] = found.slice(0, 3).map((l) => ({
+        id: `label:${l.family}:${l.value}`,
+        title: l.value,
+        hint: `Étiquette · ${FAMILY_LABEL[l.family]}`,
+        icon: 'tag',
+        open: labelRoute(`${l.family}:${l.value}`),
       }));
+      out.push(
+        ...names.results.slice(0, Math.max(0, limit - out.length)).map((h) => ({
+          id: h.id,
+          title: h.name,
+          hint: h.where + (h.onlineOnly ? ' · seulement sur OneDrive' : ''),
+          icon: h.dir ? 'folder' : 'file',
+          open: searchRoute(query, { id: h.id }),
+        })),
+      );
       if (out.length < limit) {
         const seen = new Set(out.map((r) => r.id));
         for (const h of index.search(query, {}, limit).results) {

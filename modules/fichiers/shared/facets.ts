@@ -3,16 +3,21 @@
 // OR inside one family —, with the number of files each pill would show.
 // Pure (tested).
 import { fold } from './deduce';
-import { LABEL_FAMILIES, type ItemDto, type LabelFamily } from './types';
+import { LABEL_FAMILIES, type ItemDto, type LabelDto, type LabelFamily } from './types';
+
+/** v0.52.4: anything with labels (an element of the old Coffre, an entry of a scanned folder). */
+export interface Labelled {
+  labels: readonly LabelDto[];
+}
 
 /** The pills chosen: for each family, the values kept (none: no filter on that family). */
 export type FacetSelection = Partial<Record<LabelFamily, string[]>>;
 
-const valuesOf = (item: ItemDto, key: LabelFamily) =>
+const valuesOf = (item: Labelled, key: LabelFamily) =>
   item.labels.filter((l) => l.family === key).map((l) => l.value);
 
 /** Does the item pass every key's filter? */
-export function matches(item: ItemDto, selection: FacetSelection): boolean {
+export function matches(item: Labelled, selection: FacetSelection): boolean {
   return LABEL_FAMILIES.every((key) => {
     const wanted = selection[key];
     if (!wanted?.length) return true;
@@ -21,7 +26,7 @@ export function matches(item: ItemDto, selection: FacetSelection): boolean {
   });
 }
 
-export const filterItems = (items: readonly ItemDto[], selection: FacetSelection) =>
+export const filterItems = <T extends Labelled>(items: readonly T[], selection: FacetSelection) =>
   items.filter((i) => matches(i, selection));
 
 export interface Facet {
@@ -34,7 +39,7 @@ export interface Facet {
  * the pill gives WITH the other families' filters (so a pill never promises an
  * empty list), most frequent first. Families without values are left out.
  */
-export function facetsOf(items: readonly ItemDto[], selection: FacetSelection): Facet[] {
+export function facetsOf(items: readonly Labelled[], selection: FacetSelection): Facet[] {
   const out: Facet[] = [];
   for (const key of LABEL_FAMILIES) {
     const others = { ...selection, [key]: [] };

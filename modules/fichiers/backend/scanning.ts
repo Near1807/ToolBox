@@ -18,7 +18,8 @@ import type {
   ScanStateDto,
 } from '../shared/scan-types';
 import { groupProblems, type ProblemGroup, type ProblemItem } from '../shared/problems';
-import { ringsOf, type RingsDto } from './rings-data';
+import type { LabelDto } from '../shared/types';
+import { endsOf, ringsOf, type RingsDto } from './rings-data';
 import { PROBLEM_LABEL, Scanner, type ProblemKind, type ScanRoot } from './scan';
 import { isHiddenName } from './walk';
 import { ChangeTracker } from './watch';
@@ -45,7 +46,16 @@ export interface ScanHandle {
   paused(): boolean;
   /** Called after a scan or a change seen by the tracking (the index changed). */
   onIndexChanged(listener: () => void): void;
+  /** v0.52.4: the labels of a folder's children (labeling.ts), added to the folder view. */
+  decorate(labelsOf: LabelsOfChildren): void;
 }
+
+/** The labels of some children of a folder (by id; none: no entry). */
+export type LabelsOfChildren = (
+  rootId: string,
+  parentRel: string,
+  ids: readonly string[],
+) => Map<string, LabelDto[]>;
 
 export type {
   EntryDto,
@@ -143,6 +153,7 @@ export function registerScan(
 
   const paused = () => ctx.settings.get<boolean>('paused') === true;
   const changedListeners: (() => void)[] = [];
+  let labelsOf: LabelsOfChildren | null = null;
   let closed = false;
   ctx.onShutdown(() => {
     closed = true;
@@ -448,10 +459,13 @@ export function registerScan(
         set_aside: number;
       }[];
       const byRel = new Map(dirs.map((d) => [d.rel, d]));
+      const ends = endsOf(ctx.db, root.id);
+      const endRels = dirs.filter((d) => ends.has(d.id)).map((d) => d.rel);
+      // v0.52.4: links and junctions are not files (the map never counted them).
       const files = ctx.db
         .prepare(
           `SELECT parent_rel AS p, COUNT(*) AS n, SUM(size) AS b FROM ${entries}
-           WHERE root_id = ? AND is_dir = 0 AND deleted_at IS NULL GROUP BY parent_rel`,
+           WHERE root_id = ? AND is_dir = 0 AND deleted_at IS NULL AND link = 0 GROUP BY parent_rel`,
         )
         .all(root.id) as { p: string; n: number; b: number }[];
       const count = new Map<string, number>();
@@ -466,6 +480,8 @@ export function registerScan(
       }
       for (const d of dirs) {
         if (d.in_project || (d.set_aside && !showHidden)) continue;
+        // Under a « Fin de route »: not in the tree (its view shows its inner tree).
+        if (endRels.some((e) => d.rel !== e && (e === '' || d.rel.startsWith(`${e}/`)))) continue;
         const userHidden = isUserHidden(d.rel);
         const hiddenName = d.rel !== '' && (isHiddenName(d.name, false) || hiddenAttr(d.attrs));
         // A folder under a hidden one is hidden with it.
@@ -490,6 +506,7 @@ export function registerScan(
           project: d.project,
           hiddenName,
           userHidden,
+          endOfRoute: ends.has(d.id),
         });
       }
     }
@@ -541,6 +558,7 @@ export function registerScan(
     const parts = rel ? rel.split('/') : [];
     parts.forEach((name, i) => crumbs.push({ rel: parts.slice(0, i + 1).join('/'), name }));
     const list: EntryDto[] = [];
+    const ends = endsOf(ctx.db, root.id);
     for (const r of rows) {
       const userHidden = isUserHidden(r.rel);
       const hidden =
@@ -562,7 +580,17 @@ export function registerScan(
         hidden,
         userHidden,
         readonly: r.readonly === 1,
+        labels: [],
+        endOfRoute: ends.has(r.id),
       });
+    }
+    if (labelsOf && list.length) {
+      const labels = labelsOf(
+        root.id,
+        rel,
+        list.map((e) => e.id),
+      );
+      for (const e of list) e.labels = labels.get(e.id) ?? [];
     }
     return {
       rootId: root.id,
@@ -574,6 +602,14 @@ export function registerScan(
       userHidden: isUserHidden(rel),
       setAside: self?.set_aside === 1,
       entries: list,
+      self: self
+        ? {
+            id: self.id,
+            project: self.project,
+            endOfRoute: ends.has(self.id),
+            inProject: self.in_project === 1,
+          }
+        : null,
     };
   });
 
@@ -677,6 +713,9 @@ export function registerScan(
     scanning: anyScanJob,
     paused,
     onIndexChanged: (l) => changedListeners.push(l),
+    decorate: (fn) => {
+      labelsOf = fn;
+    },
     rootsChanged: (added) => {
       allowPreviews();
       void refreshOneDrive().then(() => {

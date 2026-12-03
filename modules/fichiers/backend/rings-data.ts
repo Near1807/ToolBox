@@ -34,6 +34,17 @@ const hiddenAttr = (attrs: number | null) =>
  * hidden one (name or attribute) are left out with all they contain, unless
  * `showHidden` (masked ones: always left out).
  */
+/** The ids of the folders marked « Fin de route » in a scanned folder (v0.52.4). */
+export function endsOf(db: ModuleContext['db'], rootId: string): Set<string> {
+  const rows = db
+    .prepare(
+      `SELECT m.entry_id AS id FROM ${db.table('marks')} m JOIN ${db.table('entries')} e ON e.id = m.entry_id
+       WHERE m.kind = 'end-of-route' AND m.deleted_at IS NULL AND e.root_id = ? AND e.deleted_at IS NULL`,
+    )
+    .all(rootId) as { id: string }[];
+  return new Set(rows.map((r) => r.id));
+}
+
 export function ringsOf(db: ModuleContext['db'], q: RingsQuery): RingsDto {
   const entries = db.table('entries');
   const { root, rel } = q;
@@ -110,6 +121,8 @@ export function ringsOf(db: ModuleContext['db'], q: RingsQuery): RingsDto {
   // The nodes of the displayed levels (a project is never split).
   const levelOf = (r: string) =>
     r === rel ? 0 : r.slice(rel ? rel.length + 1 : 0).split('/').length;
+  // v0.52.4: the folders marked « Fin de route » (never split, like a project).
+  const ends = endsOf(db, root.id);
   const node = (d: { id: string | null; rel: string; name: string; project: string | null }) => ({
     id: d.id,
     rel: d.rel,
@@ -119,6 +132,7 @@ export function ringsOf(db: ModuleContext['db'], q: RingsQuery): RingsDto {
     totalFiles: total.get(d.rel)?.n ?? 0,
     totalBytes: total.get(d.rel)?.b ?? 0,
     project: d.project,
+    endOfRoute: d.id !== null && ends.has(d.id),
     children: [] as RingNode[],
   });
   const rootName = path.basename(root.path) || root.path;
@@ -133,7 +147,7 @@ export function ringsOf(db: ModuleContext['db'], q: RingsQuery): RingsDto {
     if (d.rel === rel || visible.get(d.rel) !== true || levelOf(d.rel) > depth) continue;
     const parent = byRel.get(parentOf(d.rel));
     // Its parent is shown and split (not a project other than the center).
-    if (!parent || (parent !== center && parent.project)) continue;
+    if (!parent || (parent !== center && (parent.project || parent.endOfRoute))) continue;
     const n = node(d);
     parent.children.push(n);
     byRel.set(d.rel, n);

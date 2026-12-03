@@ -87,9 +87,16 @@ export function visibleClause(
 }
 
 /** The SQL of the filters (type, folder, date, size). */
-export function filterClause(filters: SearchFilters): { sql: string; params: unknown[] } {
+export function filterClause(
+  filters: SearchFilters & { labelClause?: { sql: string; params: unknown[] } },
+): { sql: string; params: unknown[] } {
   const parts: string[] = [];
   const params: unknown[] = [];
+  // v0.52.4: the labels chosen (labels.ts writes this SQL: AND between families, OR inside one).
+  if (filters.labelClause) {
+    parts.push(filters.labelClause.sql);
+    params.push(...filters.labelClause.params);
+  }
   if (filters.kind) {
     const exts = kindFamilies().find((f) => f.family === filters.kind)?.exts ?? [];
     parts.push(`e.is_dir = 0 AND e.ext IN (${exts.map(() => '?').join(', ') || "''"})`);
@@ -157,23 +164,24 @@ export function searchNames(
   roots: readonly SearchRoot[],
   hiddenOf: (rootId: string) => string[],
   query: string,
-  filters: SearchFilters = {},
+  filters: SearchFilters & { labelClause?: { sql: string; params: unknown[] } } = {},
   limit = MAX_NAME_RESULTS,
 ): NameSearchDto {
   const t0 = performance.now();
   const words = queryWords(query);
-  if (!words.length) return { query, results: [], more: false, ms: 0 };
+  // v0.52.4: a label chosen alone lists what carries it (no word needed).
+  if (!words.length && !filters.labelClause) return { query, results: [], more: false, ms: 0 };
   const visible = visibleClause(ctx, roots, hiddenOf, filters.hidden === true);
   const filter = filterClause(filters);
   const rows = ctx.db
     .prepare(
       `SELECT ${HIT_COLUMNS} FROM ${ctx.db.table('entries')} e
-       WHERE e.rel <> '' AND ${words.map(() => 'instr(e.name_key, ?) > 0').join(' AND ')}
+       WHERE e.rel <> '' ${words.map(() => 'AND instr(e.name_key, ?) > 0').join(' ')}
          AND ${visible.sql} AND ${filter.sql}
        ORDER BY instr(e.name_key, ?) = 1 DESC, e.mtime_ms DESC
        LIMIT ?`,
     )
-    .all(...words, ...visible.params, ...filter.params, words[0], limit + 1) as HitRow[];
+    .all(...words, ...visible.params, ...filter.params, words[0] ?? '', limit + 1) as HitRow[];
   const byId = new Map(roots.map((r) => [r.id, r]));
   return {
     query,
