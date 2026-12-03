@@ -1,13 +1,17 @@
 // v0.52.0: what the tests of « Fichiers » share — a hub with the module loaded
 // (its own data folder), a module database for the moved classes.
-import { mkdtempSync, readdirSync, statSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import type { ModuleContext } from '@hub/sdk/core';
 import { createTestHub, loadModuleFolder, type TestHub } from '@hub/sdk/testing';
+import { MIGRATIONS } from '../backend/migrations';
 
 export const API = '/api/modules/fichiers';
+
+// v0.52.1: no automatic scan nor change tracking in the tests (a test turns it on).
+process.env.TOOLBOX_FICHIERS_NO_AUTO ??= '1';
 
 export interface FichiersHub {
   hub: TestHub;
@@ -59,7 +63,7 @@ export function memoryContext(prefix = 'fichiers__'): {
       prefix,
       table: (name: string) => `${prefix}${name}`,
       prepare: (sql: string) => db.prepare(sql),
-      transaction: (fn: () => void) => db.transaction(fn)(),
+      transaction: <T>(fn: () => T): T => db.transaction(fn)(),
     },
   } as unknown as ModuleContext;
   return { ctx, db };
@@ -74,11 +78,35 @@ export function snapshot(dir: string): string[] {
   const walk = (d: string) => {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       const full = path.join(d, e.name);
-      const s = statSync(full);
-      out.push(`${path.relative(dir, full)}|${e.isDirectory() ? 'd' : s.size}|${s.mtimeMs}`);
-      if (e.isDirectory()) walk(full);
+      // lstat: a link (or a junction) is told, never followed.
+      const s = lstatSync(full);
+      const kind = s.isSymbolicLink() ? 'l' : s.isDirectory() ? 'd' : s.size;
+      out.push(`${path.relative(dir, full)}|${kind}|${s.mtimeMs}|${s.mode}`);
+      if (s.isDirectory() && !s.isSymbolicLink()) walk(full);
     }
   };
   walk(dir);
   return out.sort();
+}
+
+/** Waits until no job of « Fichiers » is queued or running. */
+export async function idle(w: FichiersHub, ms = 60_000): Promise<void> {
+  const end = Date.now() + ms;
+  for (;;) {
+    const jobs = (
+      await w.hub.request<{ status: string }[]>('GET', '/api/core/jobs?module=fichiers')
+    ).body;
+    if (!jobs.some((j) => j.status === 'queued' || j.status === 'running')) return;
+    if (Date.now() > end) throw new Error('Tâches toujours en cours');
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+/** The v2 tables of « Fichiers » in an in-memory base (the scan tested on its own). */
+export function scanContext(): { ctx: ModuleContext; db: Database.Database } {
+  const m = memoryContext();
+  const v2 = MIGRATIONS.find((x) => x.version === 2)!.up;
+  if (typeof v2 !== 'string') throw new Error('migration 2 attendue en SQL');
+  m.db.exec(v2);
+  return m;
 }
