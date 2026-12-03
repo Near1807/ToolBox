@@ -5,10 +5,13 @@
 // child, ← closes it / goes to the parent, Entrée opens the folder.
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { Icon, type MenuItem, type useContextMenu } from '@hub/sdk/frontend';
-import type { FolderDto } from '../shared/types';
+import type { MapFolder } from '../shared/types';
 
 /** The order of folders in the tree: Thomas's order first, then by name (French). */
-export function treeOrder(a: FolderDto, b: FolderDto): number {
+export function treeOrder(
+  a: Pick<MapFolder, 'sort' | 'name'>,
+  b: Pick<MapFolder, 'sort' | 'name'>,
+): number {
   const sa = a.sort ?? Number.MAX_SAFE_INTEGER;
   const sb = b.sort ?? Number.MAX_SAFE_INTEGER;
   return sa - sb || a.name.localeCompare(b.name, 'fr');
@@ -17,9 +20,9 @@ export function treeOrder(a: FolderDto, b: FolderDto): number {
 const DRAG_TYPE = 'application/x-toolbox-fichiers-folder';
 const OPEN_KEY = 'toolbox.fichiers.treeClosed';
 
-function closedAtStart(): Set<string> {
+function storedSet(key: string): Set<string> {
   try {
-    const v = JSON.parse(localStorage.getItem(OPEN_KEY) ?? '[]') as unknown;
+    const v = JSON.parse(localStorage.getItem(key) ?? '[]') as unknown;
     return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
   } catch {
     return new Set();
@@ -27,31 +30,56 @@ function closedAtStart(): Set<string> {
 }
 
 interface Row {
-  c: FolderDto;
+  c: MapFolder;
   depth: number;
   hasKids: boolean;
 }
 
 export function FolderTree(props: {
-  folders: readonly FolderDto[];
+  folders: readonly MapFolder[];
   current?: string | null;
   onOpen: (id: string) => void;
-  onMove: (srcId: string, dstId: string | null) => void;
-  menuOf: (c: FolderDto) => MenuItem[];
+  /** Absent (v0.52.1, read only): nothing moves, nothing is renamed or created. */
+  onMove?: (srcId: string, dstId: string | null) => void;
+  menuOf: (c: MapFolder) => MenuItem[];
   bindMenu: ReturnType<typeof useContextMenu>['bind'];
-  onRename: (c: FolderDto) => void;
-  onRemove: (c: FolderDto) => void;
-  onReorder: (c: FolderDto, delta: -1 | 1) => void;
-  onCreate: (parent: FolderDto | null) => void;
+  onRename?: (c: MapFolder) => void;
+  onRemove?: (c: MapFolder) => void;
+  onReorder?: (c: MapFolder, delta: -1 | 1) => void;
+  onCreate?: (parent: MapFolder | null) => void;
+  /**
+   * v0.52.1: the branches below the first level start closed (a PC's folders
+   * are many), the ones Thomas opened kept under this key.
+   */
+  openedKey?: string;
+  title?: string;
 }) {
-  const { folders } = props;
-  const [closed, setClosed] = useState<Set<string>>(closedAtStart);
+  const { folders, openedKey } = props;
+  const [closedSet, setClosed] = useState<Set<string>>(() => storedSet(openedKey ?? OPEN_KEY));
+  const depthOf = useMemo(() => {
+    const byId = new Map(folders.map((c) => [c.id, c]));
+    return (id: string) => {
+      let d = 0;
+      for (let p = byId.get(id)?.parentId; p; p = byId.get(p)?.parentId) d++;
+      return d;
+    };
+  }, [folders]);
+  // openedKey: the stored set is the OPEN branches (all closed but the first level).
+  const closed = useMemo(
+    () =>
+      openedKey
+        ? {
+            has: (id: string) => depthOf(id) > 0 && !closedSet.has(id),
+          }
+        : closedSet,
+    [openedKey, closedSet, depthOf],
+  );
   const [focus, setFocus] = useState<string | null>(props.current ?? null);
   const [over, setOver] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
 
   const rows = useMemo(() => {
-    const kids = new Map<string | null, FolderDto[]>();
+    const kids = new Map<string | null, MapFolder[]>();
     for (const c of folders) {
       const l = kids.get(c.parentId) ?? [];
       l.push(c);
@@ -72,11 +100,13 @@ export function FolderTree(props: {
   const toggle = (id: string, open?: boolean) =>
     setClosed((s) => {
       const next = new Set(s);
-      const isOpen = !next.has(id);
-      if (open ?? !isOpen) next.delete(id);
-      else next.add(id);
+      const isOpen = !closed.has(id);
+      const want = open ?? !isOpen;
+      // closedSet holds the closed ids, or (openedKey) the open ones.
+      if (want === Boolean(openedKey)) next.add(id);
+      else next.delete(id);
       try {
-        localStorage.setItem(OPEN_KEY, JSON.stringify([...next]));
+        localStorage.setItem(openedKey ?? OPEN_KEY, JSON.stringify([...next]));
       } catch {
         // Not kept: the tree opens again next time.
       }
@@ -91,7 +121,7 @@ export function FolderTree(props: {
 
   const onKey = (e: React.KeyboardEvent, r: Row, i: number) => {
     const at = (j: number) => rows[Math.max(0, Math.min(rows.length - 1, j))]?.c.id ?? null;
-    if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    if (props.onReorder && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       e.preventDefault();
       props.onReorder(r.c, e.key === 'ArrowUp' ? -1 : 1);
       return;
@@ -128,10 +158,12 @@ export function FolderTree(props: {
         props.onOpen(r.c.id);
         break;
       case 'F2':
+        if (!props.onRename) break;
         e.preventDefault();
         props.onRename(r.c);
         break;
       case 'Delete':
+        if (!props.onRemove) break;
         e.preventDefault();
         props.onRemove(r.c);
         break;
@@ -152,7 +184,7 @@ export function FolderTree(props: {
     if (!src) return;
     e.preventDefault();
     e.stopPropagation();
-    if (src !== id) props.onMove(src, id);
+    if (src !== id) props.onMove?.(src, id);
   };
 
   const tabStop = focus && rows.some((r) => r.c.id === focus) ? focus : rows[0]?.c.id;
@@ -160,22 +192,28 @@ export function FolderTree(props: {
   return (
     <div className="fichiers-tree" data-fichiers-tree>
       <div className="fichiers-tree__head">
-        <h2 className="fichiers-h2">Arbre</h2>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label="Nouveau dossier à la racine"
-          title="Nouveau dossier"
-          onClick={() => props.onCreate(null)}
-        >
-          <Icon name="folder-plus" />
-        </button>
+        <h2 className="fichiers-h2">{props.title ?? 'Arbre'}</h2>
+        {props.onCreate && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Nouveau dossier à la racine"
+            title="Nouveau dossier"
+            onClick={() => props.onCreate?.(null)}
+          >
+            <Icon name="folder-plus" />
+          </button>
+        )}
       </div>
       <ul
         ref={list}
         className={`fichiers-tree__list${over === '' ? ' is-target' : ''}`}
         role="tree"
-        aria-label="Arbre des dossiers (glisser un dossier sur un autre pour l’y déplacer)"
+        aria-label={
+          props.onMove
+            ? 'Arbre des dossiers (glisser un dossier sur un autre pour l’y déplacer)'
+            : 'Arbre des dossiers'
+        }
         onDragOver={(e) => dragOver(e, null)}
         onDragLeave={() => setOver(null)}
         onDrop={(e) => dropOn(e, null)}
@@ -193,7 +231,7 @@ export function FolderTree(props: {
               data-tree-id={r.c.id}
               data-fichiers-folder={r.c.id}
               tabIndex={r.c.id === tabStop ? 0 : -1}
-              draggable
+              draggable={Boolean(props.onMove)}
               className={`fichiers-tree__row${props.current === r.c.id ? ' is-current' : ''}${over === r.c.id ? ' is-target' : ''}`}
               style={{ paddingLeft: `${4 + r.depth * 16}px` }}
               onFocus={() => setFocus(r.c.id)}

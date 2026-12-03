@@ -1,0 +1,708 @@
+// v0.52.1 (Expérimental, ADR 0070): the page's explorer — the scanned folders'
+// tree on the left, the folder view (sub-folders then files, sorted by name,
+// date, size or type; a virtualised list: 10 000 files and more stay fluid)
+// or the map (it stops at projects), the breadcrumb, the preview of a file
+// (the readers, only after the server's contentReadable said yes), Ouvrir
+// and « Afficher dans l'Explorateur ». READ ONLY: no action here changes a
+// file (renaming, moving, deleting come in v0.53.0).
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { runnableQuestion } from '@hub/sdk/core';
+import {
+  Button,
+  ErrorMessage,
+  errorMessage,
+  formatBytes,
+  Icon,
+  UndoToast,
+  useApi,
+  useContextMenu,
+  useModule,
+  type IconName,
+  type MenuItem,
+} from '@hub/sdk/frontend';
+import { kindOf, languageOfExt } from '../shared/kinds';
+import type { EntryDto, FolderDto, FolderNodeDto } from '../shared/scan-types';
+import type { MapFolder } from '../shared/types';
+import { FolderMap } from './FolderMap';
+import { FolderTree } from './FolderTree';
+import { sortEntries, type SortKey } from './explorer-logic';
+import { openPlan } from './open-rules';
+import { ReaderView } from './ReaderView';
+import type { ReaderSource } from './readers';
+
+const ROW = 34;
+const SHOW_HIDDEN_KEY = 'toolbox.fichiers.showHidden';
+const PLACE_KEY = 'toolbox.fichiers.place';
+
+function iconOfEntry(e: EntryDto): IconName {
+  if (e.link) return 'external-link';
+  if (e.dir) return e.project ? 'package' : 'folder';
+  if (languageOfExt(e.ext)) return 'keyboard';
+  const nature = kindOf(e.name)?.nature;
+  const icons: Record<string, IconName> = {
+    image: 'image',
+    vidéo: 'film',
+    son: 'waveform',
+    tableur: 'grid',
+    présentation: 'clapperboard',
+    archive: 'package',
+    programme: 'warning',
+  };
+  return (nature && icons[nature]) || 'file';
+}
+
+const DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+
+function readStored<T>(key: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : (JSON.parse(v) as T);
+  } catch {
+    return fallback;
+  }
+}
+function store(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Not kept: the default comes back next time.
+  }
+}
+
+/** A list where only the visible rows exist (10 000 files stay fluid). */
+function VirtualList<T>(props: {
+  items: readonly T[];
+  selected: number;
+  onSelect: (i: number) => void;
+  onActivate: (i: number) => void;
+  row: (item: T, i: number) => ReactNode;
+  label: string;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(0);
+  const [height, setHeight] = useState(480);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setHeight(el.clientHeight || 480));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const first = Math.max(0, Math.floor(top / ROW) - 8);
+  const last = Math.min(props.items.length, Math.ceil((top + height) / ROW) + 8);
+  const shown = [];
+  for (let i = first; i < last; i++) shown.push(i);
+
+  const keep = (i: number) => {
+    const el = box.current;
+    if (!el) return;
+    if (i * ROW < el.scrollTop) el.scrollTop = i * ROW;
+    else if ((i + 1) * ROW > el.scrollTop + el.clientHeight)
+      el.scrollTop = (i + 1) * ROW - el.clientHeight;
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    const n = props.items.length;
+    if (!n) return;
+    const go = (i: number) => {
+      e.preventDefault();
+      const j = Math.max(0, Math.min(n - 1, i));
+      props.onSelect(j);
+      keep(j);
+    };
+    if (e.key === 'ArrowDown') go(props.selected + 1);
+    else if (e.key === 'ArrowUp') go(props.selected - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(n - 1);
+    else if (e.key === 'PageDown') go(props.selected + Math.floor(height / ROW));
+    else if (e.key === 'PageUp') go(props.selected - Math.floor(height / ROW));
+    else if (e.key === 'Enter' && props.selected >= 0) {
+      e.preventDefault();
+      props.onActivate(props.selected);
+    }
+  };
+  return (
+    <div
+      ref={box}
+      className="fichiers-list"
+      role="listbox"
+      aria-label={props.label}
+      tabIndex={0}
+      onScroll={(e) => setTop(e.currentTarget.scrollTop)}
+      onKeyDown={onKey}
+      data-fichiers-list
+    >
+      <div style={{ height: props.items.length * ROW, position: 'relative' }}>
+        {shown.map((i) => (
+          <div
+            key={i}
+            className="fichiers-list__slot"
+            style={{ transform: `translateY(${i * ROW}px)`, height: ROW }}
+          >
+            {props.row(props.items[i]!, i)}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type Preview =
+  | { state: 'loading' }
+  | { state: 'ok'; source: ReaderSource }
+  | { state: 'refused'; reason: string; message: string };
+
+/** The preview of a file: the reader, only once the server said its content is readable. */
+function PreviewPane(props: {
+  entry: EntryDto;
+  onOpen: (e: EntryDto, options?: { download?: boolean }) => void;
+  onReveal: (e: EntryDto) => void;
+  onClose: () => void;
+}) {
+  const module = useModule();
+  const { entry } = props;
+  const [preview, setPreview] = useState<Preview>({ state: 'loading' });
+  const pane = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let live = true;
+    module.api
+      .get<{ ok: boolean; url?: string; reason?: string; message?: string }>(
+        `/entries/${entry.id}/preview`,
+      )
+      .then((p) => {
+        if (!live) return;
+        if (p.ok && p.url)
+          setPreview({
+            state: 'ok',
+            source: { name: entry.name, ext: entry.ext, size: entry.size, url: p.url },
+          });
+        else
+          setPreview({
+            state: 'refused',
+            reason: p.reason ?? '',
+            message: p.message ?? 'Aperçu impossible',
+          });
+      })
+      .catch((err: unknown) => {
+        if (live) setPreview({ state: 'refused', reason: 'error', message: errorMessage(err) });
+      });
+    return () => {
+      live = false;
+    };
+  }, [entry.id, entry.name, entry.ext, entry.size, module.api]);
+
+  return (
+    <aside className="fichiers-preview" ref={pane} aria-label={`Aperçu de ${entry.name}`}>
+      <div className="fichiers-preview__head">
+        <strong className="fichiers-preview__name" title={entry.name}>
+          {entry.name}
+        </strong>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Fermer l’aperçu"
+          onClick={props.onClose}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <p className="muted fichiers-preview__meta">
+        {formatBytes(entry.size)}
+        {entry.mtime ? ` · modifié le ${DATE.format(new Date(entry.mtime))}` : ''}
+      </p>
+      <div className="fichiers-preview__actions">
+        <Button small onClick={() => props.onOpen(entry)}>
+          Ouvrir
+        </Button>
+        <Button small variant="secondary" onClick={() => props.onReveal(entry)}>
+          Afficher dans l’Explorateur
+        </Button>
+        {preview.state === 'ok' && (
+          <Button
+            small
+            variant="secondary"
+            onClick={() => void pane.current?.requestFullscreen?.()}
+          >
+            Plein écran
+          </Button>
+        )}
+      </div>
+      <div className="fichiers-preview__body">
+        {preview.state === 'loading' && <p className="muted">Lecture…</p>}
+        {preview.state === 'refused' && (
+          <div className="fichiers-preview__refused">
+            <p>{preview.message}</p>
+            {preview.reason === 'online-only' && (
+              <Button
+                small
+                variant="secondary"
+                onClick={() => props.onOpen(entry, { download: true })}
+              >
+                Ouvrir quand même
+              </Button>
+            )}
+          </div>
+        )}
+        {preview.state === 'ok' && (
+          <ReaderView
+            source={preview.source}
+            mode="full"
+            icon={iconOfEntry(entry)}
+            fallback={<p className="muted">Pas d’aperçu pour ce type de fichier : « Ouvrir ».</p>}
+          />
+        )}
+      </div>
+    </aside>
+  );
+}
+
+interface Place {
+  rootId: string;
+  rel: string;
+}
+
+export function Explorer(props: { refreshKey: number }) {
+  const module = useModule();
+  const [showHidden, setShowHidden] = useState<boolean>(() => readStored(SHOW_HIDDEN_KEY, false));
+  const [view, setView] = useState<'folder' | 'map'>('folder');
+  const [place, setPlace] = useState<Place | null>(() => readStored<Place | null>(PLACE_KEY, null));
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'name', desc: false });
+  const [selected, setSelected] = useState(-1);
+  const [preview, setPreview] = useState<EntryDto | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
+  const menu = useContextMenu();
+
+  const tree = useApi<FolderNodeDto[]>(module.url(`/tree${showHidden ? '?hidden=1' : ''}`));
+  const nodes = useMemo(() => tree.data ?? [], [tree.data]);
+  const tools = useApi<{ vscode: boolean }>(module.url('/tools'));
+
+  // The place shown: the one kept, or the first scanned folder.
+  const current = useMemo(() => {
+    const ok = place && nodes.some((n) => n.rootId === place.rootId);
+    if (ok) return place;
+    const first = nodes.find((n) => n.parentId === null);
+    return first ? { rootId: first.rootId, rel: '' } : null;
+  }, [place, nodes]);
+  const folder = useApi<FolderDto>(
+    current
+      ? module.url(
+          `/folder?root=${current.rootId}&rel=${encodeURIComponent(current.rel)}${showHidden ? '&hidden=1' : ''}`,
+        )
+      : null,
+  );
+
+  // Kept up to date: the scan's tasks (the parent's key), the change tracking (every few seconds).
+  const reloadTree = tree.reload;
+  const reloadFolder = folder.reload;
+  useEffect(() => {
+    reloadTree();
+    reloadFolder();
+  }, [props.refreshKey, reloadTree, reloadFolder]);
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (document.visibilityState === 'visible') reloadFolder();
+    }, 4000);
+    return () => clearInterval(t);
+  }, [reloadFolder]);
+
+  const go = useCallback((p: Place) => {
+    setPlace(p);
+    store(PLACE_KEY, p);
+    setSelected(-1);
+    setPreview(null);
+  }, []);
+
+  const entries = useMemo(
+    () => sortEntries(folder.data?.entries ?? [], sort.key, sort.desc),
+    [folder.data, sort],
+  );
+  const nodeOf = useCallback(
+    (p: Place | null) =>
+      p ? nodes.find((n) => n.rootId === p.rootId && n.rel === p.rel) : undefined,
+    [nodes],
+  );
+
+  const mapFolders: MapFolder[] = useMemo(
+    () =>
+      nodes.map((n) => ({
+        id: n.id,
+        parentId: n.parentId,
+        name: n.name,
+        sort: null,
+        css:
+          n.parentId === null
+            ? 'var(--accent)'
+            : n.project
+              ? 'var(--hue-violet)'
+              : 'var(--hue-ardoise)',
+        path: [],
+        count: n.count,
+        total: n.total,
+        fresh: 0,
+        endOfRoute: false,
+        project: n.project !== null,
+      })),
+    [nodes],
+  );
+  // Routes (names from the top), for the map's search and labels.
+  const withPaths = useMemo(() => {
+    const byId = new Map(mapFolders.map((f) => [f.id, f]));
+    return mapFolders.map((f) => {
+      const path: string[] = [];
+      for (let c: MapFolder | undefined = f; c; c = c.parentId ? byId.get(c.parentId) : undefined)
+        path.unshift(c.name);
+      return { ...f, path };
+    });
+  }, [mapFolders]);
+
+  const run = async (task: () => Promise<unknown>) => {
+    try {
+      setError(null);
+      await task();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+
+  const reveal = (e: EntryDto) => void run(() => module.api.post(`/entries/${e.id}/reveal`, {}));
+  const open = (e: EntryDto, options: { download?: boolean } = {}) =>
+    void run(async () => {
+      if (e.dir) {
+        if (e.setAside || e.link) return;
+        go({ rootId: current!.rootId, rel: current!.rel ? `${current!.rel}/${e.name}` : e.name });
+        return;
+      }
+      if (e.onlineOnly && !options.download) {
+        if (
+          !window.confirm(
+            `« ${e.name} » est seulement sur OneDrive. L’ouvrir le téléchargera sur ce PC.\n\nOuvrir quand même ?`,
+          )
+        )
+          return;
+        options = { download: true };
+      }
+      const plan = openPlan(
+        { kind: 'file', name: e.name, ext: e.ext },
+        {
+          vscode: tools.data?.vscode ?? false,
+        },
+      );
+      if (plan.kind === 'preview') {
+        setPreview(e);
+        return;
+      }
+      let runnable = false;
+      if (plan.kind === 'app' && plan.confirm) {
+        if (!window.confirm(runnableQuestion(e.name))) return;
+        runnable = true;
+      }
+      await module.api.post(`/entries/${e.id}/open`, { ...options, runnable });
+    });
+  const openProject = (e: EntryDto) =>
+    void run(() => module.api.post(`/entries/${e.id}/open`, { vscode: true }));
+  const hide = (rootId: string, rel: string, name: string) =>
+    void run(async () => {
+      const r = await module.api.post<{ id: string }>('/hidden', { rootId, rel });
+      setUndo({ id: r.id, name });
+      tree.reload();
+      folder.reload();
+    });
+  const unhideByRel = (rootId: string, rel: string) =>
+    void run(async () => {
+      const list = await module.api.get<{ id: string; rootId: string; rel: string }[]>('/hidden');
+      const h = list.find((x) => x.rootId === rootId && x.rel === rel);
+      if (h) await module.api.delete(`/hidden/${h.id}`);
+      tree.reload();
+      folder.reload();
+    });
+
+  const entryMenu = (e: EntryDto): MenuItem[] => {
+    const rel = current ? (current.rel ? `${current.rel}/${e.name}` : e.name) : '';
+    const items: MenuItem[] = [];
+    if (e.dir) {
+      if (!e.setAside && !e.link)
+        items.push({ label: 'Ouvrir le dossier', icon: 'folder', onSelect: () => open(e) });
+      if (e.project && tools.data?.vscode)
+        items.push({
+          label: 'Ouvrir dans VS Code',
+          icon: 'keyboard',
+          onSelect: () => openProject(e),
+        });
+    } else {
+      items.push({ label: 'Aperçu', icon: 'eye', shortcut: 'Clic', onSelect: () => setPreview(e) });
+      items.push({
+        label: 'Ouvrir',
+        icon: 'external-link',
+        shortcut: 'Entrée',
+        onSelect: () => open(e),
+      });
+    }
+    items.push({
+      label: 'Afficher dans l’Explorateur',
+      icon: 'folder-input',
+      onSelect: () => reveal(e),
+    });
+    if (e.dir && current)
+      items.push(
+        { separator: true },
+        e.userHidden
+          ? {
+              label: 'Afficher et scanner de nouveau',
+              icon: 'eye',
+              onSelect: () => unhideByRel(current.rootId, rel),
+            }
+          : {
+              label: 'Ne pas afficher ni scanner',
+              icon: 'eye-off',
+              onSelect: () => hide(current.rootId, rel, e.name),
+            },
+      );
+    return items;
+  };
+  const nodeMenu = (c: MapFolder): MenuItem[] => {
+    const n = nodes.find((x) => x.id === c.id);
+    if (!n) return [];
+    const items: MenuItem[] = [
+      {
+        label: 'Ouvrir le dossier',
+        icon: 'folder',
+        onSelect: () => go({ rootId: n.rootId, rel: n.rel }),
+      },
+    ];
+    if (n.rel)
+      items.push(
+        { separator: true },
+        n.userHidden
+          ? {
+              label: 'Afficher et scanner de nouveau',
+              icon: 'eye',
+              onSelect: () => unhideByRel(n.rootId, n.rel),
+            }
+          : {
+              label: 'Ne pas afficher ni scanner',
+              icon: 'eye-off',
+              onSelect: () => hide(n.rootId, n.rel, n.name),
+            },
+      );
+    return items;
+  };
+  const openNode = (id: string) => {
+    const n = nodes.find((x) => x.id === id);
+    if (n) go({ rootId: n.rootId, rel: n.rel });
+  };
+
+  const f = folder.data;
+  const currentNode = nodeOf(current);
+  const sortButton = (key: SortKey, label: string) => (
+    <button
+      type="button"
+      className={`fichiers-list__sort${sort.key === key ? ' is-active' : ''}`}
+      aria-pressed={sort.key === key}
+      onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== 'name' }))}
+    >
+      {label}
+      {sort.key === key && <Icon name={sort.desc ? 'chevron-down' : 'chevron-up'} />}
+    </button>
+  );
+
+  if (!nodes.length && !tree.loading)
+    return (
+      <p className="muted">
+        Rien à montrer pour l’instant : le premier scan n’a pas encore eu lieu (ou aucun dossier
+        n’est dans la liste).
+      </p>
+    );
+
+  return (
+    <div className={`fichiers-explorer${preview ? ' has-preview' : ''}`} data-fichiers-explorer>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      <div className="fichiers-explorer__side">
+        <FolderTree
+          folders={mapFolders}
+          current={currentNode?.id ?? null}
+          onOpen={openNode}
+          menuOf={nodeMenu}
+          bindMenu={menu.bind}
+          openedKey="toolbox.fichiers.scanTreeOpen"
+          title="Dossiers"
+        />
+      </div>
+      <div className="fichiers-explorer__main">
+        <div className="fichiers-explorer__bar">
+          <nav className="fichiers-crumbs" aria-label="Chemin">
+            {(f?.crumbs ?? []).map((c, i, all) => (
+              <span key={c.rel} className="fichiers-crumbs__item">
+                {i > 0 && <Icon name="chevron-right" />}
+                {i === all.length - 1 ? (
+                  <strong>{c.name}</strong>
+                ) : (
+                  <button
+                    type="button"
+                    className="fichiers-linklike"
+                    onClick={() => go({ rootId: f!.rootId, rel: c.rel })}
+                  >
+                    {c.name}
+                  </button>
+                )}
+              </span>
+            ))}
+          </nav>
+          <div className="fichiers-explorer__tools">
+            <label className="fichiers-check">
+              <input
+                type="checkbox"
+                checked={showHidden}
+                onChange={(e) => {
+                  setShowHidden(e.target.checked);
+                  store(SHOW_HIDDEN_KEY, e.target.checked);
+                }}
+              />
+              Afficher les dossiers cachés
+            </label>
+            <div className="fichiers-switch" role="group" aria-label="Vue">
+              <button
+                type="button"
+                aria-pressed={view === 'folder'}
+                className={view === 'folder' ? 'is-active' : ''}
+                onClick={() => setView('folder')}
+              >
+                <Icon name="list" /> Dossier
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'map'}
+                className={view === 'map' ? 'is-active' : ''}
+                onClick={() => setView('map')}
+              >
+                <Icon name="tree" /> Carte
+              </button>
+            </div>
+          </div>
+        </div>
+        {view === 'map' ? (
+          <FolderMap
+            folders={withPaths}
+            pending={{}}
+            height={560}
+            onOpen={(id) => {
+              openNode(id);
+              setView('folder');
+            }}
+            menuOf={nodeMenu}
+            bindMenu={menu.bind}
+            current={currentNode?.id ?? null}
+          />
+        ) : (
+          <>
+            {folder.error && <ErrorMessage>{folder.error}</ErrorMessage>}
+            {f && !f.exists && (
+              <p className="muted">
+                Ce dossier n’est plus là (déplacé ou supprimé depuis le scan).
+              </p>
+            )}
+            {f?.setAside && (
+              <p className="muted">
+                Dossier recréable ou caché (dépendances, cache, .git…) : noté mais jamais parcouru.
+              </p>
+            )}
+            <div className="fichiers-list__head" role="presentation">
+              <span />
+              {sortButton('name', 'Nom')}
+              {sortButton('type', 'Type')}
+              {sortButton('size', 'Taille')}
+              {sortButton('date', 'Modifié le')}
+            </div>
+            {f && !entries.length ? (
+              <p className="muted fichiers-list__empty">Dossier vide.</p>
+            ) : (
+              <VirtualList
+                items={entries}
+                selected={selected}
+                label={`Contenu de ${f?.crumbs.at(-1)?.name ?? 'ce dossier'}, ${entries.length} élément(s)`}
+                onSelect={(i) => {
+                  setSelected(i);
+                  const e = entries[i];
+                  if (e && !e.dir && preview) setPreview(e);
+                }}
+                onActivate={(i) => entries[i] && open(entries[i])}
+                row={(e, i) => {
+                  const bind = menu.bind(() => entryMenu(e), e.name);
+                  return (
+                    <div
+                      role="option"
+                      aria-selected={i === selected}
+                      className={`fichiers-row${i === selected ? ' is-selected' : ''}${e.userHidden || e.hidden ? ' is-hidden' : ''}`}
+                      onClick={() => {
+                        setSelected(i);
+                        if (e.dir) open(e);
+                        else setPreview(e);
+                      }}
+                      onDoubleClick={() => !e.dir && open(e)}
+                      onContextMenu={bind.onContextMenu}
+                      title={e.link ? 'Lien ou jonction : jamais suivi' : e.name}
+                    >
+                      <Icon name={iconOfEntry(e)} />
+                      <span className="fichiers-row__name">
+                        {e.name}
+                        {e.project && (
+                          <span className="fichiers-kind fichiers-kind--project">Projet</span>
+                        )}
+                        {e.onlineOnly && (
+                          <span
+                            className="fichiers-kind"
+                            title="Seulement sur OneDrive : jamais téléchargé par ToolBox"
+                          >
+                            En ligne
+                          </span>
+                        )}
+                        {e.setAside && <span className="fichiers-kind">Non parcouru</span>}
+                        {e.link && <span className="fichiers-kind">Lien</span>}
+                        {e.userHidden && <span className="fichiers-kind">Masqué</span>}
+                      </span>
+                      <span className="fichiers-row__type">
+                        {e.dir ? 'Dossier' : e.ext.toUpperCase()}
+                      </span>
+                      <span className="fichiers-row__size">{e.dir ? '' : formatBytes(e.size)}</span>
+                      <span className="fichiers-row__date">
+                        {e.mtime ? DATE.format(new Date(e.mtime)) : ''}
+                      </span>
+                    </div>
+                  );
+                }}
+              />
+            )}
+            {f && (
+              <p className="muted fichiers-list__foot">
+                {entries.filter((e) => e.dir).length} dossier(s),{' '}
+                {entries.filter((e) => !e.dir).length} fichier(s)
+              </p>
+            )}
+          </>
+        )}
+      </div>
+      {preview && (
+        <PreviewPane
+          key={preview.id}
+          entry={preview}
+          onOpen={open}
+          onReveal={reveal}
+          onClose={() => setPreview(null)}
+        />
+      )}
+      {menu.node}
+      {undo && (
+        <UndoToast
+          message={`« ${undo.name} » n’est plus affiché ni scanné (rien n’est touché sur le disque).`}
+          onUndo={() =>
+            void run(async () => {
+              await module.api.delete(`/hidden/${undo.id}`);
+              tree.reload();
+              folder.reload();
+            })
+          }
+          onDismiss={() => setUndo(null)}
+        />
+      )}
+    </div>
+  );
+}

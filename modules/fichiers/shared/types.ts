@@ -76,6 +76,25 @@ export interface FolderDto {
   tracked: { path: string; missing: boolean } | null;
 }
 
+/**
+ * v0.52.1: what the tree and the map need of a folder (a scanned folder of the
+ * PC, or a folder of the old Coffre's model).
+ */
+export type MapFolder = Pick<
+  FolderDto,
+  | 'id'
+  | 'parentId'
+  | 'name'
+  | 'sort'
+  | 'css'
+  | 'path'
+  | 'count'
+  | 'total'
+  | 'fresh'
+  | 'endOfRoute'
+  | 'project'
+>;
+
 export interface ItemDto {
   id: string;
   kind: ItemKind;

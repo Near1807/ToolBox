@@ -39,7 +39,9 @@ export const nodeScanFs: ScanFs = {
   readdir: (p) => readdir(p),
 };
 
-export type ProblemKind = 'long-path' | 'name' | 'access' | 'link' | 'timeout' | 'error';
+import type { ProblemKind } from '../shared/scan-types';
+
+export type { ProblemKind };
 
 export const PROBLEM_LABEL: Record<ProblemKind, string> = {
   'long-path': 'Chemin trop long',

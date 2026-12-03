@@ -17,7 +17,7 @@ import {
 } from 'react';
 import { Icon, type MenuItem, type useContextMenu } from '@hub/sdk/frontend';
 import { routeLabel, suggestRoutes } from '../shared/route';
-import type { FolderDto } from '../shared/types';
+import type { MapFolder } from '../shared/types';
 import { fitView, layoutMap, nodeAt, pathIds, type MapLayout, type MapNode } from './map-layout';
 
 interface View {
@@ -35,16 +35,16 @@ const DETAIL_ZOOM = 0.75;
 const ROOT_ID = '__root__';
 
 export interface FolderMapProps {
-  folders: readonly FolderDto[];
+  folders: readonly MapFolder[];
   pending: Readonly<Record<string, number>>;
   height: number;
   onOpen: (id: string) => void;
-  /** A node dropped on another one (null: on the centre, the root). */
-  onMove: (srcId: string, dstId: string | null) => void;
-  menuOf: (c: FolderDto) => MenuItem[];
+  /** A node dropped on another one (null: on the centre, the root). Absent: nothing moves (v0.52.1). */
+  onMove?: (srcId: string, dstId: string | null) => void;
+  menuOf: (c: MapFolder) => MenuItem[];
   bindMenu: ReturnType<typeof useContextMenu>['bind'];
-  onRename?: (c: FolderDto) => void;
-  onRemove?: (c: FolderDto) => void;
+  onRename?: (c: MapFolder) => void;
+  onRemove?: (c: MapFolder) => void;
   /** The folder shown on the page (lit). */
   current?: string | null;
 }
@@ -192,7 +192,7 @@ export function FolderMap(props: FolderMapProps) {
       setView((v) => ({ ...v, x: g.vx + e.clientX - g.sx, y: g.vy + e.clientY - g.sy }));
       return;
     }
-    if (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < 6) return;
+    if (!onMove || (!g.moved && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < 6)) return;
     g.moved = true;
     const p = toMap(e.clientX, e.clientY);
     setDrag({ id: g.id, x: p.x, y: p.y, target: targetAt(p.x, p.y, g.id) });
@@ -209,7 +209,7 @@ export function FolderMap(props: FolderMapProps) {
     const p = toMap(e.clientX, e.clientY);
     const target = targetAt(p.x, p.y, g.id);
     setDrag(null);
-    if (target) onMove(g.id, target === ROOT_ID ? null : target);
+    if (target) onMove?.(g.id, target === ROOT_ID ? null : target);
   };
 
   const detail = view.k >= DETAIL_ZOOM;
@@ -352,7 +352,7 @@ export function FolderMap(props: FolderMapProps) {
 
 const Nodes = memo(function Nodes(props: {
   layout: MapLayout;
-  byId: Map<string, FolderDto>;
+  byId: Map<string, MapFolder>;
   pending: Readonly<Record<string, number>>;
   lit: Set<string>;
   detail: boolean;
@@ -361,10 +361,10 @@ const Nodes = memo(function Nodes(props: {
   dragging: string | null;
   onHover: (id: string | null) => void;
   onOpen: (id: string) => void;
-  menuOf: (c: FolderDto) => MenuItem[];
+  menuOf: (c: MapFolder) => MenuItem[];
   bindMenu: FolderMapProps['bindMenu'];
-  onRename?: (c: FolderDto) => void;
-  onRemove?: (c: FolderDto) => void;
+  onRename?: (c: MapFolder) => void;
+  onRemove?: (c: MapFolder) => void;
 }) {
   const { layout, byId, lit } = props;
   return (
@@ -418,7 +418,7 @@ const Nodes = memo(function Nodes(props: {
 
 function Node(props: {
   n: MapNode;
-  c: FolderDto;
+  c: MapFolder;
   pending: number;
   lit: boolean;
   showLabel: boolean;
@@ -426,10 +426,10 @@ function Node(props: {
   dragging: boolean;
   onHover: (id: string | null) => void;
   onOpen: (id: string) => void;
-  menuOf: (c: FolderDto) => MenuItem[];
+  menuOf: (c: MapFolder) => MenuItem[];
   bindMenu: FolderMapProps['bindMenu'];
-  onRename?: (c: FolderDto) => void;
-  onRemove?: (c: FolderDto) => void;
+  onRename?: (c: MapFolder) => void;
+  onRemove?: (c: MapFolder) => void;
 }) {
   const { n, c } = props;
   if (!c) return null;
