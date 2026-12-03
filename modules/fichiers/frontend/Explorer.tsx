@@ -19,10 +19,21 @@ import {
   type IconName,
   type MenuItem,
 } from '@hub/sdk/frontend';
+import { filterItems } from '../shared/facets';
 import { kindOf, languageOfExt } from '../shared/kinds';
+import { addOps, type LabelOp } from '../shared/labels';
 import type { EntryDto, FolderDto, FolderNodeDto } from '../shared/scan-types';
 import type { MapFolder } from '../shared/types';
 import { FolderTree } from './FolderTree';
+import {
+  InsideView,
+  LabelChips,
+  LabelEditor,
+  LabelPills,
+  readClipboard,
+  usePills,
+  writeClipboard,
+} from './Labels';
 import { sortEntries, type SortKey } from './explorer-logic';
 import { openTarget } from './open-entry';
 import { ReaderView } from './ReaderView';
@@ -174,6 +185,8 @@ export function PreviewPane(props: {
   /** v0.52.2: « Afficher dans le dossier » (from a search). */
   onShowInFolder?: (e: PreviewEntry) => void;
   onClose: () => void;
+  /** v0.52.4: shown under the actions (the file's labels). */
+  children?: ReactNode;
 }) {
   const module = useModule();
   const { entry } = props;
@@ -248,6 +261,7 @@ export function PreviewPane(props: {
           </Button>
         )}
       </div>
+      {props.children}
       <div className="fichiers-preview__body">
         {preview.state === 'loading' && <p className="muted">Lecture…</p>}
         {preview.state === 'refused' && (
@@ -302,7 +316,11 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
   const [selected, setSelected] = useState(-1);
   const [preview, setPreview] = useState<EntryDto | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
+  const [undo, setUndo] = useState<{ message: string; run: () => Promise<unknown> } | null>(null);
+  /** v0.52.4: elements picked with Ctrl / Maj (the labels apply to them all). */
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  /** v0.52.4: the labels' editor of a folder or of several elements (a side panel). */
+  const [labeling, setLabeling] = useState<string[] | null>(null);
   const menu = useContextMenu();
 
   const tree = useApi<FolderNodeDto[]>(module.url(`/tree${showHidden ? '?hidden=1' : ''}`));
@@ -343,11 +361,16 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
     store(PLACE_KEY, p);
     setSelected(-1);
     setPreview(null);
+    setPicked(new Set());
+    setLabeling(null);
   }, []);
 
+  // v0.52.4: the pills (labels) filter the folder's list; reset when the folder changes.
+  const [pills, setPills] = usePills(current ? `${current.rootId}/${current.rel}` : '');
+  const all = useMemo(() => folder.data?.entries ?? [], [folder.data]);
   const entries = useMemo(
-    () => sortEntries(folder.data?.entries ?? [], sort.key, sort.desc),
-    [folder.data, sort],
+    () => sortEntries(filterItems(all, pills), sort.key, sort.desc),
+    [all, pills, sort],
   );
 
   // « Afficher dans le dossier »: its folder, then the file selected once listed.
@@ -397,7 +420,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
         count: n.count,
         total: n.total,
         fresh: 0,
-        endOfRoute: false,
+        endOfRoute: n.endOfRoute,
         project: n.project !== null,
       })),
     [nodes],
@@ -430,8 +453,39 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
   const hide = (rootId: string, rel: string, name: string) =>
     void run(async () => {
       const r = await module.api.post<{ id: string }>('/hidden', { rootId, rel });
-      setUndo({ id: r.id, name });
+      setUndo({
+        message: `« ${name} » n’est plus affiché ni scanné (rien n’est touché sur le disque).`,
+        run: () => module.api.delete(`/hidden/${r.id}`),
+      });
       tree.reload();
+      folder.reload();
+    });
+  // v0.52.4: « Fin de route » (a click; « Annuler »).
+  const endOfRoute = (id: string, name: string, on: boolean) =>
+    void run(async () => {
+      await module.api.post('/marks/end-of-route', { entryId: id, on });
+      setUndo({
+        message: on
+          ? `« ${name} » est une fin de route : ses sous-dossiers ne sont plus dans l’arbre ni la carte.`
+          : `« ${name} » n’est plus une fin de route.`,
+        run: () => module.api.post('/marks/end-of-route', { entryId: id, on: !on }),
+      });
+      tree.reload();
+      folder.reload();
+    });
+  const labelUndo = (message: string, ops: LabelOp[]) =>
+    setUndo({ message, run: () => module.api.post('/labels/apply', { ops }) });
+  /** The elements a label action applies to: the picked ones, else this one. */
+  const targetsOf = (e: EntryDto): EntryDto[] =>
+    picked.has(e.id) && picked.size > 1 ? all.filter((x) => picked.has(x.id)) : [e];
+  const paste = (targets: EntryDto[]) =>
+    void run(async () => {
+      const clip = readClipboard();
+      if (!clip.length) return;
+      const r = await module.api.post<{ undo: LabelOp[] }>('/labels/apply', {
+        ops: targets.flatMap((t) => clip.flatMap((l) => addOps(t.id, l))),
+      });
+      if (r.undo.length) labelUndo(`${clip.length} étiquette(s) collée(s).`, r.undo);
       folder.reload();
     });
   const unhideByRel = (rootId: string, rel: string) =>
@@ -469,6 +523,37 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       icon: 'folder-input',
       onSelect: () => reveal(e),
     });
+    const targets = targetsOf(e);
+    const plural = targets.length > 1 ? ` (${targets.length})` : '';
+    items.push(
+      { separator: true },
+      {
+        label: `Étiquettes…${plural}`,
+        icon: 'tag',
+        onSelect: () => {
+          setPreview(null);
+          setLabeling(targets.map((t) => t.id));
+        },
+      },
+      {
+        label: 'Copier les étiquettes',
+        icon: 'copy',
+        disabled: !e.labels.length,
+        onSelect: () => writeClipboard(e.labels),
+      },
+      {
+        label: `Coller les étiquettes${plural}`,
+        icon: 'tag',
+        disabled: !readClipboard().length,
+        onSelect: () => paste(targets),
+      },
+    );
+    if (e.dir && !e.link && !e.setAside)
+      items.push({
+        label: e.endOfRoute ? 'Retirer « Fin de route »' : 'Fin de route',
+        icon: 'brick-wall',
+        onSelect: () => endOfRoute(e.id, e.name, !e.endOfRoute),
+      });
     if (e.dir && current)
       items.push(
         { separator: true },
@@ -496,6 +581,12 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
         onSelect: () => go({ rootId: n.rootId, rel: n.rel }),
       },
     ];
+    if (n.rel)
+      items.push({
+        label: n.endOfRoute ? 'Retirer « Fin de route »' : 'Fin de route',
+        icon: 'brick-wall',
+        onSelect: () => endOfRoute(n.id, n.name, !n.endOfRoute),
+      });
     if (n.rel)
       items.push(
         { separator: true },
@@ -539,6 +630,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
 
   const f = folder.data;
   const currentNode = nodeOf(current);
+  const dismissUndo = useCallback(() => setUndo(null), []);
   const sortButton = (key: SortKey, label: string) => (
     <button
       type="button"
@@ -560,7 +652,10 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
     );
 
   return (
-    <div className={`fichiers-explorer${preview ? ' has-preview' : ''}`} data-fichiers-explorer>
+    <div
+      className={`fichiers-explorer${preview || labeling ? ' has-preview' : ''}`}
+      data-fichiers-explorer
+    >
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="fichiers-explorer__side">
         <FolderTree
@@ -652,6 +747,39 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                 Dossier recréable ou caché (dépendances, cache, .git…) : noté mais jamais parcouru.
               </p>
             )}
+            {f?.self && (f.self.project || f.self.endOfRoute) && (
+              <InsideView
+                key={f.self.id}
+                id={f.self.id}
+                project={f.self.project !== null}
+                onOpen={(rel) => go({ rootId: f.rootId, rel })}
+              />
+            )}
+            <LabelPills items={all} value={pills} onChange={setPills} />
+            {(picked.size > 1 || (selected >= 0 && entries[selected])) && (
+              <div className="fichiers-picked">
+                <span className="muted small">
+                  {picked.size > 1
+                    ? `${picked.size} éléments choisis (Ctrl + clic, Maj + clic)`
+                    : entries[selected]!.name}
+                </span>
+                <Button
+                  small
+                  variant="secondary"
+                  onClick={() => {
+                    setPreview(null);
+                    setLabeling(picked.size > 1 ? [...picked] : [entries[selected]!.id]);
+                  }}
+                >
+                  <Icon name="tag" /> Étiquettes…
+                </Button>
+                {picked.size > 1 && (
+                  <Button small variant="secondary" onClick={() => setPicked(new Set())}>
+                    Désélectionner
+                  </Button>
+                )}
+              </div>
+            )}
             <div className="fichiers-list__head" role="presentation">
               <span />
               {sortButton('name', 'Nom')}
@@ -679,11 +807,33 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                     <div
                       role="option"
                       aria-selected={i === selected}
-                      className={`fichiers-row${i === selected ? ' is-selected' : ''}${e.userHidden || e.hidden ? ' is-hidden' : ''}`}
-                      onClick={() => {
+                      className={`fichiers-row${i === selected || picked.has(e.id) ? ' is-selected' : ''}${e.userHidden || e.hidden ? ' is-hidden' : ''}`}
+                      onClick={(ev) => {
+                        // Ctrl / Maj: several elements picked (their labels together).
+                        if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
+                          const next = new Set(
+                            picked.size
+                              ? picked
+                              : selected >= 0 && entries[selected]
+                                ? [entries[selected].id]
+                                : [],
+                          );
+                          if (ev.shiftKey && selected >= 0) {
+                            const [lo, hi] = [Math.min(selected, i), Math.max(selected, i)];
+                            for (let k = lo; k <= hi; k++) next.add(entries[k]!.id);
+                          } else if (next.has(e.id)) next.delete(e.id);
+                          else next.add(e.id);
+                          setPicked(next);
+                          setSelected(i);
+                          return;
+                        }
+                        setPicked(new Set());
                         setSelected(i);
                         if (e.dir) open(e);
-                        else setPreview(e);
+                        else {
+                          setLabeling(null);
+                          setPreview(e);
+                        }
                       }}
                       onDoubleClick={() => !e.dir && open(e)}
                       onContextMenu={bind.onContextMenu}
@@ -703,9 +853,11 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                             En ligne
                           </span>
                         )}
+                        {e.endOfRoute && <span className="fichiers-kind">Fin de route</span>}
                         {e.setAside && <span className="fichiers-kind">Non parcouru</span>}
                         {e.link && <span className="fichiers-kind">Lien</span>}
                         {e.userHidden && <span className="fichiers-kind">Masqué</span>}
+                        <LabelChips labels={e.labels} max={2} />
                       </span>
                       <span className="fichiers-row__type">
                         {e.dir ? 'Dossier' : e.ext.toUpperCase()}
@@ -723,6 +875,9 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
               <p className="muted fichiers-list__foot">
                 {entries.filter((e) => e.dir).length} dossier(s),{' '}
                 {entries.filter((e) => !e.dir).length} fichier(s)
+                {entries.length < all.length
+                  ? ` (filtrés : ${all.length - entries.length} masqué(s))`
+                  : ''}
               </p>
             )}
           </>
@@ -735,20 +890,57 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
           onOpen={(_e, options) => open(preview, options)}
           onReveal={() => reveal(preview)}
           onClose={() => setPreview(null)}
-        />
+        >
+          <LabelEditor
+            key={`labels-${preview.id}`}
+            entries={[all.find((x) => x.id === preview.id) ?? preview]}
+            onChanged={folder.reload}
+            onUndo={labelUndo}
+          />
+        </PreviewPane>
+      )}
+      {!preview && labeling && (
+        <aside className="fichiers-preview" aria-label="Étiquettes">
+          <div className="fichiers-preview__head">
+            <strong className="fichiers-preview__name">
+              Étiquettes
+              {labeling.length > 1
+                ? ` de ${labeling.length} éléments`
+                : ` de « ${all.find((x) => x.id === labeling[0])?.name ?? ''} »`}
+            </strong>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Fermer"
+              onClick={() => setLabeling(null)}
+            >
+              <Icon name="close" />
+            </button>
+          </div>
+          <p className="muted small">
+            Gardées dans ToolBox, jamais dans les fichiers. L’étiquette d’un dossier vaut pour tout
+            ce qu’il contient.
+          </p>
+          <LabelEditor
+            key={labeling.join(',')}
+            entries={all.filter((x) => labeling.includes(x.id))}
+            onChanged={folder.reload}
+            onUndo={labelUndo}
+          />
+        </aside>
       )}
       {menu.node}
       {undo && (
         <UndoToast
-          message={`« ${undo.name} » n’est plus affiché ni scanné (rien n’est touché sur le disque).`}
+          message={undo.message}
           onUndo={() =>
             void run(async () => {
-              await module.api.delete(`/hidden/${undo.id}`);
+              await undo.run();
               tree.reload();
               folder.reload();
             })
           }
-          onDismiss={() => setUndo(null)}
+          onDismiss={dismissUndo}
         />
       )}
     </div>

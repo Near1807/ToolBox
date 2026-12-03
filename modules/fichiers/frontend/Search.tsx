@@ -19,6 +19,8 @@ import {
   useJobs,
   useModule,
 } from '@hub/sdk/frontend';
+import { FAMILY_LABEL } from '../shared/labels';
+import type { LabelValue } from '../shared/types';
 import { kindFamilies } from '../shared/kinds';
 import type {
   ContentHitDto,
@@ -52,6 +54,8 @@ function Filters(props: {
   const f = props.value;
   const set = (patch: Partial<SearchFilters>) => props.onChange({ ...f, ...patch });
   const mb = (v: string) => (v.trim() === '' ? undefined : Math.round(Number(v) * MB));
+  const module = useModule();
+  const labels = useApi<LabelValue[]>(module.url('/labels/values'));
   return (
     <div className="fichiers-search__filters">
       <label>
@@ -65,6 +69,21 @@ function Filters(props: {
           {kindFamilies().map((k) => (
             <option key={k.family} value={k.family}>
               {k.family}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span className="small muted">Étiquette</span>
+        <select
+          className="input"
+          value={f.labels?.[0] ?? ''}
+          onChange={(e) => set({ labels: e.target.value ? [e.target.value] : undefined })}
+        >
+          <option value="">Toutes</option>
+          {(labels.data ?? []).map((l) => (
+            <option key={`${l.family}:${l.value}`} value={`${l.family}:${l.value}`}>
+              {FAMILY_LABEL[l.family]} : {l.value}
             </option>
           ))}
         </select>

@@ -83,7 +83,7 @@ function arcText(arc: RingArc): string {
   if (arc.kind === 'files') return `Fichiers rangés directement ici : ${what}`;
   if (arc.kind === 'others')
     return `${arc.grouped} petits dossiers regroupés : ${what} (clic : voir le dossier)`;
-  return `${arc.name}${arc.project ? ' (projet)' : ''} : ${what}`;
+  return `${arc.name}${arc.project ? ' (projet)' : arc.endOfRoute ? ' (fin de route)' : ''} : ${what}`;
 }
 
 export interface RingTarget {
@@ -343,7 +343,9 @@ export function RingsMap(props: {
                   onPointerLeave={() => setHover((h) => (h?.arc.key === a.key ? null : h))}
                 >
                   <path d={d} style={{ fill: arcFill(a) }} />
-                  {a.project && <path d={d} className="fichiers-rings__project" />}
+                  {(a.project || a.endOfRoute) && (
+                    <path d={d} className="fichiers-rings__project" />
+                  )}
                   {label && (
                     <text
                       x={x}

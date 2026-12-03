@@ -24,6 +24,7 @@ import {
 } from '@hub/sdk/frontend';
 import type { HiddenDto, ScanStateDto } from '../shared/scan-types';
 import { Explorer, type ExplorerFocus } from './Explorer';
+import { LabelsPage } from './Labels';
 import { ContentPanel, SearchPanel } from './Search';
 import { ScanPanel } from './ScanPanel';
 import './fichiers.css';
@@ -360,6 +361,16 @@ function Home() {
     [navigate],
   );
   const [focus, setFocus] = useState<ExplorerFocus | null>(null);
+  // v0.52.4: « Afficher dans le dossier » from the « Étiquettes » page (root, rel, name in the address).
+  const askedRoot = params.get('root');
+  const askedRel = params.get('rel') ?? '';
+  const askedName = params.get('name');
+  const [askedKey, setAskedKey] = useState<string | null>(null);
+  const asked = askedRoot && askedName ? `${askedRoot}/${askedRel}/${askedName}` : null;
+  if (asked && asked !== askedKey) {
+    setAskedKey(asked);
+    setFocus({ rootId: askedRoot!, rel: askedRel, name: askedName!, key: (focus?.key ?? 0) + 1 });
+  }
   const showInFolder = useCallback((f: Omit<ExplorerFocus, 'key'>) => {
     setFocus({ ...f, key: Date.now() });
     requestAnimationFrame(() =>
@@ -369,7 +380,17 @@ function Home() {
   const roots = scan.data?.roots ?? [];
 
   return (
-    <Page title={module.manifest.name} subtitle="Tes vrais dossiers, là où ils sont.">
+    <Page
+      title={module.manifest.name}
+      subtitle="Tes vrais dossiers, là où ils sont."
+      actions={
+        roots.length > 0 && (
+          <Button variant="secondary" onClick={() => navigate('/m/fichiers/etiquettes')}>
+            Étiquettes
+          </Button>
+        )
+      }
+    >
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <LegacyCards onError={setError} />
       <ScanPanel
@@ -424,6 +445,7 @@ export default defineFrontendModule({
   pages: [
     { path: '', component: Home },
     { path: 'chercher', component: Home },
+    { path: 'etiquettes', component: LabelsPage },
     { path: 'recus/:batch', component: Received },
   ],
   settingsPanel: { label: 'Dossiers scannés', component: RootsPanel },

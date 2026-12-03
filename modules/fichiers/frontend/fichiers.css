@@ -964,6 +964,7 @@ mark.fichiers-hit--current {
   position: sticky;
   top: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   max-height: 80vh;
   overflow: auto;
@@ -1315,4 +1316,177 @@ mark.fichiers-hit--current {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* v0.52.4 (ADR 0072): labels — chosen (filled), inherited (outlined), proposed
+   (dotted, grey); pills; the editor; « Étiquettes en attente »; a project's inside. */
+.fichiers-labels {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+.fichiers-labels--wrap {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.fichiers-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid var(--label-color, var(--border-strong));
+  background: color-mix(in srgb, var(--label-color, var(--surface-2)) 18%, var(--surface));
+  color: var(--text);
+  font-size: 0.72rem;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+.fichiers-label--default {
+  background: transparent;
+}
+.fichiers-label--guessed {
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-2);
+}
+.fichiers-label--more {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.fichiers-label__family {
+  color: var(--text-2);
+}
+.fichiers-label__btn {
+  display: inline-flex;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.fichiers-label__btn svg {
+  width: 12px;
+  height: 12px;
+}
+.fichiers-label-editor {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.fichiers-label-editor__add,
+.fichiers-label-editor__tools {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.fichiers-label-editor__add .input {
+  min-width: 0;
+  width: auto;
+  flex: 1 1 120px;
+}
+.fichiers-label-editor__add select.input {
+  flex: 0 1 auto;
+}
+.fichiers-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  align-items: center;
+  margin: 6px 0;
+}
+.fichiers-pills__family {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.fichiers-pills__family--block {
+  display: flex;
+  margin-bottom: 10px;
+}
+.fichiers-picked {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 4px 0;
+}
+.fichiers-inside {
+  margin: 6px 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface-2);
+}
+.fichiers-inside summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.fichiers-inside__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.fichiers-inside__body h4 {
+  margin: 0 0 6px;
+}
+.fichiers-inside__tree {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+}
+.fichiers-inside__git {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 0;
+}
+.fichiers-inside__git dt {
+  color: var(--text-2);
+}
+.fichiers-inside__git dd {
+  margin: 0;
+}
+.fichiers-inside__readme {
+  grid-column: 1 / -1;
+}
+.fichiers-inside__readme pre {
+  max-height: 260px;
+  overflow: auto;
+  white-space: pre-wrap;
+  margin: 0;
+  font-size: 0.82rem;
+}
+.fichiers-pending__list,
+.fichiers-pending__candidates,
+.fichiers-label-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.fichiers-pending {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.fichiers-pending__actions {
+  display: flex;
+  gap: 8px;
+}
+.fichiers-pending__actions .input {
+  flex: 1;
+  min-width: 0;
 }
