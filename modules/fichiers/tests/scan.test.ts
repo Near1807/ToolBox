@@ -4,7 +4,7 @@
 // « en ligne uniquement » never touched, resumed without redoing everything
 // nor duplicates, incremental (add, modify, delete, rename: the row and its
 // Windows identity follow).
-import { appendFileSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -47,14 +47,19 @@ function spyFs(
   return { fs, lstats, readdirs };
 }
 
-function setup(options: { fs?: ScanFs; oneDrive?: RegExp; dirTimeoutMs?: number } = {}) {
+function setup(
+  options: { fs?: ScanFs; oneDrive?: RegExp; dirTimeoutMs?: number; compat?: RegExp } = {},
+) {
   const tree = testTree();
   const { ctx, db } = scanContext();
-  const reader = options.oneDrive
-    ? new FakeOnlineReader(options.oneDrive, {
-        readdir: (d) => readdir(d, { withFileTypes: true }),
-      })
-    : null;
+  const reader =
+    options.oneDrive || options.compat
+      ? new FakeOnlineReader(
+          options.oneDrive ?? /^$^/,
+          { readdir: (d) => readdir(d, { withFileTypes: true }) },
+          options.compat,
+        )
+      : null;
   const scanner = new Scanner(ctx.db, {
     fs: options.fs,
     attributes: () => reader,
@@ -138,6 +143,19 @@ describe('scan (lecture seule)', () => {
       .prepare('SELECT COUNT(DISTINCT rel) AS d, COUNT(*) AS n FROM fichiers__entries')
       .get() as { d: number; n: number };
     expect(distinct.d).toBe(distinct.n);
+    expect(snapshot(s.tree.root)).toEqual(before);
+  });
+
+  it('jonctions de compatibilité de Windows (cachées + système) : enregistrées, jamais listées en problème ; une jonction ordinaire l’est toujours (attributs simulés)', async () => {
+    const s = setup({ compat: /^Ma musique$/ });
+    mkdirSync(path.join(s.tree.root, 'Compat'));
+    symlinkSync(s.tree.root, path.join(s.tree.root, 'Compat', 'Ma musique'), 'junction');
+    const before = snapshot(s.tree.root);
+    await s.scanner.scan(s.root, { mode: 'full', scanId: 'a' });
+    expect(s.byRel('Compat/Ma musique')).toMatchObject({ link: 1 });
+    const probs = s.problems();
+    expect(probs).not.toContainEqual({ rel: 'Compat/Ma musique', kind: 'link' });
+    expect(probs).toContainEqual({ rel: 'Liens/boucle', kind: 'link' });
     expect(snapshot(s.tree.root)).toEqual(before);
   });
 

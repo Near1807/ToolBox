@@ -13,7 +13,8 @@ import {
   useModule,
   type JobInfo,
 } from '@hub/sdk/frontend';
-import type { ProblemDto, ScanStateDto } from '../shared/scan-types';
+import { problemCount, type ProblemGroup } from '../shared/problems';
+import type { ScanStateDto } from '../shared/scan-types';
 import { ago } from './explorer-logic';
 
 export function ScanPanel(props: {
@@ -23,7 +24,7 @@ export function ScanPanel(props: {
   onChanged: () => void;
 }) {
   const module = useModule();
-  const [problems, setProblems] = useState<ProblemDto[] | null>(null);
+  const [problems, setProblems] = useState<ProblemGroup[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const state = props.state;
   if (!state) return null;
@@ -46,7 +47,7 @@ export function ScanPanel(props: {
       return;
     }
     try {
-      setProblems(await module.api.get<ProblemDto[]>('/problems'));
+      setProblems(await module.api.get<ProblemGroup[]>('/problems'));
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -116,20 +117,7 @@ export function ScanPanel(props: {
           <Button small variant="secondary" onClick={() => void toggleProblems()}>
             {problems ? 'Masquer les problèmes' : `Problèmes (${total})`}
           </Button>
-          {problems && (
-            <ul className="fichiers-problems">
-              {problems.slice(0, 500).map((p) => (
-                <li key={p.id}>
-                  <span className="fichiers-kind">{p.label}</span>{' '}
-                  <code className="fichiers-root__path">{p.path}</code>
-                  <span className="muted"> — {p.reason}</span>
-                </li>
-              ))}
-              {problems.length > 500 && (
-                <li className="muted">… et {problems.length - 500} autre(s).</li>
-              )}
-            </ul>
-          )}
+          {problems && <ProblemGroups groups={problems} />}
         </div>
       )}
       {busy && (
@@ -138,5 +126,48 @@ export function ScanPanel(props: {
         </p>
       )}
     </Card>
+  );
+}
+
+/** The problems by kind, then by folder, each folder expandable (v0.52.3). */
+function ProblemGroups(props: { groups: ProblemGroup[] }) {
+  if (!props.groups.length) return <p className="muted">Aucun problème au dernier scan.</p>;
+  return (
+    <div className="fichiers-problems">
+      {props.groups.map((g) => (
+        <section key={g.kind} className="fichiers-problems__kind">
+          <h4>
+            {g.label} <span className="muted">({g.count})</span>
+          </h4>
+          {g.kind === 'long-path' && (
+            <p className="muted fichiers-problems__note">
+              Ces fichiers s’ouvrent normalement. Ils comptent pour la future sauvegarde : certains
+              outils de copie refusent les chemins de plus de 260 caractères.
+            </p>
+          )}
+          {g.folders.map((f) => (
+            <details key={f.folder}>
+              <summary>
+                {problemCount(g.kind, f.count)} dans{' '}
+                <code className="fichiers-root__path">{f.folder}</code>
+              </summary>
+              <ul>
+                {f.items.map((p) => (
+                  <li key={p.id}>
+                    <code className="fichiers-root__path">
+                      {p.path.slice(f.folder.length) || p.path}
+                    </code>
+                    <span className="muted"> — {p.reason}</span>
+                  </li>
+                ))}
+                {f.count > f.items.length && (
+                  <li className="muted">… et {f.count - f.items.length} autre(s).</li>
+                )}
+              </ul>
+            </details>
+          ))}
+        </section>
+      ))}
+    </div>
   );
 }

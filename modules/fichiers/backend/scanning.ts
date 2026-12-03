@@ -15,9 +15,9 @@ import type {
   FolderDto,
   FolderNodeDto,
   HiddenDto,
-  ProblemDto,
   ScanStateDto,
 } from '../shared/scan-types';
+import { groupProblems, type ProblemGroup, type ProblemItem } from '../shared/problems';
 import { PROBLEM_LABEL, Scanner, type ProblemKind, type ScanRoot } from './scan';
 import { isHiddenName } from './walk';
 import { ChangeTracker } from './watch';
@@ -51,7 +51,6 @@ export type {
   FolderDto,
   FolderNodeDto,
   HiddenDto,
-  ProblemDto,
   RootScanDto,
   ScanStateDto,
 } from '../shared/scan-types';
@@ -83,7 +82,8 @@ const hiddenAttr = (attrs: number | null) =>
 /** The attribute reader of this PC: PowerShell on Windows; tests: a fake one. */
 function attributeReader(): AttributeReader | null {
   const fake = process.env.TOOLBOX_FICHIERS_FAKE_ONLINE;
-  if (fake)
+  const compat = process.env.TOOLBOX_FICHIERS_FAKE_COMPAT;
+  if (fake || compat)
     // Read again at each listing: a test may turn a file « en ligne uniquement » meanwhile.
     return new FakeOnlineReader(
       {
@@ -93,6 +93,7 @@ function attributeReader(): AttributeReader | null {
       {
         readdir: (dir) => readdir(dir, { withFileTypes: true }),
       },
+      compat ? new RegExp(compat) : undefined,
     );
   return process.platform === 'win32' ? new PowerShellReader() : null;
 }
@@ -109,6 +110,9 @@ export function registerScan(
 
   let oneDrive: string[] = [];
   const refreshOneDrive = async () => {
+    // Tests: OneDrive's places answering late (PowerShell on a busy PC).
+    const delay = Number(process.env.TOOLBOX_FICHIERS_ONEDRIVE_DELAY_MS) || 0;
+    if (delay) await new Promise((r) => setTimeout(r, delay));
     oneDrive = await oneDriveRoots().catch(() => []);
   };
   const scanRoots = (): (ScanRoot & { oneDriveRoot: string | null })[] =>
@@ -387,28 +391,36 @@ export function registerScan(
     return { jobIds: targets.map((r) => enqueue({ rootId: r.id, mode: 'full' })) };
   });
 
-  ctx.routes.get('/problems', (): ProblemDto[] => {
+  /** The problems, sorted by kind then by folder (v0.52.3). */
+  ctx.routes.get('/problems', (): ProblemGroup[] => {
     const byId = new Map(scanRoots().map((r) => [r.id, r]));
-    return (
-      ctx.db.prepare(`SELECT * FROM ${problems} ORDER BY at DESC, rel LIMIT 2000`).all() as {
-        id: string;
-        root_id: string;
-        rel: string;
-        kind: ProblemKind;
-        reason: string;
-        at: string;
-      }[]
-    )
-      .filter((p) => byId.has(p.root_id))
-      .map((p) => ({
+    const rows = ctx.db
+      .prepare(`SELECT id, root_id, rel, parent_rel, kind, reason, at FROM ${problems}`)
+      .all() as {
+      id: string;
+      root_id: string;
+      rel: string;
+      parent_rel: string | null;
+      kind: ProblemKind;
+      reason: string;
+      at: string;
+    }[];
+    const items: ProblemItem[] = [];
+    for (const p of rows) {
+      const root = byId.get(p.root_id);
+      if (!root) continue;
+      const parent = p.parent_rel ?? p.rel.split('/').slice(0, -1).join('/');
+      items.push({
         id: p.id,
-        rootId: p.root_id,
-        path: absOf(byId.get(p.root_id)!.path, p.rel),
+        path: absOf(root.path, p.rel),
+        folder: absOf(root.path, parent),
         kind: p.kind,
         label: PROBLEM_LABEL[p.kind] ?? p.kind,
         reason: p.reason,
         at: p.at,
-      }));
+      });
+    }
+    return groupProblems(items);
   });
 
   /** The folders of the tree and the map (not those inside a project, nor the set-aside ones). */
@@ -643,6 +655,8 @@ export function registerScan(
     rootsChanged: (added) => {
       allowPreviews();
       void refreshOneDrive().then(() => {
+        // v0.52.3: ToolBox may have closed meanwhile (OneDrive's places read by PowerShell).
+        if (closed) return;
         if (auto) follow();
         if (added && !paused()) enqueue({ rootId: added, mode: 'full' });
       });

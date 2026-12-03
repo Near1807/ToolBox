@@ -9,13 +9,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestHost } from '@hub/sdk/testing';
-import type {
-  EntryDto,
-  FolderDto,
-  FolderNodeDto,
-  ProblemDto,
-  ScanStateDto,
-} from '../backend/scanning';
+import type { EntryDto, FolderDto, FolderNodeDto, ScanStateDto } from '../backend/scanning';
+import type { ProblemGroup } from '../shared/problems';
 import { API, fichiersHub, idle, ok, snapshot, type FichiersHub } from './helpers';
 import { testTree } from './scan-tree';
 
@@ -103,8 +98,13 @@ describe('Fichiers : scanner et voir (serveur)', () => {
     });
     expect(served.body).toBe('exercices de thermo');
 
-    const problems = await ok<ProblemDto[]>(w, 'GET', `${API}/problems`);
+    const problems = await ok<ProblemGroup[]>(w, 'GET', `${API}/problems`);
     expect(problems.map((p) => p.kind)).toEqual(expect.arrayContaining(['link', 'long-path']));
+    // v0.52.3: grouped by kind then by folder, the count exact.
+    const long = problems.find((g) => g.kind === 'long-path')!;
+    const first = long.folders[0]!;
+    expect(first.count).toBe(first.items.length);
+    expect(first.items[0]!.path.startsWith(first.folder)).toBe(true);
 
     // Ouvrir: a file of code never goes to Windows' application (no VS Code here: refused).
     const site = await ok<FolderDto>(w, 'GET', `${API}/folder?root=${rootId}&rel=Projets/site`);

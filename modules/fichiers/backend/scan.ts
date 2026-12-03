@@ -26,7 +26,7 @@ import path from 'node:path';
 import { newId, type ModuleContext } from '@hub/sdk/core';
 import { extOf } from '../shared/kinds';
 import { nameKey } from '../shared/search';
-import { isOnlineOnly, type AttributeReader } from './attributes';
+import { isCompatJunction, isOnlineOnly, type AttributeReader } from './attributes';
 import { isHiddenName, isIgnoredFile, projectMarker } from './walk';
 
 /** The file system calls the scan makes (injected by the tests: a spy). */
@@ -290,7 +290,27 @@ export class Scanner {
       });
     }
     const names = await timeout(this.fs.readdir(abs), this.dirTimeoutMs);
-    return mapLimit(names, PARALLEL, (name) => stat(name, null));
+    const listed = await mapLimit(names, PARALLEL, (name) => stat(name, null));
+    // v0.52.3: a link here (rare: Windows' compatibility junctions of the
+    // profile, « Ma musique »…)? Its attributes from the folder's enumeration
+    // (nothing opened), to tell Windows' own junctions from the others.
+    if (listed.some((l) => l.link)) {
+      const attrs = await this.attributesOf(abs);
+      for (const l of listed) if (l.link && attrs.has(l.name)) l.attrs = attrs.get(l.name)!;
+    }
+    return listed;
+  }
+
+  /** The attributes of a folder's entries, by name (empty when none can be read). */
+  private async attributesOf(abs: string): Promise<Map<string, number>> {
+    const reader = this.attributes();
+    if (!reader) return new Map();
+    try {
+      const items = await reader.list(abs, this.dirTimeoutMs);
+      return new Map(items.map((it) => [it.name, it.attrs]));
+    } catch {
+      return new Map();
+    }
   }
 
   private row(rootId: string, rel: string): EntryRow | undefined {
@@ -555,7 +575,9 @@ export class Scanner {
               this.problem(root.id, childRel, l.error.kind, l.error.reason, t, options, result);
               continue;
             }
-            if (l.link)
+            // Windows' compatibility junctions (« Ma musique », « Application
+            // Data »…): normal, never followed, not a problem (v0.52.3).
+            if (l.link && !isCompatJunction(l.attrs))
               this.problem(
                 root.id,
                 childRel,

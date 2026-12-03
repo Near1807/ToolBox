@@ -3,11 +3,11 @@
 // a long path, a folder refused, one process for several folders. And the
 // Windows identity (NTFS file number + volume) kept across a rename and a move.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ATTR, isOnlineOnly, PowerShellReader } from '../backend/attributes';
+import { ATTR, isCompatJunction, isOnlineOnly, PowerShellReader } from '../backend/attributes';
 
 describe.runIf(process.platform === 'win32')('Windows : attributs et identité', () => {
   it('PowerShell lit noms, tailles, dates et attributs par dossier, sans ouvrir les fichiers', async () => {
@@ -60,4 +60,22 @@ describe.runIf(process.platform === 'win32')('Windows : attributs et identité',
     expect(after.ino).toBe(before.ino);
     expect(after.dev).toBe(before.dev);
   });
+
+  it('jonction de compatibilité (v0.52.3) : cachée + système reconnue ; une jonction ordinaire ne l’est pas', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'fichiers-compat-'));
+    mkdirSync(path.join(dir, 'cible'));
+    symlinkSync(path.join(dir, 'cible'), path.join(dir, 'Ma musique'), 'junction');
+    symlinkSync(path.join(dir, 'cible'), path.join(dir, 'ordinaire'), 'junction');
+    // The attributes Windows gives its own compatibility junctions (on the link, not the target).
+    execFileSync('attrib', ['+h', '+s', '/L', path.join(dir, 'Ma musique')]);
+    const reader = new PowerShellReader();
+    try {
+      const byName = new Map((await reader.list(dir, 30_000)).map((e) => [e.name, e.attrs]));
+      expect(isCompatJunction(byName.get('Ma musique')!)).toBe(true);
+      expect(isCompatJunction(byName.get('ordinaire')!)).toBe(false);
+      expect(isCompatJunction(byName.get('cible')!)).toBe(false);
+    } finally {
+      reader.close();
+    }
+  }, 60_000);
 });

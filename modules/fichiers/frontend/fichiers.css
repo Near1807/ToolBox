@@ -919,14 +919,30 @@ mark.fichiers-hit--current {
   margin-top: 8px;
 }
 .fichiers-problems {
-  list-style: none;
   margin: 8px 0 0;
-  padding: 0;
-  max-height: 260px;
+  max-height: 360px;
   overflow: auto;
   display: grid;
-  gap: 4px;
+  gap: 10px;
   font-size: 0.85rem;
+}
+.fichiers-problems h4 {
+  margin: 0 0 4px;
+  font-size: 0.9rem;
+}
+.fichiers-problems__note {
+  margin: 0 0 4px;
+}
+.fichiers-problems summary {
+  cursor: pointer;
+  padding: 2px 0;
+}
+.fichiers-problems ul {
+  list-style: none;
+  margin: 2px 0 6px 18px;
+  padding: 0;
+  display: grid;
+  gap: 2px;
 }
 .fichiers-explorer {
   display: grid;

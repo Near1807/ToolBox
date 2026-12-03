@@ -34,6 +34,19 @@ export const isOnlineOnly = (attrs: number | null | undefined) =>
   attrs !== undefined &&
   (attrs & (ATTR.RECALL_ON_DATA_ACCESS | ATTR.RECALL_ON_OPEN | ATTR.OFFLINE)) !== 0;
 
+/**
+ * v0.52.3: one of Windows' compatibility junctions of the profile (« Ma
+ * musique », « Mes images », « Application Data », « Local Settings »…):
+ * a folder that is a reparse point AND hidden AND system. Normal: never
+ * followed (like every link), but not a problem. Known by its attributes,
+ * never by its name alone (a name can be given to anything).
+ */
+export const isCompatJunction = (attrs: number | null | undefined): boolean => {
+  if (attrs === null || attrs === undefined) return false;
+  const all = ATTR.DIRECTORY | ATTR.REPARSE_POINT | ATTR.HIDDEN | ATTR.SYSTEM;
+  return (attrs & all) === all;
+};
+
 /** One entry as the enumeration tells it (nothing opened). */
 export interface EnumEntry {
   name: string;
@@ -214,6 +227,8 @@ export class FakeOnlineReader implements AttributeReader {
     private readonly fs: {
       readdir(dir: string): Promise<{ name: string; isDirectory(): boolean }[]>;
     },
+    /** Names simulated as Windows' compatibility junctions (hidden, system, reparse point). */
+    private readonly compat?: RegExp,
   ) {}
 
   async list(dir: string): Promise<EnumEntry[]> {
@@ -221,10 +236,13 @@ export class FakeOnlineReader implements AttributeReader {
     return entries.map((e) => {
       const dirFlag = e.isDirectory() ? ATTR.DIRECTORY : 0;
       const online = !e.isDirectory() && this.online.test(e.name);
+      // Tests (v0.52.3): Windows' compatibility junctions, by name.
+      const compat = this.compat?.test(e.name) === true;
       return {
         name: e.name,
-        attrs:
-          dirFlag | (online ? ATTR.REPARSE_POINT | ATTR.RECALL_ON_DATA_ACCESS | ATTR.OFFLINE : 0),
+        attrs: compat
+          ? ATTR.DIRECTORY | ATTR.REPARSE_POINT | ATTR.HIDDEN | ATTR.SYSTEM
+          : dirFlag | (online ? ATTR.REPARSE_POINT | ATTR.RECALL_ON_DATA_ACCESS | ATTR.OFFLINE : 0),
         dir: e.isDirectory(),
         // What the enumeration of a placeholder tells: its size and date in the cloud.
         size: online ? 4242 : 0,

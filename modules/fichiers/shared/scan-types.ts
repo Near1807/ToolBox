@@ -77,16 +77,6 @@ export interface FolderDto {
   entries: EntryDto[];
 }
 
-export interface ProblemDto {
-  id: string;
-  rootId: string;
-  path: string;
-  kind: ProblemKind;
-  label: string;
-  reason: string;
-  at: string;
-}
-
 export interface HiddenDto {
   id: string;
   rootId: string;
