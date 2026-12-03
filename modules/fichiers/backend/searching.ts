@@ -8,7 +8,7 @@ import { kindFamilies } from '../shared/kinds';
 import type { SearchFilters } from '../shared/search';
 import { ExtractPool } from './extract-pool';
 import type { ScanHandle } from './scanning';
-import { searchNames } from './search-names';
+import { HIT_COLUMNS, hitOf, searchNames, visibleClause, type HitRow } from './search-names';
 import { ContentIndex } from './text-index';
 
 const JOB = 'read-content';
@@ -92,6 +92,19 @@ export function registerSearch(ctx: ModuleContext, scan: ScanHandle): ContentInd
   ctx.routes.get('/search/content', (request) => {
     const q = request.query as Record<string, string | undefined>;
     return index.search(q.q ?? '', filtersOf(q));
+  });
+  /** One entry, as a result (Ctrl+K opens it on the page): only a visible one. */
+  ctx.routes.get('/entries/:id/hit', (request) => {
+    const id = uuidParam(request.params);
+    const roots = scan.roots();
+    const visible = visibleClause(ctx, roots, scan.hiddenOf, true);
+    const row = ctx.db
+      .prepare(
+        `SELECT ${HIT_COLUMNS} FROM ${ctx.db.table('entries')} e WHERE e.id = ? AND ${visible.sql}`,
+      )
+      .get(id, ...visible.params) as HitRow | undefined;
+    if (!row) throw new HttpError(404, 'Fichier introuvable (le scan ne le connaît plus)');
+    return hitOf(new Map(roots.map((r) => [r.id, r])), row);
   });
   ctx.routes.get('/content', () =>
     index.status({ jobId: active(), waitingForScan: Boolean(active()) && scan.scanning() }),

@@ -6,7 +6,6 @@
 // and « Afficher dans l'Explorateur ». READ ONLY: no action here changes a
 // file (renaming, moving, deleting come in v0.53.0).
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { runnableQuestion } from '@hub/sdk/core';
 import {
   Button,
   ErrorMessage,
@@ -26,15 +25,17 @@ import type { MapFolder } from '../shared/types';
 import { FolderMap } from './FolderMap';
 import { FolderTree } from './FolderTree';
 import { sortEntries, type SortKey } from './explorer-logic';
-import { openPlan } from './open-rules';
+import { openTarget } from './open-entry';
 import { ReaderView } from './ReaderView';
-import type { ReaderSource } from './readers';
+import type { ReaderLocate, ReaderSource } from './readers';
 
 const ROW = 34;
-const SHOW_HIDDEN_KEY = 'toolbox.fichiers.showHidden';
+export const SHOW_HIDDEN_KEY = 'toolbox.fichiers.showHidden';
 const PLACE_KEY = 'toolbox.fichiers.place';
 
-function iconOfEntry(e: EntryDto): IconName {
+export function iconOfEntry(
+  e: Pick<EntryDto, 'name' | 'ext' | 'dir' | 'link' | 'project'>,
+): IconName {
   if (e.link) return 'external-link';
   if (e.dir) return e.project ? 'package' : 'folder';
   if (languageOfExt(e.ext)) return 'keyboard';
@@ -53,7 +54,7 @@ function iconOfEntry(e: EntryDto): IconName {
 
 const DATE = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 
-function readStored<T>(key: string, fallback: T): T {
+export function readStored<T>(key: string, fallback: T): T {
   try {
     const v = localStorage.getItem(key);
     return v === null ? fallback : (JSON.parse(v) as T);
@@ -77,8 +78,17 @@ function VirtualList<T>(props: {
   onActivate: (i: number) => void;
   row: (item: T, i: number) => ReactNode;
   label: string;
+  /** v0.52.2: a row to bring into view (« Afficher dans le dossier »); changes with its key. */
+  reveal?: { index: number; key: number };
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const reveal = props.reveal;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || !reveal || reveal.index < 0) return;
+    el.scrollTop = Math.max(0, reveal.index * ROW - el.clientHeight / 2);
+    el.focus();
+  }, [reveal]);
   const [top, setTop] = useState(0);
   const [height, setHeight] = useState(480);
   useEffect(() => {
@@ -151,11 +161,18 @@ type Preview =
   | { state: 'ok'; source: ReaderSource }
   | { state: 'refused'; reason: string; message: string };
 
+/** What the preview needs of a file. */
+export type PreviewEntry = Pick<EntryDto, 'id' | 'name' | 'ext' | 'size' | 'mtime' | 'onlineOnly'>;
+
 /** The preview of a file: the reader, only once the server said its content is readable. */
-function PreviewPane(props: {
-  entry: EntryDto;
-  onOpen: (e: EntryDto, options?: { download?: boolean }) => void;
-  onReveal: (e: EntryDto) => void;
+export function PreviewPane(props: {
+  entry: PreviewEntry;
+  /** v0.52.2: opened from a search (its page, the words marked when the reader can). */
+  locate?: ReaderLocate;
+  onOpen: (e: PreviewEntry, options?: { download?: boolean }) => void;
+  onReveal: (e: PreviewEntry) => void;
+  /** v0.52.2: « Afficher dans le dossier » (from a search). */
+  onShowInFolder?: (e: PreviewEntry) => void;
   onClose: () => void;
 }) {
   const module = useModule();
@@ -213,6 +230,11 @@ function PreviewPane(props: {
         <Button small onClick={() => props.onOpen(entry)}>
           Ouvrir
         </Button>
+        {props.onShowInFolder && (
+          <Button small variant="secondary" onClick={() => props.onShowInFolder!(entry)}>
+            Afficher dans le dossier
+          </Button>
+        )}
         <Button small variant="secondary" onClick={() => props.onReveal(entry)}>
           Afficher dans l’Explorateur
         </Button>
@@ -246,7 +268,8 @@ function PreviewPane(props: {
           <ReaderView
             source={preview.source}
             mode="full"
-            icon={iconOfEntry(entry)}
+            locate={props.locate}
+            icon={iconOfEntry({ ...entry, dir: false, link: false, project: null })}
             fallback={<p className="muted">Pas d’aperçu pour ce type de fichier : « Ouvrir ».</p>}
           />
         )}
@@ -260,7 +283,17 @@ interface Place {
   rel: string;
 }
 
-export function Explorer(props: { refreshKey: number }) {
+/** v0.52.2: a file to select in its folder (« Afficher dans le dossier » of a search). */
+export interface ExplorerFocus {
+  rootId: string;
+  /** The folder of the file, from the scanned folder ('' = at its top). */
+  rel: string;
+  name: string;
+  /** Changes at every request (the same file asked twice). */
+  key: number;
+}
+
+export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | null }) {
   const module = useModule();
   const [showHidden, setShowHidden] = useState<boolean>(() => readStored(SHOW_HIDDEN_KEY, false));
   const [view, setView] = useState<'folder' | 'map'>('folder');
@@ -316,6 +349,31 @@ export function Explorer(props: { refreshKey: number }) {
     () => sortEntries(folder.data?.entries ?? [], sort.key, sort.desc),
     [folder.data, sort],
   );
+
+  // « Afficher dans le dossier »: its folder, then the file selected once listed.
+  const [wanted, setWanted] = useState<ExplorerFocus | null>(null);
+  const [shown, setShown] = useState<{ index: number; key: number } | undefined>();
+  const [handled, setHandled] = useState<number | null>(null);
+  const focus = props.focus;
+  // Adjusted while rendering (not in an effect): a new request moves to its folder…
+  if (focus && focus.key !== handled) {
+    setHandled(focus.key);
+    setView('folder');
+    setPlace({ rootId: focus.rootId, rel: focus.rel });
+    setSelected(-1);
+    setPreview(null);
+    setWanted(focus);
+  }
+  // … and once that folder is listed, selects the file and brings it into view.
+  const listed = folder.data;
+  if (wanted && listed && listed.rootId === wanted.rootId && listed.rel === wanted.rel) {
+    const i = entries.findIndex((e) => e.name === wanted.name);
+    setWanted(null);
+    if (i >= 0) {
+      setSelected(i);
+      setShown({ index: i, key: wanted.key });
+    }
+  }
   const nodeOf = useCallback(
     (p: Place | null) =>
       p ? nodes.find((n) => n.rootId === p.rootId && n.rel === p.rel) : undefined,
@@ -372,31 +430,11 @@ export function Explorer(props: { refreshKey: number }) {
         go({ rootId: current!.rootId, rel: current!.rel ? `${current!.rel}/${e.name}` : e.name });
         return;
       }
-      if (e.onlineOnly && !options.download) {
-        if (
-          !window.confirm(
-            `« ${e.name} » est seulement sur OneDrive. L’ouvrir le téléchargera sur ce PC.\n\nOuvrir quand même ?`,
-          )
-        )
-          return;
-        options = { download: true };
-      }
-      const plan = openPlan(
-        { kind: 'file', name: e.name, ext: e.ext },
-        {
-          vscode: tools.data?.vscode ?? false,
-        },
-      );
-      if (plan.kind === 'preview') {
-        setPreview(e);
-        return;
-      }
-      let runnable = false;
-      if (plan.kind === 'app' && plan.confirm) {
-        if (!window.confirm(runnableQuestion(e.name))) return;
-        runnable = true;
-      }
-      await module.api.post(`/entries/${e.id}/open`, { ...options, runnable });
+      await openTarget(module.api, e, {
+        vscode: tools.data?.vscode ?? false,
+        download: options.download,
+        preview: () => setPreview(e),
+      });
     });
   const openProject = (e: EntryDto) =>
     void run(() => module.api.post(`/entries/${e.id}/open`, { vscode: true }));
@@ -616,6 +654,7 @@ export function Explorer(props: { refreshKey: number }) {
               <p className="muted fichiers-list__empty">Dossier vide.</p>
             ) : (
               <VirtualList
+                reveal={shown}
                 items={entries}
                 selected={selected}
                 label={`Contenu de ${f?.crumbs.at(-1)?.name ?? 'ce dossier'}, ${entries.length} élément(s)`}
@@ -684,8 +723,8 @@ export function Explorer(props: { refreshKey: number }) {
         <PreviewPane
           key={preview.id}
           entry={preview}
-          onOpen={open}
-          onReveal={reveal}
+          onOpen={(_e, options) => open(preview, options)}
+          onReveal={() => reveal(preview)}
           onClose={() => setPreview(null)}
         />
       )}

@@ -128,3 +128,16 @@ export interface UnreadDto {
   reason: string | null;
   at: string;
 }
+
+/** The query string of a search (q and the filters set). */
+export function searchQuery(query: string, f: SearchFilters): string {
+  const p = new URLSearchParams({ q: query });
+  if (f.kind) p.set('kind', f.kind);
+  if (f.rootId) p.set('root', f.rootId);
+  if (f.from) p.set('from', f.from);
+  if (f.to) p.set('to', f.to);
+  if (f.minSize !== undefined) p.set('min', String(f.minSize));
+  if (f.maxSize !== undefined) p.set('max', String(f.maxSize));
+  if (f.hidden) p.set('hidden', '1');
+  return p.toString();
+}
