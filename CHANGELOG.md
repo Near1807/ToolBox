@@ -4,6 +4,25 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.52.2] — 2026-12-03
+
+**Fichiers : chercher.** Tout est marqué « Expérimental ». **Lecture seule** : rien n'est écrit dans les dossiers scannés ; le texte lu va dans la base de ToolBox. ADR 0071.
+
+### Ajouté
+
+- **Chercher par nom**, dans tous les dossiers scannés à la fois : sans accents ni majuscules, morceau de mot (« thermo » trouve « Synthèse_Thermodynamique.pdf »), plusieurs mots = tous présents. Filtres : type, dossier scanné, dates de modification, taille. Jamais les dossiers masqués ni les fichiers supprimés ; recréables et cachés seulement avec « Afficher les dossiers cachés ».
+- **Chercher dans le contenu** : « Lire aussi le contenu », dossier scanné par dossier scanné, **éteint par défaut** (sur la page et dans Réglages › Fichiers). Lecture en tâche de fond (PDF page par page, Word, PowerPoint, Excel, texte, code ; 50 Mo au plus par fichier ; pas d'OCR), en attente pendant un scan, arrêtée pendant « Mettre le suivi en pause » ; relu seulement si le fichier change. Jauge « X fichiers lus sur Y » ; fichiers non lus listés avec leur raison. Un fichier « seulement sur OneDrive » n'est jamais lu.
+- **Écran** : champ de recherche en haut de la page, résultats par nom puis par contenu (extrait, mots marqués, page d'un PDF) ; l'aperçu s'ouvre à la bonne page, le mot surligné ; « Afficher dans le dossier ».
+- **Ctrl+K** : les fichiers (noms puis contenu) ; « Tous les résultats » ouvre la recherche de Fichiers.
+
+### Corrigé
+
+- Une adresse d'aperçu ne sert plus un fichier devenu « en ligne uniquement » après l'ouverture de l'aperçu : vérifié à chaque requête, `Range` compris (socle : `allowMediaRoot(dir, { check })`).
+
+### Données
+
+- Migration 3 de Fichiers : colonnes `name_key` (entrées, remplie pour les lignes existantes) et `read_content` (dossiers scannés, 0), tables `fichiers__text` (FTS5) et `fichiers__text_state`. Aucune donnée existante supprimée.
+
 ## [0.52.1] — 2026-12-03
 
 **Fichiers : scanner et voir.** Tout est marqué « Expérimental ». **Lecture seule** : rien n'est écrit, déplacé, renommé ni supprimé dans les dossiers scannés, aucun fichier caché ni cache n'y est créé. ADR 0070.

@@ -25,6 +25,16 @@ Routes (préfixe `/api/m/fichiers`) : `GET/POST /scan`, `GET /problems`, `GET /t
 
 Variables d'environnement de test : `TOOLBOX_FICHIERS_NO_AUTO=1` (aucun scan ni suivi automatique), `TOOLBOX_FICHIERS_FAKE_ONLINE` (expression : fichiers simulés « en ligne uniquement »), `TOOLBOX_FICHIERS_DIR_TIMEOUT_MS`, `TOOLBOX_FICHIERS_DEBOUNCE_MS`.
 
+## v0.52.2 : chercher (ADR 0071)
+
+- **Par nom**, partout à la fois (`backend/search-names.ts`) : colonne `name_key` (sans accents ni majuscules, `nameKey` de `shared/search.ts`), un `instr` par mot (tous présents, morceau de mot accepté). Jamais une ligne supprimée, un lien ni un dossier masqué ; recréables et cachés seulement avec « Afficher les dossiers cachés ». Filtres : type (`kindFamilies()`), dossier scanné, dates, taille. 200 résultats au plus. 50 000 entrées : 29,7 ms au pire.
+- **Dans le contenu** (`backend/text-index.ts`, `backend/searching.ts`) : « Lire aussi le contenu » par dossier scanné, **éteint par défaut** (`fichiers__roots.read_content`). Tâche de fond `read-content` (un worker `extract-pool`, 60 s au plus par fichier, 25 ms de pause entre deux, les plus récents d'abord), en attente pendant un scan, arrêtée pendant « Mettre le suivi en pause ». `contentReadable` vérifié **juste avant** chaque lecture. 50 Mo au plus par fichier, pas d'OCR. Relu seulement si taille ou date changent. Non lus listés avec leur raison. Index FTS5 `fichiers__text` + `fichiers__text_state` : un cache reconstructible (ADR 0071 §3).
+- **Écran** (`frontend/Search.tsx`) : champ en haut de la page (et page `chercher?q=&open=&page=`), résultats par nom puis par contenu (extraits `MarkedText`, page d'un PDF), aperçu à la bonne page avec le mot surligné, « Afficher dans le dossier ». Carte « Lire aussi le contenu » : interrupteurs, jauge « X fichiers lus sur Y », tâche, non lus. Interrupteur aussi dans Réglages › Fichiers.
+- **Ctrl+K** : fournisseur `ctx.search.provide` (noms, puis contenu).
+- **Aperçu revérifié** : `allowMediaRoot(dir, { check })` du socle appelle `contentReadable` à chaque requête (`Range` compris) ; un fichier devenu « en ligne uniquement » donne 409.
+
+Routes ajoutées : `GET /search/names`, `GET /search/content` (`q`, `kind`, `root`, `from`, `to`, `min`, `max`, `hidden`), `GET /entries/:id/hit`, `GET /content`, `GET /content/unread`, `PUT /roots/:id/content` (`{ on }`). Variable de test : `TOOLBOX_FICHIERS_READ_PAUSE_MS`.
+
 ## Tables
 
 | Table                    | Contenu                                                                                                                                              |
@@ -35,6 +45,8 @@ Variables d'environnement de test : `TOOLBOX_FICHIERS_NO_AUTO=1` (aucun scan ni 
 | `fichiers__problems`     | Problèmes du dernier passage sur chaque dossier (recalculés : un cache)                                                                              |
 | `fichiers__scans`        | Par dossier scanné : dernier scan, dernier complet, introuvable, erreur                                                                              |
 | `fichiers__hidden`       | « Ne pas afficher ni scanner » (suppression logique)                                                                                                 |
+| `fichiers__text`         | v0.52.2 : texte lu (FTS5), par fichier et par partie (page d'un PDF) ; un cache reconstructible                                                      |
+| `fichiers__text_state`   | v0.52.2 : par fichier lu : taille, date, état (lu, non lu et pourquoi), plage de lignes de `fichiers__text`                                          |
 
 ## Code déplacé du Coffre (branché en v0.52.1 : `walk.ts` (règles des noms), `open.ts`, `open-rules.ts`, lecteurs, carte, arbre, `extract-pool` pour la sonde ; le reste pas encore)
 
@@ -61,4 +73,4 @@ Supprimé avec le Coffre (ne servait que le modèle des copies) : dépôt, bibli
 
 ## Tests
 
-`tests/roots.test.ts` (dossiers scannés), `tests/scan.test.ts` (arbre de test : lecture seule prouvée par instantané, noms, accès refusé, délai, OneDrive simulé avec espion, reprise, incrémental, renommage), `tests/scan-hub.test.ts` (dans le hub : routes, aperçus, OneDrive, masqués, reprise après redémarrage, suivi, 50 000 fichiers), `tests/content-door.test.ts`, `tests/attributes-windows.test.ts` (Windows seulement : PowerShell, identité stable), `tests/explorer-logic.test.ts`, `tests/legacy.test.ts` (ancien dossier et ancien disque sur une vraie base v0.51 : `tests/fixtures/coffre-v0.51/hub.db`), plus les tests du code déplacé. Le retrait lui-même est testé par le socle : `tests/retired-modules.test.ts`.
+`tests/roots.test.ts` (dossiers scannés), `tests/scan.test.ts` (arbre de test : lecture seule prouvée par instantané, noms, accès refusé, délai, OneDrive simulé avec espion, reprise, incrémental, renommage), `tests/scan-hub.test.ts` (dans le hub : routes, aperçus, OneDrive, masqués, reprise après redémarrage, suivi, 50 000 fichiers), `tests/search.test.ts` et `tests/search-hub.test.ts` (recherche par nom et contenu, interrupteur éteint, OneDrive, délai dépassé, Ctrl+K, correction D), `tests/search-query.test.ts`, `tests/content-door.test.ts`, `tests/attributes-windows.test.ts` (Windows seulement : PowerShell, identité stable), `tests/explorer-logic.test.ts`, `tests/legacy.test.ts` (ancien dossier et ancien disque sur une vraie base v0.51 : `tests/fixtures/coffre-v0.51/hub.db`), plus les tests du code déplacé. Le retrait lui-même est testé par le socle : `tests/retired-modules.test.ts`.

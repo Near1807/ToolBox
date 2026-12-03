@@ -87,3 +87,6 @@ Modèle :
 | 0066 | [Tâches de fond : plus jamais de page figée](0066-taches-de-fond.md)                                                                                             |
 | 0067 | [Coffre : « tout est dossier » (remplace contextes, éléments et attributs)](0067-coffre-tout-est-dossier.md)                                                     |
 | 0068 | [Coffre : projets avancés (fichiers intérieurs, disque fichier par fichier, suivi en place)](0068-coffre-projets-avances.md)                                     |
+| 0069 | [Fichiers remplace le Coffre](0069-fichiers-remplace-le-coffre.md)                                                                                               |
+| 0070 | [Fichiers : le scan en lecture seule](0070-fichiers-scan-lecture-seule.md)                                                                                       |
+| 0071 | [Fichiers : chercher (noms, contenu lu à la demande, Ctrl+K) et aperçu revérifié](0071-fichiers-chercher.md)                                                     |
