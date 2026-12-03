@@ -1,7 +1,9 @@
 // « Fichiers » (v0.52.0, Expérimental, ADR 0069): ToolBox as an interface on
 // the REAL folders of the PC, where they are. Nothing is ever moved nor copied
 // into ToolBox. v0.52.1 (ADR 0070): the scan, read only (scanning.ts: task,
-// change tracking, tree, folder, preview through contentReadable). The base:
+// change tracking, tree, folder, preview through contentReadable). v0.52.2
+// (ADR 0071): the search by name and in the content, Ctrl+K (searching.ts).
+// The base:
 // - « Dossiers scannés » (Réglages › Fichiers): Documents and Bureau by
 //   default (where Windows says they are), add / remove (« Annuler ») /
 //   reorder; refused: missing, removable disk, network, already included;
@@ -26,6 +28,7 @@ import { TextProbe } from './content';
 import { Legacy, type LegacyDto } from './legacy';
 import { MIGRATIONS } from './migrations';
 import { registerScan } from './scanning';
+import { registerSearch } from './searching';
 import { isInside, isRemovable, oneDriveOf, oneDriveRoots, refusal } from './places';
 
 /** A scanned folder (fichiers__roots). */
@@ -37,6 +40,8 @@ interface RootRow {
   path: string;
   position: number;
   source: string;
+  /** v0.52.2: « Lire aussi le contenu » (off by default). */
+  read_content: number;
 }
 
 /** A scanned folder, as Réglages › Fichiers and the page show it. */
@@ -49,6 +54,8 @@ export interface RootDto {
   exists: boolean;
   /** The OneDrive folder that manages it, or null (signalled, never downloaded). */
   oneDrive: string | null;
+  /** v0.52.2 (ADR 0071): « Lire aussi le contenu », off by default. */
+  readContent: boolean;
 }
 
 /** The scanned folders, in order. */
@@ -87,6 +94,7 @@ export default defineBackendModule({
     seedRoots(ctx, roots);
     const legacy = new Legacy(ctx);
     const scan = registerScan(ctx, () => listRoots(ctx, roots));
+    registerSearch(ctx, scan);
 
     /** The list with its state (exists, OneDrive), read only. */
     const rootsDto = async (): Promise<RootDto[]> => {
@@ -97,6 +105,7 @@ export default defineBackendModule({
         source: r.source,
         exists: existsSync(r.path),
         oneDrive: oneDriveOf(r.path, od),
+        readContent: r.read_content === 1,
       }));
     };
 

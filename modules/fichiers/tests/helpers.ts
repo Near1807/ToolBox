@@ -4,7 +4,7 @@ import { lstatSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
-import type { ModuleContext } from '@hub/sdk/core';
+import type { MigrationDatabase, ModuleContext } from '@hub/sdk/core';
 import { createTestHub, loadModuleFolder, type TestHub } from '@hub/sdk/testing';
 import { MIGRATIONS } from '../backend/migrations';
 
@@ -102,11 +102,19 @@ export async function idle(w: FichiersHub, ms = 60_000): Promise<void> {
   }
 }
 
-/** The v2 tables of « Fichiers » in an in-memory base (the scan tested on its own). */
+/** Every table of « Fichiers » (all its migrations) in an in-memory base: the scan and the search tested on their own. */
 export function scanContext(): { ctx: ModuleContext; db: Database.Database } {
   const m = memoryContext();
-  const v2 = MIGRATIONS.find((x) => x.version === 2)!.up;
-  if (typeof v2 !== 'string') throw new Error('migration 2 attendue en SQL');
-  m.db.exec(v2);
+  const mdb: MigrationDatabase = {
+    exec: (sql) => m.db.exec(sql),
+    prepare: (sql) => m.db.prepare(sql) as unknown as ReturnType<MigrationDatabase['prepare']>,
+    table: (name) => `fichiers__${name}`,
+    legacyId: () => {
+      throw new Error('non utilisé');
+    },
+  };
+  for (const migration of MIGRATIONS)
+    if (typeof migration.up === 'string') m.db.exec(migration.up);
+    else migration.up(mdb);
   return m;
 }

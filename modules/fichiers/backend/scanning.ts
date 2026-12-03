@@ -29,6 +29,23 @@ export interface ScanInput {
   start?: string;
 }
 
+/** What the search (searching.ts) uses of the scan. */
+export interface ScanHandle {
+  rootsChanged(added?: string): void;
+  /** The single door to the content (content.ts). */
+  guard: ContentGuard;
+  /** The scanned folders, with their OneDrive state. */
+  roots(): (ScanRoot & { oneDriveRoot: string | null })[];
+  /** The folders « Ne pas afficher ni scanner » of a scanned folder (relative). */
+  hiddenOf(rootId: string): string[];
+  /** A scan is running or waiting (the content reading waits for it). */
+  scanning(): boolean;
+  /** « Mettre le suivi en pause ». */
+  paused(): boolean;
+  /** Called after a scan or a change seen by the tracking (the index changed). */
+  onIndexChanged(listener: () => void): void;
+}
+
 export type {
   EntryDto,
   FolderDto,
@@ -67,16 +84,23 @@ const hiddenAttr = (attrs: number | null) =>
 function attributeReader(): AttributeReader | null {
   const fake = process.env.TOOLBOX_FICHIERS_FAKE_ONLINE;
   if (fake)
-    return new FakeOnlineReader(new RegExp(fake), {
-      readdir: (dir) => readdir(dir, { withFileTypes: true }),
-    });
+    // Read again at each listing: a test may turn a file « en ligne uniquement » meanwhile.
+    return new FakeOnlineReader(
+      {
+        test: (name: string) =>
+          new RegExp(process.env.TOOLBOX_FICHIERS_FAKE_ONLINE ?? '^$^').test(name),
+      } as RegExp,
+      {
+        readdir: (dir) => readdir(dir, { withFileTypes: true }),
+      },
+    );
   return process.platform === 'win32' ? new PowerShellReader() : null;
 }
 
 export function registerScan(
   ctx: ModuleContext,
   liveRoots: () => { id: string; path: string }[],
-): { rootsChanged(added?: string): void } {
+): ScanHandle {
   const entries = ctx.db.table('entries');
   const problems = ctx.db.table('problems');
   const scans = ctx.db.table('scans');
@@ -113,6 +137,21 @@ export function registerScan(
   });
 
   const paused = () => ctx.settings.get<boolean>('paused') === true;
+  const changedListeners: (() => void)[] = [];
+  let closed = false;
+  ctx.onShutdown(() => {
+    closed = true;
+  });
+  const indexChanged = () => {
+    if (closed) return;
+    for (const l of changedListeners) {
+      try {
+        l();
+      } catch (error) {
+        ctx.logger.warn(`Après un scan : ${String(error)}`);
+      }
+    }
+  };
 
   // ---- The scan task ----
   const running = new Map<string, string>();
@@ -122,6 +161,11 @@ export function registerScan(
     const job = ctx.jobs.get(id);
     return job && (job.status === 'queued' || job.status === 'running') ? id : null;
   };
+  /** A scan of one folder only (tracking, « Annuler » of a hidden folder) counts too. */
+  const anyScanJob = () =>
+    ctx.jobs
+      .list()
+      .some((j) => j.type === 'scan' && (j.status === 'queued' || j.status === 'running'));
   const enqueue = (input: ScanInput): string | null => {
     const root = scanRoots().find((r) => r.id === input.rootId);
     if (!root) return null;
@@ -189,6 +233,8 @@ export function registerScan(
       } finally {
         scanReader?.close();
         scanReader = null;
+        // After this job's own end (its status), so `scanning()` is false for the last one.
+        setImmediate(indexChanged);
       }
     },
     { resumable: true },
@@ -211,6 +257,7 @@ export function registerScan(
           for (const d of r?.newDirs ?? []) enqueue({ rootId, mode: 'full', start: d });
         }
         ctx.events.emit('changed', { rootId });
+        indexChanged();
       });
     },
     onLost: (rootId, reason) => {
@@ -247,7 +294,15 @@ export function registerScan(
       }
     for (const r of live)
       if (!allowed.has(r.id) && ctx.files.allowMediaRoot)
-        allowed.set(r.id, { path: r.path, withdraw: ctx.files.allowMediaRoot(r.path) });
+        allowed.set(r.id, {
+          path: r.path,
+          // v0.52.2 (ADR 0071): contentReadable again on EVERY request of a preview's
+          // URL (a video's Range requests included): a file that became « en ligne
+          // uniquement » after its URL was signed is never served (never downloaded).
+          withdraw: ctx.files.allowMediaRoot(r.path, {
+            check: async (file) => (await guard.contentReadable(file)).ok,
+          }),
+        });
   };
   allowPreviews();
   const follow = () => tracker.sync(scanRoots(), paused() || !auto);
@@ -579,6 +634,12 @@ export function registerScan(
   });
 
   return {
+    guard,
+    roots: scanRoots,
+    hiddenOf,
+    scanning: anyScanJob,
+    paused,
+    onIndexChanged: (l) => changedListeners.push(l),
     rootsChanged: (added) => {
       allowPreviews();
       void refreshOneDrive().then(() => {

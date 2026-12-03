@@ -25,6 +25,7 @@ import type { BigIntStats } from 'node:fs';
 import path from 'node:path';
 import { newId, type ModuleContext } from '@hub/sdk/core';
 import { extOf } from '../shared/kinds';
+import { nameKey } from '../shared/search';
 import { isOnlineOnly, type AttributeReader } from './attributes';
 import { isHiddenName, isIgnoredFile, projectMarker } from './walk';
 
@@ -327,12 +328,13 @@ export class Scanner {
   private move(rootId: string, row: EntryRow, rel: string, now: string): void {
     this.db
       .prepare(
-        `UPDATE ${this.entries} SET rel = ?, parent_rel = ?, name = ?, ext = ?, deleted_at = NULL, updated_at = ? WHERE id = ?`,
+        `UPDATE ${this.entries} SET rel = ?, parent_rel = ?, name = ?, name_key = ?, ext = ?, deleted_at = NULL, updated_at = ? WHERE id = ?`,
       )
       .run(
         rel,
         parentOf(rel),
         path.posix.basename(rel),
+        nameKey(path.posix.basename(rel)),
         extOf(path.posix.basename(rel)),
         now,
         row.id,
@@ -404,9 +406,16 @@ export class Scanner {
       const t = now();
       this.db
         .prepare(
-          `INSERT INTO ${this.entries} (id, created_at, updated_at, root_id, rel, parent_rel, name, is_dir) VALUES (?, ?, ?, ?, '', NULL, ?, 1)`,
+          `INSERT INTO ${this.entries} (id, created_at, updated_at, root_id, rel, parent_rel, name, name_key, is_dir) VALUES (?, ?, ?, ?, '', NULL, ?, ?, 1)`,
         )
-        .run(newId(), t, t, root.id, path.basename(root.path) || root.path);
+        .run(
+          newId(),
+          t,
+          t,
+          root.id,
+          path.basename(root.path) || root.path,
+          nameKey(path.basename(root.path) || root.path),
+        );
     }
 
     const hidden = this.hiddenOf(root.id);
@@ -646,12 +655,13 @@ export class Scanner {
       if (same) return;
       this.db
         .prepare(
-          `UPDATE ${this.entries} SET rel = ?, parent_rel = ?, name = ?, ext = ?, is_dir = ?, size = ?, mtime_ms = ?, attrs = ?, readonly = ?, online_only = ?, link = ?, file_id = ?, volume = ?, in_project = ?, set_aside = ?, deleted_at = NULL, updated_at = ? WHERE id = ?`,
+          `UPDATE ${this.entries} SET rel = ?, parent_rel = ?, name = ?, name_key = ?, ext = ?, is_dir = ?, size = ?, mtime_ms = ?, attrs = ?, readonly = ?, online_only = ?, link = ?, file_id = ?, volume = ?, in_project = ?, set_aside = ?, deleted_at = NULL, updated_at = ? WHERE id = ?`,
         )
         .run(
           rel,
           parentRel,
           l.name,
+          nameKey(l.name),
           l.dir ? '' : extOf(l.name),
           values.is_dir,
           values.size,
@@ -671,8 +681,8 @@ export class Scanner {
     }
     this.db
       .prepare(
-        `INSERT INTO ${this.entries} (id, created_at, updated_at, root_id, rel, parent_rel, name, ext, is_dir, size, mtime_ms, attrs, readonly, online_only, link, file_id, volume, in_project, set_aside)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO ${this.entries} (id, created_at, updated_at, root_id, rel, parent_rel, name, name_key, ext, is_dir, size, mtime_ms, attrs, readonly, online_only, link, file_id, volume, in_project, set_aside)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         newId(),
@@ -682,6 +692,7 @@ export class Scanner {
         rel,
         parentRel,
         l.name,
+        nameKey(l.name),
         l.dir ? '' : extOf(l.name),
         values.is_dir,
         values.size,

@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSyn
 import os from 'node:os';
 import path from 'node:path';
 import type { ModuleFiles } from '../../packages/sdk/backend';
+import type { MediaRootOptions } from '../../packages/sdk/core';
 import { isRunnable, mountsDisk, parseZoneIdentifier } from '../../packages/sdk/core';
 import type { HostAdapter } from './host';
 
@@ -28,7 +29,7 @@ export function createModuleFiles(options: {
   host: HostAdapter;
   mediaUrl: (filePath: string) => string;
   /** v0.46.0: an external folder the UI may show (ctx.files.allowMediaRoot). */
-  allowMediaRoot?: (dir: string) => () => void;
+  allowMediaRoot?: (dir: string, options?: MediaRootOptions) => () => void;
   /** v0.52.0: the folders retired modules left to this one (ModuleFiles.legacyFolders). */
   legacyFolders?: () => string[];
 }): ModuleFiles {
@@ -50,9 +51,9 @@ export function createModuleFiles(options: {
     mediaUrl: options.mediaUrl,
     ...(options.allowMediaRoot
       ? {
-          allowMediaRoot: (dir: string) => {
+          allowMediaRoot: (dir: string, rootOptions?: MediaRootOptions) => {
             if (!path.isAbsolute(dir)) throw new Error('Dossier externe : chemin absolu attendu');
-            return options.allowMediaRoot!(dir);
+            return options.allowMediaRoot!(dir, rootOptions);
           },
         }
       : {}),

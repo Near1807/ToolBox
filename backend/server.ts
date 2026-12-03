@@ -101,6 +101,12 @@ export async function buildServer(options: ServerOptions): Promise<BuiltServer> 
     `${MEDIA_PREFIX}:token/:name`,
     async (request, reply) => {
       const filePath = hub.media.resolve(request.params.token);
+      // v0.52.2 (ADR 0071): a module's check, on every request (Range included), before opening.
+      if (filePath && !(await hub.mediaAllowed(filePath))) {
+        return reply
+          .code(409)
+          .send({ error: 'Ce fichier ne peut plus être lu sans le télécharger (OneDrive)' });
+      }
       if (!filePath || !existsSync(filePath)) {
         return reply.code(404).send({ error: 'Fichier introuvable' });
       }
