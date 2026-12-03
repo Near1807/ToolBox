@@ -38,7 +38,7 @@ async function world(dir: string) {
 }
 
 describe('Fichiers : chercher (serveur)', () => {
-  it('noms tout de suite ; contenu seulement une fois allumé, en tâche de fond ; Ctrl+K ; serveur réactif ; rien d’écrit', async () => {
+  it('noms tout de suite ; contenu seulement une fois allumé, en tâche de fond ; Ctrl+K ; rien d’écrit', async () => {
     process.env.TOOLBOX_FICHIERS_READ_PAUSE_MS = '0';
     const dir = mkdtempSync(path.join(tmpdir(), 'fichiers-search-hub-'));
     const pages = Array.from({ length: 120 }, (_, i) =>
@@ -73,15 +73,9 @@ describe('Fichiers : chercher (serveur)', () => {
       },
     );
     expect(jobId).not.toBeNull();
-    const tRead = performance.now();
-    let worst = 0;
-    let polls = 0;
+    // The server's answers meanwhile are measured apart: fichiers.perf.test.ts (npm run test:perf).
     for (;;) {
-      const t0 = performance.now();
-      const health = await w.hub.request('GET', '/api/health');
-      worst = Math.max(worst, performance.now() - t0);
-      polls++;
-      expect(health.status).toBe(200);
+      expect((await w.hub.request('GET', '/api/health')).status).toBe(200);
       const jobs = (
         await w.hub.request<{ id: string; status: string }[]>(
           'GET',
@@ -92,10 +86,6 @@ describe('Fichiers : chercher (serveur)', () => {
       if (job && job.status !== 'queued' && job.status !== 'running') break;
       await new Promise((r) => setTimeout(r, 20));
     }
-    console.log(
-      `[mesure] lecture du contenu : pire réponse de santé ${worst.toFixed(1)} ms (${polls} requêtes), 304 fichiers lus en ${Math.round(performance.now() - tRead)} ms`,
-    );
-    expect(worst).toBeLessThan(200);
     const st = (await ok<ContentStateDto>(w, 'GET', `${API}/content`)).roots[0]!;
     expect(st.done).toBe(st.total);
     expect(st.total).toBe(304);

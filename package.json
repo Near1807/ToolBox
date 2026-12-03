@@ -20,6 +20,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:full": "vitest run --mode full",
+    "test:perf": "vitest run --mode perf --silent=false",
     "test:watch": "vitest",
     "check:native": "node scripts/check-native.mjs",
     "check:ui-colors": "node scripts/check-ui-colors.mjs",

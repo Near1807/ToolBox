@@ -170,36 +170,7 @@ describe('chercher par nom', () => {
     expect(f({ to: '2000-01-01' })).toEqual([]);
     expect(f({ minSize: 10_000_000 })).toEqual([]);
   });
-
-  it('mesure : 50 000 entrées, moins de 100 ms par recherche', async () => {
-    const { ctx, db } = scanContext();
-    const now = new Date().toISOString();
-    db.prepare(
-      `INSERT INTO fichiers__roots (id, created_at, updated_at, path, position, source) VALUES ('r1', ?, ?, ?, 0, 'chosen')`,
-    ).run(now, now, tmpdir());
-    const insert = db.prepare(
-      `INSERT INTO fichiers__entries (id, created_at, updated_at, root_id, rel, parent_rel, name, name_key, ext, is_dir, size, mtime_ms)
-       VALUES (?, ?, ?, 'r1', ?, ?, ?, ?, 'pdf', 0, 1000, ?)`,
-    );
-    const words = ['cours', 'rapport', 'Synthèse', 'TP', 'examen', 'photo', 'facture', 'notes'];
-    db.transaction(() => {
-      for (let i = 0; i < 50_000; i++) {
-        const name = `${words[i % words.length]} ${i} ${i % 97 === 0 ? 'thermodynamique' : 'divers'}.pdf`;
-        const parent = `Dossier ${i % 300}`;
-        insert.run(`id-${i}`, now, now, `${parent}/${name}`, parent, name, nameKey(name), i);
-      }
-    })();
-    const root = { id: 'r1', path: tmpdir() };
-    let worst = 0;
-    for (const q of ['thermo', 'synthese 12', 'rapport', 'zzz introuvable', 'e']) {
-      const t0 = performance.now();
-      const r = searchNames(ctx, [root], () => [], q);
-      worst = Math.max(worst, performance.now() - t0);
-      if (q === 'thermo') expect(r.results.length).toBeGreaterThan(100);
-    }
-    console.log(`[mesure] recherche par nom, 50 000 entrées : pire ${worst.toFixed(1)} ms`);
-    expect(worst).toBeLessThan(100);
-  });
+  // The 50 000 entries measure: fichiers.perf.test.ts (npm run test:perf).
 });
 
 describe('chercher dans le contenu', () => {

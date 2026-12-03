@@ -50,6 +50,7 @@ Détail pour les modules : `docs/MODULES.md` §1 bis.
 | `npm run build` / `npm start`              | Build (`build/renderer`, `build/main`) / lance Electron sur le build                                                                                 |
 | `npm test` / `npm run test:watch`          | Tests rapides Vitest (socle dans `tests/`, modules dans `modules/*/tests/`), sans les rendus complets (~25 s)                                        |
 | `npm run test:full`                        | Suite complète, dont les rendus complets (`fullRenderTests`) ; toujours lancée par la CI Windows                                                     |
+| `npm run test:perf`                        | Mesures de temps seules (`*.perf.test.ts`, un fichier à la fois, temps affichés) ; CI Windows : étape séparée après la suite complète                |
 | `npm run lint` / `npm run format`          | ESLint (dont la règle des frontières de modules) + Prettier + aucune couleur en dur (`check:ui-colors`) ni emoji (`check:ui-emoji`) dans l'interface |
 | `npm run typecheck`                        | `tsc --noEmit`                                                                                                                                       |
 | `npm run check:native`                     | Vérifie que better-sqlite3, @napi-rs/canvas et uiohook-napi se chargent dans le Node d'Electron (sous Linux : `xvfb-run -a`)                         |

@@ -4,7 +4,7 @@
 // refused for it without « Ouvrir quand même », the hidden folders, the
 // resume after a restart, the change tracking, and 50 000 files with the
 // server answering. The folders are identical afterwards.
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -244,45 +244,5 @@ describe('Fichiers : scanner et voir (serveur)', () => {
     await ok(w, 'PUT', '/api/core/settings/fichiers', { paused: true });
     expect((await ok<ScanStateDto>(w, 'GET', `${API}/scan`)).watching).toBe(0);
   });
-
-  it(
-    '50 000 fichiers : le serveur répond pendant le scan (< 200 ms)',
-    { timeout: 180_000 },
-    async () => {
-      const big = mkdtempSync(path.join(tmpdir(), 'fichiers-50k-'));
-      for (let d = 0; d < 500; d++) {
-        const dir = path.join(big, `dossier-${Math.floor(d / 50)}`, `sous-${d}`);
-        mkdirSync(dir, { recursive: true });
-        for (let f = 0; f < 100; f++) writeFileSync(path.join(dir, `fichier-${f}.txt`), '');
-      }
-      const w = await world();
-      await addRoot(w, big);
-      const t0 = Date.now();
-      await ok(w, 'POST', `${API}/scan`, {});
-      let worst = 0;
-      for (;;) {
-        const s = Date.now();
-        const res = await w.hub.request('GET', '/api/health');
-        worst = Math.max(worst, Date.now() - s);
-        expect(res.status).toBe(200);
-        const jobs = (
-          await w.hub.request<{ status: string }[]>('GET', '/api/core/jobs?module=fichiers')
-        ).body;
-        if (!jobs.some((j) => j.status === 'queued' || j.status === 'running')) break;
-        await new Promise((r) => setTimeout(r, 20));
-      }
-      const ms = Date.now() - t0;
-      const state = await ok<ScanStateDto>(w, 'GET', `${API}/scan`);
-      expect(state.roots[0]!.files).toBe(50_000);
-      expect(worst).toBeLessThan(200);
-      console.log(`scan de 50 000 fichiers : ${ms} ms, pire réponse du serveur ${worst} ms`);
-      // A quick rescan (nothing changed).
-      const t1 = Date.now();
-      await ok(w, 'POST', `${API}/scan`, {});
-      await idle(w, 120_000);
-      console.log(`second scan complet (rien de changé) : ${Date.now() - t1} ms`);
-      expect(readdirSync(big)).toHaveLength(10);
-      expect(readFileSync(path.join(big, 'dossier-0', 'sous-0', 'fichier-0.txt'), 'utf8')).toBe('');
-    },
-  );
+  // 50 000 files, the server answering meanwhile: fichiers.perf.test.ts (npm run test:perf).
 });

@@ -39,6 +39,10 @@ jobs:
       - name: Tests (full suite, with complete renders)
         run: npm run test:full
 
+      # Time measures, alone (no render running meanwhile): every time is printed.
+      - name: Time measures (alone, after the full suite)
+        run: npm run test:perf
+
       - name: Native modules load in Electron
         run: npm run check:native
 
