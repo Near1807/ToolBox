@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestHost } from '@hub/sdk/testing';
+import { ringsOf } from '../backend/rings-data';
 import { searchNames } from '../backend/search-names';
 import type { ScanStateDto } from '../shared/scan-types';
 import { nameKey, type ContentStateDto } from '../shared/search';
@@ -88,6 +89,74 @@ describe('Fichiers : mesures de temps (npm run test:perf)', () => {
     const median = [...times].sort((a, b) => a - b)[2]!;
     console.log(
       `[mesure] recherche par nom, 50 000 entrées : ${times.map((t) => t.toFixed(1)).join(' / ')} ms, médiane ${median.toFixed(1)} ms (limite 100 ms)`,
+    );
+    expect(median).toBeLessThan(100);
+  });
+
+  it('carte en anneaux, dossier de 50 000 entrées : médiane de 5 réponses < 100 ms', () => {
+    const { ctx, db } = scanContext();
+    const now = new Date().toISOString();
+    db.prepare(
+      `INSERT INTO fichiers__roots (id, created_at, updated_at, path, position, source) VALUES ('r1', ?, ?, ?, 0, 'chosen')`,
+    ).run(now, now, tmpdir());
+    const insert = db.prepare(
+      `INSERT INTO fichiers__entries (id, created_at, updated_at, root_id, rel, parent_rel, name, name_key, ext, is_dir, size, mtime_ms)
+       VALUES (?, ?, ?, 'r1', ?, ?, ?, ?, ?, ?, ?, 0)`,
+    );
+    // 1 + 20 + 200 + 1 000 folders, 48 779 files: 50 000 entries under the center.
+    let n = 0;
+    const add = (rel: string, isDir: boolean) => {
+      const name = rel.split('/').pop()!;
+      const parent = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '';
+      insert.run(
+        `id-${n++}`,
+        now,
+        now,
+        rel,
+        rel === '' ? null : parent,
+        name,
+        nameKey(name),
+        isDir ? '' : 'txt',
+        isDir ? 1 : 0,
+        isDir ? 0 : 1000 + (n % 5000),
+      );
+    };
+    db.transaction(() => {
+      add('', true);
+      const leaves: string[] = [];
+      for (let a = 0; a < 20; a++) {
+        add(`Dossier ${a}`, true);
+        for (let b = 0; b < 10; b++) {
+          add(`Dossier ${a}/Sous ${b}`, true);
+          for (let c = 0; c < 5; c++) {
+            const leaf = `Dossier ${a}/Sous ${b}/Pack ${c}`;
+            add(leaf, true);
+            leaves.push(leaf);
+          }
+        }
+      }
+      for (let i = 0; n < 50_000; i++) add(`${leaves[i % leaves.length]}/fichier ${i}.txt`, false);
+    })();
+    const root = { id: 'r1', path: tmpdir() };
+    const query = (rel: string, depth: number, by: 'count' | 'size') =>
+      ringsOf(ctx.db, { root, rel, depth, by, showHidden: false, userHidden: [] });
+    query('', 3, 'count');
+    const times: number[] = [];
+    for (const [rel, depth, by] of [
+      ['', 3, 'count'],
+      ['', 4, 'size'],
+      ['', 2, 'count'],
+      ['Dossier 3', 4, 'count'],
+      ['', 3, 'size'],
+    ] as const) {
+      const t0 = performance.now();
+      const r = query(rel, depth, by);
+      times.push(performance.now() - t0);
+      if (rel === '') expect(r.files).toBe(50_000 - 1 - 20 - 200 - 1000);
+    }
+    const median = [...times].sort((a, b) => a - b)[2]!;
+    console.log(
+      `[mesure] carte en anneaux, 50 000 entrées : ${times.map((t) => t.toFixed(1)).join(' / ')} ms, médiane ${median.toFixed(1)} ms (limite 100 ms)`,
     );
     expect(median).toBeLessThan(100);
   });

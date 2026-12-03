@@ -537,161 +537,6 @@ mark.fichiers-hit--current {
   margin-top: 10px;
 }
 
-.fichiers-map {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.fichiers-map__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-}
-
-.fichiers-map__search {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: 1 1 220px;
-  max-width: 340px;
-}
-
-.fichiers-map__search .input {
-  flex: 1;
-  min-width: 0;
-}
-
-.fichiers-map__tools {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: auto;
-}
-
-.fichiers-map__minus {
-  display: inline-block;
-  width: 12px;
-  height: 2px;
-  background: currentcolor;
-  vertical-align: middle;
-}
-
-.fichiers-map__svg {
-  display: block;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-}
-
-.fichiers-map__svg:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.fichiers-map__svg.is-dragging {
-  cursor: grabbing;
-}
-
-.fichiers-map__edges line {
-  stroke: var(--border-strong);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-
-.fichiers-map__edges line.is-lit {
-  stroke: var(--accent);
-  stroke-width: 3;
-}
-
-.fichiers-map__root circle {
-  fill: var(--surface-2);
-  stroke: var(--border-strong);
-  stroke-width: 1.5;
-}
-
-.fichiers-map__root text,
-.fichiers-map__label {
-  fill: var(--text);
-  font-size: 13px;
-  font-family: var(--font-sans);
-  paint-order: stroke;
-  stroke: var(--surface-solid);
-  stroke-width: 3px;
-  stroke-linejoin: round;
-}
-
-.fichiers-map__root.is-target circle {
-  stroke: var(--accent);
-  stroke-width: 3;
-}
-
-.fichiers-map__node {
-  cursor: pointer;
-  outline: none;
-}
-
-.fichiers-map__dot {
-  fill: var(--node-color);
-  fill-opacity: 0.85;
-  stroke: var(--surface-solid);
-  stroke-width: 2;
-}
-
-.fichiers-map__node:hover .fichiers-map__dot,
-.fichiers-map__node:focus-visible .fichiers-map__dot {
-  stroke: var(--text);
-}
-
-.fichiers-map__node.is-lit .fichiers-map__dot {
-  stroke: var(--accent);
-  stroke-width: 4;
-}
-
-.fichiers-map__node.is-lit .fichiers-map__label {
-  font-weight: 700;
-}
-
-.fichiers-map__node.is-target .fichiers-map__dot {
-  stroke: var(--accent);
-  stroke-width: 5;
-  stroke-dasharray: 4 3;
-}
-
-.fichiers-map__node.is-dragging {
-  opacity: 0.4;
-}
-
-.fichiers-map__ghost {
-  fill: var(--accent-soft);
-  stroke: var(--accent);
-  stroke-width: 2;
-  pointer-events: none;
-}
-
-.fichiers-map__fresh {
-  fill: var(--accent);
-  stroke: var(--surface-solid);
-  stroke-width: 1.5;
-}
-
-.fichiers-map__pending {
-  fill: var(--warning);
-  stroke: var(--surface-solid);
-  stroke-width: 1.5;
-}
-
-.fichiers-map__info {
-  margin: 0;
-  padding: 6px 10px;
-  border-top: 1px solid var(--border);
-  color: var(--text-2);
-  min-height: 1.6em;
-}
-
 .fichiers-tree {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -828,24 +673,6 @@ mark.fichiers-hit--current {
   border-color: var(--accent);
   color: var(--accent);
   background: var(--accent-soft);
-}
-
-.fichiers-map__badge {
-  fill: none;
-  stroke: var(--text-3);
-  stroke-width: 1.5;
-  stroke-dasharray: 3 3;
-  pointer-events: none;
-}
-
-.fichiers-map__node.is-project .fichiers-map__dot {
-  stroke: var(--accent);
-  stroke-width: 3;
-}
-
-.fichiers-map__node.is-end .fichiers-map__dot {
-  stroke: var(--text-3);
-  stroke-width: 2;
 }
 
 /* v0.52.0: scanned folders (Réglages › Fichiers and the page), old Coffre. */
@@ -1338,4 +1165,154 @@ mark.fichiers-hit--current {
   .fichiers-search__body.has-preview {
     grid-template-columns: 1fr;
   }
+}
+
+/* v0.52.3 (Expérimental): the rings map. */
+.fichiers-rings {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.fichiers-rings__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.fichiers-rings__depth {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+.fichiers-rings__stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  border-radius: var(--radius);
+  outline: none;
+}
+.fichiers-rings__stage:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.fichiers-rings__svg {
+  display: block;
+  overflow: visible;
+}
+.fichiers-rings__arcs {
+  animation: fichiers-rings-in 300ms ease-out;
+  transform-origin: 0 0;
+}
+@keyframes fichiers-rings-in {
+  from {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fichiers-rings__arcs {
+    animation: none;
+  }
+}
+.fichiers-rings__arc {
+  cursor: pointer;
+}
+.fichiers-rings__arc path {
+  stroke: var(--surface-solid);
+  stroke-width: 2;
+  transition: filter 120ms;
+}
+.fichiers-rings__arc:hover path:first-child {
+  filter: brightness(0.94);
+}
+.fichiers-rings__arc.is-focused path:first-child {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.fichiers-rings__arc text {
+  pointer-events: none;
+  font-family: inherit;
+}
+.fichiers-rings__project {
+  fill: url(#fichiers-rings-hatch);
+  pointer-events: none;
+}
+.fichiers-rings__hatch {
+  stroke: color-mix(in oklab, var(--text) 30%, transparent);
+  stroke-width: 1.6;
+}
+.fichiers-rings__center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  padding: 4px;
+  text-align: center;
+  font-size: 0.78rem;
+  cursor: pointer;
+  overflow: hidden;
+}
+.fichiers-rings__center:disabled {
+  cursor: default;
+}
+.fichiers-rings__center:not(:disabled):hover {
+  background: var(--surface-hover);
+}
+.fichiers-rings__center strong {
+  font-size: 0.88rem;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.fichiers-rings__center span {
+  color: var(--text-2);
+}
+.fichiers-rings__up {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--accent) !important;
+}
+.fichiers-rings__tip {
+  position: absolute;
+  max-width: 260px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
+  pointer-events: none;
+  z-index: 2;
+}
+.fichiers-rings__empty {
+  position: absolute;
+  top: 8px;
+}
+.fichiers-rings__help {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.fichiers-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

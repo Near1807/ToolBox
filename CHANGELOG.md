@@ -4,6 +4,24 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.52.3] — 2026-12-03
+
+**Fichiers : la carte en anneaux.** Tout est marqué « Expérimental ». **Lecture seule** : rien n'est écrit dans les dossiers scannés.
+
+### Ajouté
+
+- **Carte en anneaux** à la place de l'ancienne carte : le dossier affiché au centre (synchronisé avec l'arbre et la vue du dossier), 2 à 4 anneaux (3 par défaut, retenu sur ce PC), arcs proportionnels au nombre de fichiers ou à leur taille, une teinte par grand dossier et ses nuances, fichiers directs en gris, petits dossiers réunis en « +N autres », projets hachurés et jamais découpés, noms sur les arcs ou au survol. Clic : entrer ; centre : remonter ; double-clic ou « Ouvrir le dossier » : vue du dossier ; clic droit ; clavier.
+- **Problèmes triés** par type puis par dossier, dépliables (« 12 chemins trop longs dans …\Stickz »), avec une note sous les chemins trop longs.
+
+### Corrigé
+
+- Les jonctions de compatibilité de Windows (Ma musique, Mes images, Mes vidéos, Application Data, Local Settings…) ne sont plus listées en problème ; une jonction ordinaire l'est toujours.
+- Fermer ToolBox pendant la lecture des emplacements OneDrive ne provoque plus d'erreur (« The database connection is not open »).
+
+### Données
+
+- Aucune migration. Les anciens problèmes de jonctions disparaissent au prochain passage du scan sur leur dossier.
+
 ## [0.52.2] — 2026-12-03
 
 **Fichiers : chercher.** Tout est marqué « Expérimental ». **Lecture seule** : rien n'est écrit dans les dossiers scannés ; le texte lu va dans la base de ToolBox. ADR 0071.

@@ -22,11 +22,11 @@ import {
 import { kindOf, languageOfExt } from '../shared/kinds';
 import type { EntryDto, FolderDto, FolderNodeDto } from '../shared/scan-types';
 import type { MapFolder } from '../shared/types';
-import { FolderMap } from './FolderMap';
 import { FolderTree } from './FolderTree';
 import { sortEntries, type SortKey } from './explorer-logic';
 import { openTarget } from './open-entry';
 import { ReaderView } from './ReaderView';
+import { RingsMap, type RingTarget } from './RingsMap';
 import type { ReaderLocate, ReaderSource } from './readers';
 
 const ROW = 34;
@@ -402,17 +402,6 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       })),
     [nodes],
   );
-  // Routes (names from the top), for the map's search and labels.
-  const withPaths = useMemo(() => {
-    const byId = new Map(mapFolders.map((f) => [f.id, f]));
-    return mapFolders.map((f) => {
-      const path: string[] = [];
-      for (let c: MapFolder | undefined = f; c; c = c.parentId ? byId.get(c.parentId) : undefined)
-        path.unshift(c.name);
-      return { ...f, path };
-    });
-  }, [mapFolders]);
-
   const run = async (task: () => Promise<unknown>) => {
     try {
       setError(null);
@@ -497,7 +486,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       );
     return items;
   };
-  const nodeMenu = (c: MapFolder): MenuItem[] => {
+  const nodeMenu = (c: { id: string }): MenuItem[] => {
     const n = nodes.find((x) => x.id === c.id);
     if (!n) return [];
     const items: MenuItem[] = [
@@ -524,6 +513,25 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       );
     return items;
   };
+  // The rings' menu: « Ouvrir le dossier » opens its view, then the tree's own items.
+  const ringMenu = (t: RingTarget): MenuItem[] => {
+    if (!current) return [];
+    const items: MenuItem[] = [
+      {
+        label: 'Ouvrir le dossier',
+        icon: 'folder',
+        onSelect: () => {
+          go({ rootId: current.rootId, rel: t.rel });
+          setView('folder');
+        },
+      },
+    ];
+    const node = t.id ?? (t.kind === 'center' ? currentNode?.id : undefined);
+    return node && t.kind !== 'files' && t.kind !== 'others'
+      ? [...items, ...nodeMenu({ id: node }).slice(1)]
+      : items;
+  };
+
   const openNode = (id: string) => {
     const n = nodes.find((x) => x.id === id);
     if (n) go({ rootId: n.rootId, rel: n.rel });
@@ -617,18 +625,19 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
             </div>
           </div>
         </div>
-        {view === 'map' ? (
-          <FolderMap
-            folders={withPaths}
-            pending={{}}
-            height={560}
-            onOpen={(id) => {
-              openNode(id);
+        {view === 'map' && current ? (
+          <RingsMap
+            rootId={current.rootId}
+            rel={current.rel}
+            showHidden={showHidden}
+            refreshKey={props.refreshKey}
+            onCenter={(rel) => go({ rootId: current.rootId, rel })}
+            onOpenFolder={(rel) => {
+              go({ rootId: current.rootId, rel });
               setView('folder');
             }}
-            menuOf={nodeMenu}
+            menuOf={ringMenu}
             bindMenu={menu.bind}
-            current={currentNode?.id ?? null}
           />
         ) : (
           <>

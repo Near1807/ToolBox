@@ -18,6 +18,7 @@ import type {
   ScanStateDto,
 } from '../shared/scan-types';
 import { groupProblems, type ProblemGroup, type ProblemItem } from '../shared/problems';
+import { ringsOf, type RingsDto } from './rings-data';
 import { PROBLEM_LABEL, Scanner, type ProblemKind, type ScanRoot } from './scan';
 import { isHiddenName } from './walk';
 import { ChangeTracker } from './watch';
@@ -414,6 +415,7 @@ export function registerScan(
         id: p.id,
         path: absOf(root.path, p.rel),
         folder: absOf(root.path, parent),
+        root: root.path,
         kind: p.kind,
         label: PROBLEM_LABEL[p.kind] ?? p.kind,
         reason: p.reason,
@@ -492,6 +494,29 @@ export function registerScan(
       }
     }
     return out;
+  });
+
+  /** The rings map around one folder: the displayed levels only, totals summed (v0.52.3). */
+  ctx.routes.get('/rings', (request): RingsDto => {
+    const q = request.query as {
+      root?: string;
+      rel?: string;
+      depth?: string;
+      by?: string;
+      hidden?: string;
+    };
+    const root = scanRoots().find((r) => r.id === q.root);
+    if (!root) throw new HttpError(404, 'Dossier scanné introuvable');
+    const rel = (q.rel ?? '').split('/').filter(Boolean).join('/');
+    if (rel.split('/').includes('..')) throw new HttpError(400, 'Chemin invalide');
+    return ringsOf(ctx.db, {
+      root,
+      rel,
+      depth: Number(q.depth) || 3,
+      by: q.by === 'size' ? 'size' : 'count',
+      showHidden: q.hidden === '1',
+      userHidden: hiddenOf(root.id),
+    });
   });
 
   /** One folder's entries (sub-folders and files), for the folder view. */

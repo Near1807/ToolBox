@@ -86,6 +86,7 @@ versionCode = majeure × 1 000 000 + mineure × 100 + correctif
 | 0.52.0  | 5200        |
 | 0.52.1  | 5201        |
 | 0.52.2  | 5202        |
+| 0.52.3  | 5203        |
 | 1.0.0   | 1000000     |
 
 Il croît toujours tant que le correctif reste sous 100 et la mineure sous 10 000 ; la CI refuse sinon. Deux APK de la même version ont le même versionCode : pour mettre à jour le téléphone, il faut une nouvelle version.
