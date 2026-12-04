@@ -134,10 +134,16 @@ describe.runIf(process.platform === 'win32')('actions sur les fichiers : Windows
       // The Recycle Bin refuses it too: never deleted.
       const tr = await w.hub.request('POST', `${API}/actions/trash`, { entryIds: [file] });
       expect(tr.status).toBe(409);
-      expect(readFileSync(path.join(root, 'Dossier', 'ouvert.txt'), 'utf8')).toBe('ouvert');
+      expect(existsSync(path.join(root, 'Dossier', 'ouvert.txt'))).toBe(true);
       // The index did not change.
       expect(await entryId(w, r, 'Dossier/ouvert.txt')).toBe(file);
       expect(await entryId(w, r, 'libre.txt')).toBe(libre);
+      // The lock released: the file is whole (read only now: it was held without sharing).
+      const holder = locks.splice(0)[0]!;
+      const ended = new Promise((done) => holder.on('close', done));
+      holder.kill();
+      await ended;
+      expect(readFileSync(path.join(root, 'Dossier', 'ouvert.txt'), 'utf8')).toBe('ouvert');
     },
   );
 
