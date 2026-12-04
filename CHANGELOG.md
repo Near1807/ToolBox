@@ -4,6 +4,18 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.53.0] — 2026-12-04
+
+**Fichiers : agir.** Première version qui modifie les vrais fichiers de Thomas : toujours sur un clic, avec « Annuler », désactivée par défaut. Expérimental. ADR 0073.
+
+### Ajouté
+
+- Réglages › Fichiers › **« Autoriser les actions sur les fichiers »** (éteint par défaut ; éteint, aucune action à l'écran, routes en 403).
+- **Renommer** (F2, clic droit, second clic lent sur le nom ; extension changée seulement après confirmation), **Déplacer** (glisser-déposer dans la liste, l'arbre, sur un arc de la carte ; « Déplacer vers… » ; plusieurs éléments avec confirmation), **Nouveau dossier / fichier** (Office : documents vides valides), **Mettre à la Corbeille** (Corbeille de Windows seulement, confirmation qui nomme l'élément).
+- **« Annuler »** juste après l'action et page **« Historique des actions »** ; une action à plusieurs éléments s'annule en bloc.
+- Jamais d'écrasement (« nom (2) » proposé), même volume seulement, rien de « en ligne uniquement » téléchargé, fichier ouvert ailleurs : échec propre. Les étiquettes suivent (même ligne d'index).
+- Socle : `ctx.files.trashUnderMediaRoot` (Corbeille du système, sous un dossier autorisé du module), `HostAdapter.recycleBin`.
+
 ## [0.52.4] — 2026-12-03
 
 **Fichiers : étiquettes et projets.** Tout est marqué « Expérimental ». **Lecture seule** : les étiquettes vivent dans la base de ToolBox, jamais dans les fichiers. ADR 0072.

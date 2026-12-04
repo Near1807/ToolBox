@@ -91,3 +91,4 @@ Modèle :
 | 0070 | [Fichiers : le scan en lecture seule](0070-fichiers-scan-lecture-seule.md)                                                                                       |
 | 0071 | [Fichiers : chercher (noms, contenu lu à la demande, Ctrl+K) et aperçu revérifié](0071-fichiers-chercher.md)                                                     |
 | 0072 | [Fichiers : étiquettes qui suivent le fichier, projets et fins de route](0072-fichiers-etiquettes.md)                                                            |
+| 0073 | [Fichiers : agir sur les vrais fichiers (renommer, déplacer, créer, Corbeille, Annuler)](0073-fichiers-agir.md)                                                  |
