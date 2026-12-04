@@ -194,4 +194,33 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX fichiers__marks_entry ON fichiers__marks (entry_id);
     `,
   },
+  {
+    version: 5,
+    description:
+      'v0.53.0 : journal des actions sur les fichiers (renommer, déplacer, créer, Corbeille), chacune avec son Annuler (ADR 0073)',
+    up: `
+      CREATE TABLE fichiers__actions (
+        ${SYNC_COLUMNS},
+        group_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        entry_id TEXT NOT NULL,
+        is_dir INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        from_root TEXT,
+        from_rel TEXT,
+        to_root TEXT,
+        to_rel TEXT,
+        file_id TEXT,
+        volume TEXT,
+        size INTEGER,
+        mtime_ms INTEGER,
+        gone_at TEXT,
+        state TEXT NOT NULL,
+        reason TEXT,
+        undone_at TEXT
+      );
+      CREATE INDEX fichiers__actions_group ON fichiers__actions (group_id);
+      CREATE INDEX fichiers__actions_created ON fichiers__actions (created_at);
+    `,
+  },
 ];

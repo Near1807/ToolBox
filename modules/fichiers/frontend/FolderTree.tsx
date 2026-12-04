@@ -17,7 +17,11 @@ export function treeOrder(
   return sa - sb || a.name.localeCompare(b.name, 'fr');
 }
 
-const DRAG_TYPE = 'application/x-toolbox-fichiers-folder';
+/**
+ * What a drag carries: the dragged entries' ids (one per line). v0.53.0: the
+ * folder view's rows and the preview carry it too (Déplacer, ADR 0073).
+ */
+export const DRAG_TYPE = 'application/x-toolbox-fichiers-folder';
 const OPEN_KEY = 'toolbox.fichiers.treeClosed';
 
 function storedSet(key: string): Set<string> {

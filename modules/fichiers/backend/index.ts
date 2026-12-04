@@ -27,6 +27,7 @@ import {
 import { TextProbe } from './content';
 import { Legacy, type LegacyDto } from './legacy';
 import { MIGRATIONS } from './migrations';
+import { registerActions } from './acting';
 import { registerLabels } from './labeling';
 import { registerScan } from './scanning';
 import { registerSearch } from './searching';
@@ -96,6 +97,8 @@ export default defineBackendModule({
     const legacy = new Legacy(ctx);
     const scan = registerScan(ctx, () => listRoots(ctx, roots));
     const labels = registerLabels(ctx, scan);
+    // v0.53.0 (ADR 0073): rename, move, create, Recycle Bin — off by default.
+    registerActions(ctx, scan);
     registerSearch(ctx, scan, {
       clause: (selection) => labels.selectionClause(selection),
       values: () => labels.values(),

@@ -691,6 +691,7 @@ export class Hub {
         getOutputRoot: () => this.getOutputRoot(),
         host: this.host,
         mediaUrl: (filePath) => this.media.url(filePath),
+        mediaRoots: () => [...(this.extraMediaRoots.get(id) ?? [])],
         allowMediaRoot: (dir, rootOptions) => {
           const resolved = path.resolve(dir);
           const set = this.extraMediaRoots.get(id) ?? new Set<string>();

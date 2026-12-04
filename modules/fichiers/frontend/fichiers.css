@@ -1490,3 +1490,83 @@ mark.fichiers-hit--current {
   flex: 1;
   min-width: 0;
 }
+
+/* v0.53.0 (ADR 0073): the actions on the files (dialogs, drops, history). */
+.fichiers-dialog {
+  width: 480px;
+  padding: 18px 20px;
+}
+
+.fichiers-dialog.is-wide {
+  width: 620px;
+}
+
+.fichiers-dialog h2 {
+  margin: 0 0 10px;
+  font-size: 1.05rem;
+}
+
+.fichiers-dialog__field {
+  display: grid;
+  gap: 4px;
+}
+
+.fichiers-dialog__field input {
+  width: 100%;
+}
+
+.fichiers-dialog__refusal {
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.fichiers-dialog__tree {
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.fichiers-row.is-target,
+.fichiers-rings__arc.is-target path {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+.fichiers-rings__arc.is-target path {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.fichiers-drag-handle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 4px 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-sm);
+  cursor: grab;
+}
+
+.fichiers-actions-switch {
+  margin-top: 16px;
+}
+
+.fichiers-history {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.fichiers-history__item {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.fichiers-history__item.is-undone .fichiers-history__what,
+.fichiers-history__item.is-failed .fichiers-history__what {
+  color: var(--text-3);
+}

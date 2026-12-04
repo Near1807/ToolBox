@@ -28,6 +28,8 @@ describe('une seule porte vers le contenu des fichiers', () => {
     'attributes.ts',
     'search-names.ts',
     'text-index.ts',
+    'actions.ts',
+    'acting.ts',
   ])('%s ne lit aucun contenu lui-même', (file) => {
     const code = read(file);
     for (const re of CONTENT) expect(code, `${file} : ${re}`).not.toMatch(re);

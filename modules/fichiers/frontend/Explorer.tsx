@@ -3,8 +3,12 @@
 // date, size or type; a virtualised list: 10 000 files and more stay fluid)
 // or the map (it stops at projects), the breadcrumb, the preview of a file
 // (the readers, only after the server's contentReadable said yes), Ouvrir
-// and « Afficher dans l'Explorateur ». READ ONLY: no action here changes a
-// file (renaming, moving, deleting come in v0.53.0).
+// and « Afficher dans l'Explorateur ». v0.53.0 (ADR 0073): with the switch
+// « Autoriser les actions sur les fichiers » on (off by default), Renommer
+// (F2, menu, slow double click on the name), Déplacer (drag and drop on a
+// folder of the list, of the tree, on an arc of the map; « Déplacer vers… »),
+// Nouveau dossier / fichier, Mettre à la Corbeille — each from a click, with
+// « Annuler ». Off: none of them is shown.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
@@ -24,7 +28,8 @@ import { kindOf, languageOfExt } from '../shared/kinds';
 import { addOps, type LabelOp } from '../shared/labels';
 import type { EntryDto, FolderDto, FolderNodeDto } from '../shared/scan-types';
 import type { MapFolder } from '../shared/types';
-import { FolderTree } from './FolderTree';
+import { actionItems, useActionsEnabled, useFileActions } from './Actions';
+import { DRAG_TYPE, FolderTree } from './FolderTree';
 import {
   InsideView,
   LabelChips,
@@ -87,6 +92,8 @@ function VirtualList<T>(props: {
   selected: number;
   onSelect: (i: number) => void;
   onActivate: (i: number) => void;
+  /** v0.53.0: the other keys (F2: Renommer). */
+  onKey?: (e: React.KeyboardEvent) => void;
   row: (item: T, i: number) => ReactNode;
   label: string;
   /** v0.52.2: a row to bring into view (« Afficher dans le dossier »); changes with its key. */
@@ -122,6 +129,8 @@ function VirtualList<T>(props: {
       el.scrollTop = (i + 1) * ROW - el.clientHeight;
   };
   const onKey = (e: React.KeyboardEvent) => {
+    props.onKey?.(e);
+    if (e.defaultPrevented) return;
     const n = props.items.length;
     if (!n) return;
     const go = (i: number) => {
@@ -322,6 +331,19 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
   /** v0.52.4: the labels' editor of a folder or of several elements (a side panel). */
   const [labeling, setLabeling] = useState<string[] | null>(null);
   const menu = useContextMenu();
+  /** v0.53.0: the switch (Réglages › Fichiers); off, no action is offered. */
+  const acting = useActionsEnabled(props.refreshKey);
+  /** v0.53.0: the elements to select once listed (created, moved here). */
+  const [selectIds, setSelectIds] = useState<{ ids: string[]; key: number } | null>(null);
+  const [selectSeq, setSelectSeq] = useState(0);
+  /** v0.53.0: the slow double click on a name (rename), cancelled by a double click. */
+  const slow = useRef<{ timer: number | null; at: number; id: string | null }>({
+    timer: null,
+    at: 0,
+    id: null,
+  });
+  /** v0.53.0: the folder row a drag is over. */
+  const [dropOver, setDropOver] = useState<string | null>(null);
 
   const tree = useApi<FolderNodeDto[]>(module.url(`/tree${showHidden ? '?hidden=1' : ''}`));
   const nodes = useMemo(() => tree.data ?? [], [tree.data]);
@@ -397,6 +419,15 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       setShown({ index: i, key: wanted.key });
     }
   }
+  if (selectIds && listed) {
+    const found = entries.flatMap((e, i) => (selectIds.ids.includes(e.id) ? [i] : []));
+    if (found.length) {
+      setSelectIds(null);
+      setSelected(found[0]!);
+      setPicked(found.length > 1 ? new Set(found.map((i) => entries[i]!.id)) : new Set());
+      setShown({ index: found[0]!, key: selectIds.key });
+    }
+  }
   const nodeOf = useCallback(
     (p: Place | null) =>
       p ? nodes.find((n) => n.rootId === p.rootId && n.rel === p.rel) : undefined,
@@ -425,6 +456,19 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       })),
     [nodes],
   );
+  const reloadAll = useCallback(() => {
+    reloadTree();
+    reloadFolder();
+  }, [reloadTree, reloadFolder]);
+  const actions = useFileActions({
+    onChanged: reloadAll,
+    onDone: (d) => {
+      setSelectIds({ ids: d.entryIds, key: selectSeq + 1 });
+      setSelectSeq((n) => n + 1);
+      setUndo({ message: d.message, run: () => actions.undo(d.groupId) });
+    },
+    folders: mapFolders,
+  });
   const run = async (task: () => Promise<unknown>) => {
     try {
       setError(null);
@@ -554,6 +598,24 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
         icon: 'brick-wall',
         onSelect: () => endOfRoute(e.id, e.name, !e.endOfRoute),
       });
+    if (acting.enabled) {
+      const ids = targets.map((t) => t.id);
+      items.push(
+        ...actionItems({
+          create:
+            e.dir && !e.link && !e.setAside && targets.length === 1
+              ? (what) => actions.create({ entryId: e.id }, what)
+              : undefined,
+          rename:
+            targets.length === 1
+              ? () => actions.rename({ id: e.id, name: e.name, isDir: e.dir })
+              : undefined,
+          moveTo: () => actions.moveTo(ids),
+          trash: () => actions.trash(ids),
+          count: ids.length,
+        }),
+      );
+    }
     if (e.dir && current)
       items.push(
         { separator: true },
@@ -587,6 +649,16 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
         icon: 'brick-wall',
         onSelect: () => endOfRoute(n.id, n.name, !n.endOfRoute),
       });
+    if (acting.enabled)
+      items.push(
+        ...actionItems({
+          create: (what) => actions.create({ entryId: n.id }, what),
+          // A scanned folder itself is never renamed, moved nor put in the Recycle Bin.
+          rename: n.rel ? () => actions.rename({ id: n.id, name: n.name, isDir: true }) : undefined,
+          moveTo: n.rel ? () => actions.moveTo([n.id]) : undefined,
+          trash: n.rel ? () => actions.trash([n.id]) : undefined,
+        }),
+      );
     if (n.rel)
       items.push(
         { separator: true },
@@ -664,6 +736,14 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
           onOpen={openNode}
           menuOf={nodeMenu}
           bindMenu={menu.bind}
+          onMove={
+            acting.enabled
+              ? (src, dst) => {
+                  const ids = src.split('\n').filter((x) => x && x !== dst);
+                  if (dst && ids.length) actions.move(ids, { entryId: dst });
+                }
+              : undefined
+          }
           openedKey="toolbox.fichiers.scanTreeOpen"
           title="Dossiers"
         />
@@ -689,6 +769,28 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
             ))}
           </nav>
           <div className="fichiers-explorer__tools">
+            {acting.enabled && (f?.self?.id ?? currentNode?.id) && (
+              <Button
+                small
+                variant="secondary"
+                onClick={(ev) => {
+                  const here = f?.self?.id ?? currentNode?.id;
+                  const r = ev.currentTarget.getBoundingClientRect();
+                  if (here)
+                    menu.openAt(
+                      () =>
+                        actionItems({
+                          create: (what) => actions.create({ entryId: here }, what),
+                        }).slice(1),
+                      r.left,
+                      r.bottom + 4,
+                      'Nouveau',
+                    );
+                }}
+              >
+                <Icon name="plus" /> Nouveau
+              </Button>
+            )}
             <label className="fichiers-check">
               <input
                 type="checkbox"
@@ -733,6 +835,11 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
             }}
             menuOf={ringMenu}
             bindMenu={menu.bind}
+            onDropOn={
+              acting.enabled
+                ? (t, ids) => t.id && ids.length && actions.move(ids, { entryId: t.id })
+                : undefined
+            }
           />
         ) : (
           <>
@@ -801,13 +908,47 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                   if (e && !e.dir && preview) setPreview(e);
                 }}
                 onActivate={(i) => entries[i] && open(entries[i])}
+                onKey={(ev) => {
+                  const e = entries[selected];
+                  if (ev.key !== 'F2' || !acting.enabled || !e || picked.size > 1) return;
+                  ev.preventDefault();
+                  actions.rename({ id: e.id, name: e.name, isDir: e.dir });
+                }}
                 row={(e, i) => {
                   const bind = menu.bind(() => entryMenu(e), e.name);
                   return (
                     <div
                       role="option"
                       aria-selected={i === selected}
-                      className={`fichiers-row${i === selected || picked.has(e.id) ? ' is-selected' : ''}${e.userHidden || e.hidden ? ' is-hidden' : ''}`}
+                      className={`fichiers-row${i === selected || picked.has(e.id) ? ' is-selected' : ''}${e.userHidden || e.hidden ? ' is-hidden' : ''}${dropOver === e.id ? ' is-target' : ''}`}
+                      draggable={acting.enabled && !e.link}
+                      onDragStart={(ev) => {
+                        ev.dataTransfer.setData(
+                          DRAG_TYPE,
+                          targetsOf(e)
+                            .map((t) => t.id)
+                            .join('\n'),
+                        );
+                        ev.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragOver={(ev) => {
+                        if (!acting.enabled || !e.dir || e.link || e.setAside) return;
+                        if (!Array.from(ev.dataTransfer.types).includes(DRAG_TYPE)) return;
+                        ev.preventDefault();
+                        ev.dataTransfer.dropEffect = 'move';
+                        setDropOver(e.id);
+                      }}
+                      onDragLeave={() => setDropOver((x) => (x === e.id ? null : x))}
+                      onDrop={(ev) => {
+                        setDropOver(null);
+                        const ids = ev.dataTransfer
+                          .getData(DRAG_TYPE)
+                          .split('\n')
+                          .filter((x) => x && x !== e.id);
+                        if (!ids.length) return;
+                        ev.preventDefault();
+                        actions.move(ids, { entryId: e.id });
+                      }}
                       onClick={(ev) => {
                         // Ctrl / Maj: several elements picked (their labels together).
                         if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
@@ -827,6 +968,26 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                           setSelected(i);
                           return;
                         }
+                        // v0.53.0: a second, slow click on the selected file's name: Renommer.
+                        const s = slow.current;
+                        if (s.timer) window.clearTimeout(s.timer);
+                        s.timer = null;
+                        if (
+                          acting.enabled &&
+                          !e.dir &&
+                          i === selected &&
+                          s.id === e.id &&
+                          Date.now() - s.at > 600 &&
+                          (ev.target as HTMLElement).closest('.fichiers-row__name')
+                        ) {
+                          s.timer = window.setTimeout(() => {
+                            s.timer = null;
+                            actions.rename({ id: e.id, name: e.name, isDir: false });
+                          }, 450);
+                          return;
+                        }
+                        s.id = e.id;
+                        s.at = Date.now();
                         setPicked(new Set());
                         setSelected(i);
                         if (e.dir) open(e);
@@ -835,7 +996,12 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                           setPreview(e);
                         }
                       }}
-                      onDoubleClick={() => !e.dir && open(e)}
+                      onDoubleClick={() => {
+                        if (slow.current.timer) window.clearTimeout(slow.current.timer);
+                        slow.current.timer = null;
+                        slow.current.at = Date.now();
+                        if (!e.dir) open(e);
+                      }}
                       onContextMenu={bind.onContextMenu}
                       title={e.link ? 'Lien ou jonction : jamais suivi' : e.name}
                     >
@@ -891,6 +1057,19 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
           onReveal={() => reveal(preview)}
           onClose={() => setPreview(null)}
         >
+          {acting.enabled && (
+            <div
+              className="fichiers-drag-handle muted small"
+              draggable
+              onDragStart={(ev) => {
+                ev.dataTransfer.setData(DRAG_TYPE, preview.id);
+                ev.dataTransfer.effectAllowed = 'move';
+              }}
+              title="Glisser sur un dossier (liste, arbre ou arc de la carte) pour l’y déplacer"
+            >
+              <Icon name="grip" /> Glisser sur un dossier pour déplacer « {preview.name} »
+            </div>
+          )}
           <LabelEditor
             key={`labels-${preview.id}`}
             entries={[all.find((x) => x.id === preview.id) ?? preview]}
@@ -930,6 +1109,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
         </aside>
       )}
       {menu.node}
+      {actions.node}
       {undo && (
         <UndoToast
           message={undo.message}

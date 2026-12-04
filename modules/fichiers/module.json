@@ -1,8 +1,8 @@
 {
   "id": "fichiers",
   "name": "Fichiers",
-  "description": "Tes vrais dossiers du PC, là où ils sont : voir, parcourir, ouvrir. Rien n'est jamais déplacé ni copié dans ToolBox, rien n'est écrit dans tes dossiers.",
-  "version": "0.2.0",
+  "description": "Tes vrais dossiers du PC, là où ils sont : voir, parcourir, ouvrir, étiqueter. Rien n'est jamais copié dans ToolBox. Les actions sur tes fichiers (renommer, déplacer, créer, Corbeille de Windows) sont éteintes tant que tu ne les autorises pas.",
+  "version": "0.3.0",
   "section": "Outils",
   "icon": "folder",
   "order": 7,
@@ -13,6 +13,14 @@
       "type": "boolean",
       "label": "Mettre le suivi en pause",
       "description": "En pause : ToolBox ne relit plus tes dossiers tout seul (au démarrage, chaque jour, à chaque changement). « Scanner maintenant » marche toujours. Le scan ne lit que les noms, tailles, dates et attributs, jamais le contenu, et n'écrit rien dans tes dossiers.",
+      "default": false
+    },
+    {
+      "key": "actions",
+      "type": "boolean",
+      "hidden": true,
+      "label": "Autoriser les actions sur les fichiers",
+      "description": "Éteint par défaut. Allumé : renommer, déplacer, créer un dossier ou un fichier, mettre à la Corbeille de Windows, chaque fois sur ton clic, avec Annuler.",
       "default": false
     }
   ]

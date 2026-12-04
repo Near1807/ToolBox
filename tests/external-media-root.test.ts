@@ -1,7 +1,7 @@
 // v0.46.0 (ADR 0054): a module may let the UI show files of a folder the user
 // chose outside ToolBox (ctx.files.allowMediaRoot), withdrawn when it goes
 // away; and the database's consistent copy to a path a module chose.
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
@@ -41,6 +41,56 @@ describe('ctx.files.allowMediaRoot', () => {
     withdraw();
     // Withdrawn (disk unplugged): the same URL no longer opens anything.
     expect(signer.resolve(token)).toBeNull();
+  });
+});
+
+describe('ctx.files.trashUnderMediaRoot (v0.53.0, ADR 0073)', () => {
+  const setup = (recycleBin: boolean) => {
+    const root = mkdtempSync(path.join(tmpdir(), 'toolbox-trash-'));
+    const disk = path.join(root, 'Documents');
+    mkdirSync(path.join(disk, 'Cours'), { recursive: true });
+    writeFileSync(path.join(disk, 'Cours', 'a.txt'), 'a');
+    writeFileSync(path.join(root, 'ailleurs.txt'), 'b');
+    const sent: string[] = [];
+    const extra = new Set<string>();
+    const files = createModuleFiles({
+      moduleId: 'm',
+      modulesDataDir: path.join(root, 'userData', 'modules'),
+      assetsDir: path.join(root, 'assets'),
+      getOutputRoot: () => path.join(root, 'out'),
+      host: createNullHost({ recycleBin, trashItem: async (p) => void sent.push(p) }),
+      mediaUrl: () => '',
+      mediaRoots: () => [...extra],
+      allowMediaRoot: (dir) => {
+        extra.add(dir);
+        return () => extra.delete(dir);
+      },
+    });
+    files.allowMediaRoot!(disk);
+    return { root, disk, files, sent };
+  };
+
+  it('only strictly under a folder the module registered', async () => {
+    const { root, disk, files, sent } = setup(true);
+    await files.trashUnderMediaRoot!(path.join(disk, 'Cours', 'a.txt'));
+    expect(sent).toEqual([path.join(disk, 'Cours', 'a.txt')]);
+    await expect(files.trashUnderMediaRoot!(disk)).rejects.toThrow(/hors des dossiers/);
+    await expect(files.trashUnderMediaRoot!(path.join(root, 'ailleurs.txt'))).rejects.toThrow(
+      /hors des dossiers/,
+    );
+    await expect(files.trashUnderMediaRoot!(path.join(disk, '..', 'ailleurs.txt'))).rejects.toThrow(
+      /hors des dossiers/,
+    );
+    expect(sent).toHaveLength(1);
+  });
+
+  it('never a permanent deletion: refused without a real Recycle Bin (tests, standalone backend)', async () => {
+    const { disk, files, sent } = setup(false);
+    await expect(files.trashUnderMediaRoot!(path.join(disk, 'Cours', 'a.txt'))).rejects.toThrow(
+      /Pas de Corbeille/,
+    );
+    expect(sent).toEqual([]);
+    expect(existsSync(path.join(disk, 'Cours', 'a.txt'))).toBe(true);
   });
 });
 

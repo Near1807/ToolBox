@@ -17,6 +17,8 @@ export function createElectronHost(): HostAdapter {
     },
     showItemInFolder: (target) => shell.showItemInFolder(target),
     trashItem: (target) => shell.trashItem(target),
+    // v0.53.0: shell.trashItem never deletes for good (Chromium aborts an item it cannot recycle).
+    recycleBin: true,
     selectFolder: async ({ title, defaultPath }) => {
       const window = parent();
       const options: Electron.OpenDialogOptions = {

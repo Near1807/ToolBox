@@ -24,6 +24,12 @@ export interface HostAdapter {
   showItemInFolder(path: string): void;
   /** Moves a file to the OS Recycle Bin (recoverable deletion). */
   trashItem(path: string): Promise<void>;
+  /**
+   * v0.53.0 (ADR 0073): true only when trashItem really sends to the OS
+   * Recycle Bin (the desktop app). Otherwise (tests, standalone backend)
+   * trashItem may delete: ctx.files.trashUnderMediaRoot then refuses.
+   */
+  recycleBin?: boolean;
   /** Native folder picker; null when cancelled. */
   selectFolder(options: { title: string; defaultPath?: string }): Promise<string | null>;
   /** Native file picker; empty when cancelled. */

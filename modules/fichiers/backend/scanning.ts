@@ -46,6 +46,13 @@ export interface ScanHandle {
   paused(): boolean;
   /** Called after a scan or a change seen by the tracking (the index changed). */
   onIndexChanged(listener: () => void): void;
+  /**
+   * v0.53.0 (ADR 0073): runs `fn` alone — after the change tracking's pending
+   * re-reads, before the next ones (an action and the echo it causes never mix).
+   */
+  exclusive<T>(fn: () => Promise<T>): Promise<T>;
+  /** v0.53.0: the index changed by an action (the views, the labels' anchors follow). */
+  changed(rootIds: readonly string[]): void;
   /** v0.52.4: the labels of a folder's children (labeling.ts), added to the folder view. */
   decorate(labelsOf: LabelsOfChildren): void;
 }
@@ -715,6 +722,15 @@ export function registerScan(
     onIndexChanged: (l) => changedListeners.push(l),
     decorate: (fn) => {
       labelsOf = fn;
+    },
+    exclusive: <T>(fn: () => Promise<T>): Promise<T> => {
+      const run = refreshing.then(fn);
+      refreshing = run.catch(() => undefined);
+      return run;
+    },
+    changed: (rootIds) => {
+      for (const rootId of new Set(rootIds)) ctx.events.emit('changed', { rootId });
+      indexChanged();
     },
     rootsChanged: (added) => {
       allowPreviews();

@@ -16,6 +16,7 @@ import {
   type useContextMenu,
 } from '@hub/sdk/frontend';
 import { clampDepth, RING_HUES, type RingArc, type RingsDto } from '../shared/rings';
+import { DRAG_TYPE } from './FolderTree';
 
 const DEPTH_KEY = 'toolbox.fichiers.ringsDepth';
 const BY_KEY = 'toolbox.fichiers.ringsBy';
@@ -104,7 +105,13 @@ export function RingsMap(props: {
   onOpenFolder: (rel: string) => void;
   menuOf: (target: RingTarget) => MenuItem[];
   bindMenu: ReturnType<typeof useContextMenu>['bind'];
+  /**
+   * v0.53.0 (ADR 0073): elements dropped on a folder's arc (dragged from the
+   * tree or the preview); absent (the switch off): nothing is dropped.
+   */
+  onDropOn?: (target: RingTarget, ids: string[]) => void;
 }) {
+  const [dropOver, setDropOver] = useState<string | null>(null);
   const module = useModule();
   const [depth, setDepth] = useState(() => clampDepth(readStored(DEPTH_KEY, 3)));
   const [by, setBy] = useState<'count' | 'size'>(() =>
@@ -331,9 +338,28 @@ export function RingsMap(props: {
               return (
                 <g
                   key={a.key}
-                  className={`fichiers-rings__arc is-${a.kind}${a.key === focusKey ? ' is-focused' : ''}`}
+                  className={`fichiers-rings__arc is-${a.kind}${a.key === focusKey ? ' is-focused' : ''}${dropOver === a.key ? ' is-target' : ''}`}
                   data-rel={a.rel}
                   data-kind={a.kind}
+                  onDragOver={(e) => {
+                    if (!props.onDropOn || !a.id || a.kind === 'files' || a.kind === 'others')
+                      return;
+                    if (!Array.from(e.dataTransfer.types).includes(DRAG_TYPE)) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    setDropOver(a.key);
+                  }}
+                  onDragLeave={() => setDropOver((k) => (k === a.key ? null : k))}
+                  onDrop={(e) => {
+                    setDropOver(null);
+                    const ids = e.dataTransfer.getData(DRAG_TYPE).split('\n').filter(Boolean);
+                    if (!props.onDropOn || !a.id || !ids.length) return;
+                    e.preventDefault();
+                    props.onDropOn(
+                      { id: a.id, rel: a.rel, kind: a.kind },
+                      ids.filter((x) => x !== a.id),
+                    );
+                  }}
                   onClick={() => onArcClick(a)}
                   onDoubleClick={() => onArcDouble(a)}
                   onPointerMove={(e) => {

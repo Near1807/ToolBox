@@ -30,6 +30,8 @@ export function createModuleFiles(options: {
   mediaUrl: (filePath: string) => string;
   /** v0.46.0: an external folder the UI may show (ctx.files.allowMediaRoot). */
   allowMediaRoot?: (dir: string, options?: MediaRootOptions) => () => void;
+  /** v0.53.0: the external folders this module registered (ctx.files.trashUnderMediaRoot). */
+  mediaRoots?: () => readonly string[];
   /** v0.52.0: the folders retired modules left to this one (ModuleFiles.legacyFolders). */
   legacyFolders?: () => string[];
 }): ModuleFiles {
@@ -85,6 +87,23 @@ export function createModuleFiles(options: {
       writeFileSync(target, data);
       return target;
     },
+    ...(options.mediaRoots
+      ? {
+          trashUnderMediaRoot: async (target: string) => {
+            // v0.53.0 (ADR 0073): strictly under a folder the module registered; a real
+            // Recycle Bin only — never a permanent deletion.
+            const resolved = path.resolve(target);
+            const under = options.mediaRoots!().some((root) => {
+              const r = path.resolve(root);
+              return resolved !== r && resolved.startsWith(r.endsWith(path.sep) ? r : r + path.sep);
+            });
+            if (!under) throw new Error('Refus : hors des dossiers autorisés pour ce module');
+            if (options.host.recycleBin !== true)
+              throw new Error('Pas de Corbeille du système ici : rien n’est supprimé');
+            await options.host.trashItem(resolved);
+          },
+        }
+      : {}),
     legacyFolders: () => options.legacyFolders?.() ?? [],
     knownFolder: (name) => {
       const given = options.host.knownFolder?.(name);

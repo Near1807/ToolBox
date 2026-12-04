@@ -591,6 +591,16 @@ export interface ModuleFiles {
    * signed (a OneDrive file that became « en ligne uniquement »).
    */
   allowMediaRoot?(dir: string, options?: MediaRootOptions): () => void;
+  /**
+   * v0.53.0 (PC, ADR 0073): sends to the OS Recycle Bin a file or folder
+   * strictly UNDER a folder this module registered with allowMediaRoot (a
+   * folder the user chose), after a click of the user. Never one of these
+   * folders themselves, never anything elsewhere. Refused (throws, nothing
+   * done) when the host has no real Recycle Bin: NEVER a permanent deletion.
+   * Also throws when the Recycle Bin refuses the item (too big, a disk without
+   * one, a file in use): the item stays where it is.
+   */
+  trashUnderMediaRoot?(path: string): Promise<void>;
   /** Read-only files shipped with the module: modules/<id>/assets/ (fonts, images…). */
   readonly assetsDir: string;
   /** Path inside assetsDir; throws if it escapes the folder. */

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { HttpError, isRunnable, type ModuleContext } from '@hub/sdk/core';
 import { languageOfExt, extOf } from '../shared/kinds';
-import { isOnlineOnly, type AttributeReader } from './attributes';
+import { isOnlineOnly, type AttributeReader, type EnumEntry } from './attributes';
 import { ExtractPool } from './extract-pool';
 import { openInVsCode } from './open';
 import { isInside } from './places';
@@ -92,6 +92,19 @@ export class ContentGuard {
       return refuse('missing');
     }
     return { ok: true };
+  }
+
+  /**
+   * v0.53.0 (ADR 0073): an entry as its folder's enumeration tells it LIVE,
+   * for a scanned folder in OneDrive (nothing opened: never a download).
+   * `undefined`: not in OneDrive (lstat tells it); `null`: not there.
+   */
+  async liveEntry(abs: string): Promise<EnumEntry | null | undefined> {
+    const root = this.deps.roots().find((r) => isInside(abs, r.path));
+    const reader = root?.oneDrive ? this.deps.attributes() : null;
+    if (!reader) return undefined;
+    const entries = await reader.list(path.dirname(abs), DEFAULT_DIR_TIMEOUT_MS);
+    return entries.find((e) => sameName(e.name, path.basename(abs))) ?? null;
   }
 
   /** Throws the refusal (409, with its reason for the screen). */

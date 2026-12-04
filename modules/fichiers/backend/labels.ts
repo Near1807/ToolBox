@@ -83,7 +83,8 @@ interface AnchorRow {
   fp_size: number | null;
   fp_mtime: number | null;
   fp_state: string | null;
-  state: 'ok' | 'pending' | 'forgotten';
+  /** v0.53.0: « trashed » = its file sent to the Recycle Bin by ToolBox (not looked for). */
+  state: 'ok' | 'pending' | 'forgotten' | 'trashed';
   /** Since when the anchor follows its current row (a candidate must be newer). */
   seen_at: string;
   lost_at: string | null;
@@ -505,7 +506,9 @@ export class LabelStore {
             now,
             a.id,
           );
-      } else lost.push(a);
+      } else if (a.state !== 'trashed') lost.push(a);
+      // v0.53.0 (ADR 0073): sent to the Recycle Bin by ToolBox (a click): not lost, kept as it
+      // was; back to « ok » when the file comes back (Annuler, or restored from the Recycle Bin).
     }
     if (!lost.length) return;
     const anchored = new Set(

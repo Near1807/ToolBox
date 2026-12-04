@@ -45,6 +45,26 @@ export function safeName(name: string, max = MAX_NAME): string {
   return clean;
 }
 
+/**
+ * v0.53.0 (ADR 0073): why Windows (or ToolBox) refuses a name Thomas typed —
+ * never corrected in silence — or null when it is valid: empty, too long,
+ * « . » or « .. », a forbidden character (< > : " / \ | ? * or a control
+ * character), a reserved name (CON, nul.txt…), a trailing space or dot.
+ */
+export function nameRefusal(name: string): string | null {
+  if (name.trim() === '') return 'Le nom est vide.';
+  if (name === '.' || name === '..') return '« . » et « .. » ne sont pas des noms.';
+  if ([...name].some((c) => c.charCodeAt(0) < 32))
+    return 'Le nom contient un caractère invisible (retour à la ligne, tabulation…).';
+  const bad = [...new Set(name.match(FORBIDDEN) ?? [])];
+  if (bad.length) return `Windows refuse ces caractères dans un nom : ${bad.join(' ')}`;
+  if (/[. ]$/.test(name)) return 'Windows refuse un nom qui finit par un espace ou un point.';
+  if (/^ /.test(name)) return 'Le nom commence par un espace.';
+  if (RESERVED.test(name)) return `« ${name.split('.')[0]} » est un nom réservé par Windows.`;
+  if (name.length > 255) return 'Le nom est trop long (255 caractères au plus).';
+  return null;
+}
+
 /** « rapport.pdf », 2 → « rapport (2).pdf ». */
 export function withNumber(name: string, n: number): string {
   if (n <= 1) return name;

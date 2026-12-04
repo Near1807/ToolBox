@@ -23,6 +23,7 @@ import {
   useModule,
 } from '@hub/sdk/frontend';
 import type { HiddenDto, ScanStateDto } from '../shared/scan-types';
+import { ActionsHistory, ActionsSwitch, useActionsEnabled } from './Actions';
 import { Explorer, type ExplorerFocus } from './Explorer';
 import { LabelsPage } from './Labels';
 import { ContentPanel, SearchPanel } from './Search';
@@ -164,6 +165,7 @@ function RootsPanel() {
       </ul>
       <Button onClick={() => void add()}>Ajouter…</Button>
       <HiddenList />
+      <ActionsSwitch />
       {undo && (
         <UndoToast
           message={`« ${undo.path} » retiré de la liste (rien n’est touché sur le disque).`}
@@ -378,6 +380,7 @@ function Home() {
     );
   }, []);
   const roots = scan.data?.roots ?? [];
+  const acting = useActionsEnabled();
 
   return (
     <Page
@@ -385,9 +388,16 @@ function Home() {
       subtitle="Tes vrais dossiers, là où ils sont."
       actions={
         roots.length > 0 && (
-          <Button variant="secondary" onClick={() => navigate('/m/fichiers/etiquettes')}>
-            Étiquettes
-          </Button>
+          <>
+            {acting.enabled && (
+              <Button variant="secondary" onClick={() => navigate('/m/fichiers/historique')}>
+                Historique des actions
+              </Button>
+            )}
+            <Button variant="secondary" onClick={() => navigate('/m/fichiers/etiquettes')}>
+              Étiquettes
+            </Button>
+          </>
         )
       }
     >
@@ -410,6 +420,24 @@ function Home() {
       )}
       {roots.length > 0 && <Explorer refreshKey={refreshKey} focus={focus} />}
       {roots.length > 0 && <ContentPanel refreshKey={refreshKey} />}
+    </Page>
+  );
+}
+
+/** v0.53.0: « Historique des actions » (each action, its « Annuler »). */
+function HistoryPage() {
+  const navigate = useNavigate();
+  return (
+    <Page
+      title="Historique des actions"
+      subtitle="Ce que ToolBox a changé dans tes dossiers, à ta demande."
+      actions={
+        <Button variant="secondary" onClick={() => navigate('/m/fichiers')}>
+          Retour à Fichiers
+        </Button>
+      }
+    >
+      <ActionsHistory />
     </Page>
   );
 }
@@ -446,6 +474,7 @@ export default defineFrontendModule({
     { path: '', component: Home },
     { path: 'chercher', component: Home },
     { path: 'etiquettes', component: LabelsPage },
+    { path: 'historique', component: HistoryPage },
     { path: 'recus/:batch', component: Received },
   ],
   settingsPanel: { label: 'Dossiers scannés', component: RootsPanel },
