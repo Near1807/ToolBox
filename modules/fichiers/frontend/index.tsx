@@ -111,9 +111,10 @@ function RootsPanel() {
     <div className="fichiers-roots">
       <p className="muted">
         Les dossiers de ce PC que Fichiers parcourt, là où ils sont : rien n’est déplacé ni copié,
-        rien n’est écrit dedans. Le scan lit les noms, tailles, dates et attributs, jamais le
-        contenu. Un disque amovible (clé USB, disque externe) n’est pas scanné ; dans un dossier
-        géré par OneDrive, les fichiers « en ligne uniquement » ne sont jamais téléchargés.
+        rien n’y est écrit sans les actions que tu autorises plus bas. Le scan lit les noms,
+        tailles, dates et attributs, jamais le contenu. Un disque amovible (clé USB, disque externe)
+        n’est pas scanné ; dans un dossier géré par OneDrive, les fichiers « en ligne uniquement »
+        ne sont jamais téléchargés.
       </p>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {list.length === 0 && !roots.loading && <EmptyState title="Aucun dossier dans la liste." />}
@@ -408,6 +409,7 @@ function Home() {
         jobs={jobs}
         onCancel={(id) => void cancel(id)}
         onChanged={() => scan.reload()}
+        acting={acting.enabled}
       />
       {roots.length > 0 && (
         <SearchPanel

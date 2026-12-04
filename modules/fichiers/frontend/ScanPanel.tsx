@@ -22,6 +22,8 @@ export function ScanPanel(props: {
   jobs: readonly JobInfo[];
   onCancel: (id: string) => void;
   onChanged: () => void;
+  /** v0.53.0: the actions on the files are allowed (the sentence changes). */
+  acting?: boolean;
 }) {
   const module = useModule();
   const [problems, setProblems] = useState<ProblemGroup[] | null>(null);
@@ -69,8 +71,9 @@ export function ScanPanel(props: {
     >
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <p className="muted fichiers-scan__note">
-        Lecture seule : ToolBox lit les noms, tailles, dates et attributs, jamais le contenu, et
-        n’écrit rien dans tes dossiers.{' '}
+        {props.acting
+          ? 'Le scan lit les noms, tailles, dates et attributs, jamais le contenu. Actions sur les fichiers autorisées : seulement sur un clic de ta part, avec « Annuler ».'
+          : 'Lecture seule : ToolBox lit les noms, tailles, dates et attributs, jamais le contenu, et n’écrit rien dans tes dossiers.'}{' '}
         {state.paused ? (
           <strong>Suivi en pause</strong>
         ) : (
