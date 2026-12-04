@@ -7,6 +7,7 @@
 // the element named.
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, renameSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 
 /** What a restoration gave. */
@@ -95,7 +96,10 @@ function powershell(script: string, timeoutMs = 30_000): Promise<string | null> 
 /** Windows' Recycle Bin (the Shell, through PowerShell 5.1). */
 export const windowsRecycleBin: RecycleBin = {
   async restore(target, since) {
-    const answer = await powershell(restoreScript(target, since));
+    // The Recycle Bin keeps the LONG path (« C:\\Users\\runneradmin\\… »): a short
+    // 8.3 form (« RUNNER~1 ») of the folder is made long first (the folder exists).
+    const dir = await realpath(path.dirname(target)).catch(() => path.dirname(target));
+    const answer = await powershell(restoreScript(path.join(dir, path.basename(target)), since));
     if (answer === 'restored' || answer === 'not-found' || answer === 'taken') return answer;
     return answer === null ? 'unavailable' : 'failed';
   },
