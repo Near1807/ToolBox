@@ -21,6 +21,9 @@ import { tidyProposal } from '../shared/tidy';
 import type { TidyListDto, TidyStateDto } from '../shared/tidy';
 import { API, fichiersHub, idle, ok, snapshot, type FichiersHub } from './helpers';
 
+/** A snapshot line's path, with « / » on Windows too. */
+const relOf = (x: string) => (x.split('|')[0] ?? '').replaceAll('\\', '/');
+
 process.env.TOOLBOX_FICHIERS_STABLE_MS = '0';
 
 const open: FichiersHub[] = [];
@@ -236,16 +239,12 @@ describe('À ranger : ranger, Annuler', { timeout: 60_000 }, () => {
     expect(
       afterRoot
         .filter((x) => !beforeRoot.includes(x))
-        .map((x) => x.split('|')[0])
+        .map(relOf)
         .sort(),
     ).toEqual(['Cours/Thermo', 'Cours/Thermo/td3.pdf']);
-    expect(beforeRoot.filter((x) => !afterRoot.includes(x)).map((x) => x.split('|')[0])).toEqual([
-      'Cours/Thermo',
-    ]);
+    expect(beforeRoot.filter((x) => !afterRoot.includes(x)).map(relOf)).toEqual(['Cours/Thermo']);
     const afterDl = snapshot(dl);
-    expect(beforeDl.filter((x) => !afterDl.includes(x)).map((x) => x.split('|')[0])).toEqual([
-      'td3.pdf',
-    ]);
+    expect(beforeDl.filter((x) => !afterDl.includes(x)).map(relOf)).toEqual(['td3.pdf']);
     expect(afterDl.filter((x) => !beforeDl.includes(x))).toEqual([]);
     expect(readFileSync(path.join(root, 'Cours/Thermo/td3.pdf'), 'utf8')).toBe('td trois');
     // Its label, set on the file put away.
