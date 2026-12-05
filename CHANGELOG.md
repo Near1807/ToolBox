@@ -4,6 +4,20 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.53.1] — 2026-12-05
+
+**Fichiers : ranger les Téléchargements, sans écrasement possible.** Expérimental. ADR 0074.
+
+### Ajouté
+
+- Page **« À ranger »** : nouveaux téléchargements (Réglages › Fichiers › **« Proposer de ranger mes téléchargements »**, éteint par défaut) avec un dossier proposé et sa raison (site appris, règles apprises, cours de l'Agenda ; aucun indice = aucune proposition), étiquettes proposées acceptées d'un clic, doublon signalé (« Mettre ce téléchargement à la Corbeille », sur clic). « Ranger », « Ranger dans… », « Ignorer », sélection et « Pour tous » (tout ou rien, confirmation). Compteur dans la barre latérale. Notification Windows seulement si son réglage est allumé (éteint par défaut).
+- « Annuler » d'un rangement : le fichier revient dans Téléchargements sous son nom ; nom pris : refus avec la raison, ou « nom (2) » après confirmation.
+- Clic droit Windows **« Ranger dans ToolBox » / « Envoyer vers »** : ouvre la même fenêtre pour le lot ; un fichier d'un autre volume ou d'un disque amovible est refusé avec l'explication.
+
+### Corrigé
+
+- Un renommage ou un déplacement ne peut plus jamais écraser un fichier, même créé par un autre programme au même moment (Windows : `MoveFileExW` sans remplacement). Changer seulement les majuscules d'un nom fonctionne.
+
 ## [0.53.0] — 2026-12-04
 
 **Fichiers : agir.** Première version qui modifie les vrais fichiers de Thomas : toujours sur un clic, avec « Annuler », désactivée par défaut. Expérimental. ADR 0073.

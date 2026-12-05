@@ -143,9 +143,6 @@ export function TidyPage() {
         </Button>
       }
     >
-      <p>
-        <span className="badge badge--warning">Expérimental</span>
-      </p>
       {list.error && <ErrorMessage>{list.error}</ErrorMessage>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       {data && !data.actions && (

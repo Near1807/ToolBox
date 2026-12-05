@@ -92,3 +92,4 @@ Modèle :
 | 0071 | [Fichiers : chercher (noms, contenu lu à la demande, Ctrl+K) et aperçu revérifié](0071-fichiers-chercher.md)                                                     |
 | 0072 | [Fichiers : étiquettes qui suivent le fichier, projets et fins de route](0072-fichiers-etiquettes.md)                                                            |
 | 0073 | [Fichiers : agir sur les vrais fichiers (renommer, déplacer, créer, Corbeille, Annuler)](0073-fichiers-agir.md)                                                  |
+| 0074 | [Fichiers : déplacer sans écrasement possible, ranger les Téléchargements](0074-fichiers-ranger-sans-ecrasement.md)                                              |
