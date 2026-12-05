@@ -10,10 +10,11 @@
 // then Windows downloads it, not ToolBox.
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { HttpError, isRunnable, type ModuleContext } from '@hub/sdk/core';
+import { HttpError, isRunnable, type FileProvenance, type ModuleContext } from '@hub/sdk/core';
 import { languageOfExt, extOf } from '../shared/kinds';
 import { isOnlineOnly, type AttributeReader, type EnumEntry } from './attributes';
 import { ExtractPool } from './extract-pool';
+import { hashFile } from './hash';
 import { openInVsCode } from './open';
 import { isInside } from './places';
 import { DEFAULT_DIR_TIMEOUT_MS, nodeScanFs, type ScanFs, type ScanRoot } from './scan';
@@ -105,6 +106,68 @@ export class ContentGuard {
     if (!reader) return undefined;
     const entries = await reader.list(path.dirname(abs), DEFAULT_DIR_TIMEOUT_MS);
     return entries.find((e) => sameName(e.name, path.basename(abs))) ?? null;
+  }
+
+  /**
+   * v0.53.1 (ADR 0074): the door to a file OUTSIDE the scanned folders that
+   * ToolBox may tidy (a download, a file sent by Windows). Same rules as
+   * contentReadable: a real file (never a link), never « en ligne uniquement »
+   * — read LIVE from its folder's enumeration, the file itself not opened.
+   */
+  async looseReadable(file: string): Promise<ContentCheck> {
+    const abs = path.resolve(file);
+    const result = await this.checkLoose(abs);
+    this.checks.push({ path: file, ok: result.ok });
+    if (this.checks.length > 1000) this.checks.splice(0, 500);
+    return result;
+  }
+
+  private async checkLoose(abs: string): Promise<ContentCheck> {
+    const reader = this.deps.attributes();
+    if (reader) {
+      let entries;
+      try {
+        entries = await reader.list(path.dirname(abs), DEFAULT_DIR_TIMEOUT_MS);
+      } catch {
+        return refuse('missing');
+      }
+      const entry = entries.find((e) => sameName(e.name, path.basename(abs)));
+      if (!entry) return refuse('missing');
+      if (entry.dir) return refuse('not-file');
+      if (isOnlineOnly(entry.attrs)) return refuse('online-only');
+    }
+    try {
+      const st = await this.fs.lstat(abs);
+      if (st.isSymbolicLink()) return refuse('link');
+      if (!st.isFile()) return refuse('not-file');
+    } catch {
+      return refuse('missing');
+    }
+    return { ok: true };
+  }
+
+  /** A loose file's fingerprint (sha256), after its door; null when refused or still locked. */
+  async fingerprintLoose(file: string): Promise<string | null> {
+    if (!(await this.looseReadable(file)).ok) return null;
+    return hashFile(file).catch(() => null);
+  }
+
+  /** A scanned file's fingerprint (sha256), after contentReadable; null when refused. */
+  async fingerprintScanned(file: string): Promise<string | null> {
+    if (!(await this.contentReadable(file)).ok) return null;
+    return hashFile(file).catch(() => null);
+  }
+
+  /**
+   * Where a loose file was downloaded from (Windows' « Mark of the Web »,
+   * metadata only), after its door: never for a file « en ligne uniquement ».
+   */
+  async provenanceLoose(
+    file: string,
+    read: (file: string) => FileProvenance | null,
+  ): Promise<FileProvenance | null> {
+    if (!(await this.looseReadable(file)).ok) return null;
+    return read(file);
   }
 
   /** Throws the refusal (409, with its reason for the screen). */

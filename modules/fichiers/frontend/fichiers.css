@@ -1570,3 +1570,76 @@ mark.fichiers-hit--current {
 .fichiers-history__item.is-failed .fichiers-history__what {
   color: var(--text-3);
 }
+
+/* v0.53.1: « À ranger » (downloads, files sent by Windows). */
+.fichiers-tidy {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+
+.fichiers-tidy__item {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.fichiers-tidy__item.is-refused .fichiers-tidy__name {
+  color: var(--text-3);
+}
+
+.fichiers-tidy__main p {
+  margin: 4px 0 0;
+}
+
+.fichiers-tidy__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.fichiers-tidy__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm, 6px);
+  background: var(--accent-soft);
+}
+
+.fichiers-tidy__labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.fichiers-tidy__label {
+  font: inherit;
+  font-size: 0.85em;
+  padding: 2px 8px;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.fichiers-tidy__label.is-on {
+  border-style: solid;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.fichiers-tidy__duplicate {
+  color: var(--warning);
+}
+
+@media (max-width: 720px) {
+  .fichiers-tidy__item {
+    grid-template-columns: auto 1fr;
+  }
+}

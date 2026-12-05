@@ -208,22 +208,6 @@ export type DiskState =
   /** Its file is not on the PC any more (moved or deleted outside ToolBox). */
   | 'missing';
 
-/** v0.47.0: a new download proposed (« Proposer de ranger mes nouveaux téléchargements »). */
-export interface DownloadDto {
-  path: string;
-  name: string;
-  size: number;
-  modifiedAt: string;
-}
-
-export interface DownloadsDto {
-  enabled: boolean;
-  folder: string;
-  pending: DownloadDto[];
-  /** Seen, not stable yet (a download in progress). */
-  waiting: number;
-}
-
 /** A recreatable folder set aside before counting (node_modules…). */
 export interface SetAsideDto {
   rel: string;

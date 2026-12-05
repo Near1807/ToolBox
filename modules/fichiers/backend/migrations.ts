@@ -223,4 +223,30 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX fichiers__actions_created ON fichiers__actions (created_at);
     `,
   },
+  {
+    version: 6,
+    description:
+      'v0.53.1 : téléchargements suivis (seulement si « Proposer de ranger mes téléchargements » est allumé) et règles apprises de tes rangements (ADR 0074)',
+    up: `
+      CREATE TABLE fichiers__downloads (
+        path TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        mtime_ms INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        stable_since INTEGER NOT NULL,
+        sha256 TEXT,
+        changed_at TEXT NOT NULL
+      );
+      CREATE TABLE fichiers__rules (
+        ${SYNC_COLUMNS},
+        kind TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        hits INTEGER NOT NULL DEFAULT 0,
+        misses INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE UNIQUE INDEX fichiers__rules_key ON fichiers__rules (kind, key, value);
+    `,
+  },
 ];

@@ -10,6 +10,9 @@
 //   removable disk;
 // - never an overwrite (a taken name: « nom (2) » proposed, or nothing done),
 //   never a permanent deletion (Windows' Recycle Bin only, or nothing);
+// - v0.53.1 (ADR 0074): the check « the name is free » gives the clear
+//   message; the move itself (move.ts) refuses to replace anything, even a
+//   file created at that very moment by another program;
 // - the SAME volume only: a rename or a move is one rename of the system,
 //   instant, never half done; another volume is refused (the resilient copy
 //   comes with v0.53.1 / v0.54.0);
@@ -20,9 +23,10 @@
 //   index (same row, same id: the labels follow) changed in the SAME
 //   transaction as the journal, after the change on disk only.
 import { constants } from 'node:fs';
-import { copyFile, lstat, mkdir, realpath, rename, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { HttpError, newId, type ModuleContext } from '@hub/sdk/core';
+import { noReplaceMover, type NoReplaceMover } from './move';
 import {
   extensionOf,
   OFFICE_EXTS,
@@ -131,6 +135,8 @@ export interface FileActionsDeps {
   bin: RecycleBin;
   /** The volume of a folder (tests: another volume simulated). */
   volumeOf?: (dir: string) => Promise<string>;
+  /** v0.53.1 (ADR 0074): the move that never replaces (default: this PC's). */
+  mover?: NoReplaceMover;
 }
 
 const parentOf = (rel: string): string | null =>
@@ -143,7 +149,7 @@ const sameName = (a: string, b: string) =>
   process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
 
 /** The volume of a folder: its serial number (lstat, nothing read); tests: TOOLBOX_FICHIERS_OTHER_VOLUME. */
-async function nodeVolumeOf(dir: string): Promise<string> {
+export async function nodeVolumeOf(dir: string): Promise<string> {
   const other = process.env.TOOLBOX_FICHIERS_OTHER_VOLUME;
   if (
     other &&
@@ -155,6 +161,10 @@ async function nodeVolumeOf(dir: string): Promise<string> {
     return 'autre-volume';
   return String((await lstat(dir, { bigint: true })).dev);
 }
+
+/** A place outside the scanned folders, as the history shows it (« Téléchargements › a.pdf »). */
+const looseWhere = (abs: string) =>
+  `${path.basename(path.dirname(abs)) || path.dirname(abs)} › ${path.basename(abs)}`;
 
 /** Why the system refused: what Thomas can do (nothing was changed). */
 function systemMessage(error: unknown, name: string): string {
@@ -180,8 +190,16 @@ export class FileActions {
   private readonly actions: string;
   private readonly anchors: string;
   private readonly volumeOf: (dir: string) => Promise<string>;
+  /** v0.53.1: every rename / move of the system goes through it (it never replaces). */
+  readonly mover: NoReplaceMover;
+  private readonly looseListeners: ((f: {
+    path: string;
+    size: number;
+    mtimeMs: number;
+  }) => void)[] = [];
 
   constructor(private readonly d: FileActionsDeps) {
+    this.mover = d.mover ?? noReplaceMover();
     this.entries = d.ctx.db.table('entries');
     this.actions = d.ctx.db.table('actions');
     this.anchors = d.ctx.db.table('anchors');
@@ -548,7 +566,7 @@ export class FileActions {
         row.id,
         row.is_dir,
         row.name,
-        from?.root ?? null,
+        from?.root || null,
         from?.rel ?? null,
         to?.root ?? null,
         to?.rel ?? null,
@@ -624,7 +642,7 @@ export class FileActions {
         };
       const to = path.join(dirAbs, name);
       try {
-        await rename(at.abs, to);
+        await this.mover.move(at.abs, to);
       } catch (error) {
         const message = systemMessage(error, at.row.name);
         this.failed('rename', [at.row], message);
@@ -769,7 +787,7 @@ export class FileActions {
       for (const it of items) {
         const to = path.join(target.abs, it.name);
         try {
-          await rename(it.at.abs, to);
+          await this.mover.move(it.at.abs, to);
           done.push({ from: it.at.abs, to });
         } catch (error) {
           const message = systemMessage(error, it.at.row.name);
@@ -853,7 +871,7 @@ export class FileActions {
     let all = true;
     for (const d of [...done].reverse())
       try {
-        await rename(d.to, d.from);
+        await this.mover.move(d.to, d.from);
       } catch {
         all = false;
       }
@@ -965,6 +983,334 @@ export class FileActions {
         note: null,
       };
     });
+  }
+
+  // ---- Tidy (v0.53.1, ADR 0074): a file from OUTSIDE the scanned folders put into one ----
+
+  /**
+   * « Ranger »: files from outside the scanned folders (a download, a file
+   * sent by Windows) moved into scanned folders — one rename of the system
+   * each, the same volume only, never replacing (move.ts). All or nothing: a
+   * failure puts back those already moved. `numbered`: a taken name becomes
+   * « nom (2) ». The caller (tidy.ts) checked each source is one Thomas sees
+   * in « À ranger ».
+   */
+  tidyIn(body: {
+    items: readonly { from: string; target: { entryId?: unknown; rootId?: unknown } }[];
+    numbered?: boolean;
+  }): Promise<ActionResult> {
+    this.requireEnabled();
+    if (!body.items.length || body.items.length > 500)
+      throw new HttpError(400, 'Fichiers à ranger attendus (500 au plus)');
+    return this.d.scan.exclusive(async () => {
+      this.ready();
+      const plan: {
+        from: string;
+        target: Located;
+        name: string;
+        fileId: string;
+        volume: string;
+        size: number;
+        mtime: number;
+      }[] = [];
+      const conflicts: { name: string; suggestion: string }[] = [];
+      const names = new Map<string, Set<string>>();
+      for (const it of body.items) {
+        const from = path.resolve(it.from);
+        const original = path.basename(from);
+        const target = this.locateFolder(it.target);
+        const tf = this.forbidden(target, true);
+        if (tf) refuse(tf);
+        await this.notRemovable(target.root);
+        await this.noLinkOnTheWay(target.root, target.abs, target.row.rel);
+        const inRoot = this.roots().find((r) => isInside(from, r.path));
+        if (inRoot)
+          refuse(
+            `« ${original} » est déjà dans un dossier scanné : ouvre-le dans Fichiers et utilise « Déplacer vers… ».`,
+          );
+        if ((await isRemovable(path.dirname(from))) === true)
+          refuse(
+            `« ${original} » est sur un disque amovible : ToolBox n’y fait aucune action. Rien n’a été changé.`,
+          );
+        let st;
+        try {
+          st = await stat(from);
+        } catch {
+          return refuse(`« ${original} » est introuvable : il a été déplacé ou supprimé.`);
+        }
+        if (st.isSymbolicLink()) refuse('Lien ou raccourci : ToolBox n’y touche jamais.');
+        if (!st.isFile())
+          refuse(
+            `« ${original} » n’est pas un fichier : seuls les fichiers se rangent ici (un dossier : « Déplacer vers… » une fois dans un dossier scanné).`,
+          );
+        const [fromVolume, toVolume] = await Promise.all([
+          this.volumeOf(path.dirname(from)),
+          this.volumeOf(target.abs),
+        ]);
+        if (fromVolume !== toVolume)
+          refuse(
+            `« ${original} » est sur un autre disque que « ${this.where(target.root.id, target.row.rel)} » : ranger d’un disque à l’autre demande une copie vérifiée, qui arrivera avec la version 0.54.0. Rien n’a été changé.`,
+          );
+        const key = target.abs.toLowerCase();
+        const here = names.get(key) ?? new Set<string>();
+        names.set(key, here);
+        let name = original;
+        const taken = async (n: string) =>
+          [...here].some((x) => sameName(x, n)) || !(await this.free(target.abs, n));
+        if (await taken(name)) {
+          if (!body.numbered) {
+            conflicts.push({
+              name,
+              suggestion: await this.suggestion(target.abs, name, here),
+            });
+            here.add(name);
+            continue;
+          }
+          name = await this.suggestion(target.abs, name, here);
+        }
+        here.add(name);
+        plan.push({
+          from,
+          target,
+          name,
+          fileId: String(st.ino),
+          volume: String(st.dev),
+          size: Number(st.size),
+          mtime: Math.trunc(Number(st.mtimeMs)),
+        });
+      }
+      if (conflicts.length)
+        return {
+          ok: false,
+          conflict: conflicts,
+          message:
+            conflicts.length === 1
+              ? `« ${conflicts[0]!.name} » existe déjà dans ce dossier.`
+              : `${conflicts.length} noms existent déjà dans leur dossier.`,
+        };
+      const done: { from: string; to: string }[] = [];
+      for (const p of plan) {
+        const to = path.join(p.target.abs, p.name);
+        try {
+          await this.mover.move(p.from, to);
+          done.push({ from: p.from, to });
+        } catch (error) {
+          const message = systemMessage(error, path.basename(p.from));
+          const back = await this.putBack(done);
+          refuse(
+            back
+              ? `${message}${done.length ? ` Les ${done.length} fichier(s) déjà rangé(s) ont été remis à leur place.` : ''}`
+              : `${message} ATTENTION : ${done.length} fichier(s) déjà rangé(s) n’ont pas pu être remis ; ils sont dans leur dossier d’arrivée (le prochain scan les verra).`,
+          );
+        }
+      }
+      const now = new Date().toISOString();
+      const groupId = newId();
+      const ids: string[] = [];
+      this.d.ctx.db.transaction(() => {
+        for (const p of plan) {
+          const id = newId();
+          ids.push(id);
+          const rel = join(p.target.row.rel, p.name);
+          const inProject = p.target.row.project !== null || p.target.row.in_project ? 1 : 0;
+          // A stale row at this path (deleted earlier): put aside, kept.
+          this.d.ctx.db
+            .prepare(
+              `UPDATE ${this.entries} SET rel = char(0) || id, parent_rel = char(0), deleted_at = COALESCE(deleted_at, ?), updated_at = ? WHERE root_id = ? AND rel = ?`,
+            )
+            .run(now, now, p.target.root.id, rel);
+          this.d.ctx.db
+            .prepare(
+              `INSERT INTO ${this.entries} (id, created_at, updated_at, root_id, rel, parent_rel, name, name_key, ext, is_dir, size, mtime_ms, attrs, readonly, online_only, link, file_id, volume, in_project, set_aside, listed_scan)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL, 0, 0, 0, ?, ?, ?, 0, NULL)`,
+            )
+            .run(
+              id,
+              now,
+              now,
+              p.target.root.id,
+              rel,
+              p.target.row.rel,
+              p.name,
+              nameKey(p.name),
+              extOf(p.name),
+              p.size,
+              p.mtime,
+              p.fileId,
+              p.volume,
+              inProject,
+            );
+          this.journal(
+            groupId,
+            'tidy',
+            { id, is_dir: 0, name: path.basename(p.from) },
+            { root: '', rel: p.from },
+            { root: p.target.root.id, rel },
+            { fileId: p.fileId, volume: p.volume, size: p.size, mtime: p.mtime },
+            now,
+          );
+        }
+      });
+      const dests = [...new Set(plan.map((p) => this.where(p.target.root.id, p.target.row.rel)))];
+      this.d.ctx.logger.info(
+        `Fichiers : ${plan.length} fichier(s) rangé(s) dans ${dests.join(', ')} (clic de Thomas)`,
+      );
+      this.d.scan.changed(plan.map((p) => p.target.root.id));
+      return {
+        ok: true,
+        groupId,
+        summary:
+          plan.length === 1
+            ? `« ${plan[0]!.name} » rangé dans ${dests[0]}`
+            : `${plan.length} fichiers rangés${dests.length === 1 ? ` dans ${dests[0]}` : ''}`,
+        entryIds: ids,
+        note: null,
+      };
+    });
+  }
+
+  /**
+   * « Annuler » a tidying: each file back where it came from (Téléchargements),
+   * under its original name. That name taken there: refused with the reason,
+   * or « nom (2) » when Thomas confirmed (`numbered`). The labels set when it
+   * was put away leave with it (it is no longer in a scanned folder).
+   */
+  private async undoTidy(g: ActionRow[], numbered: boolean): Promise<UndoResult> {
+    const plan: { r: ActionRow; at: Located; disk: OnDisk; back: string }[] = [];
+    const conflicts: { name: string; suggestion: string }[] = [];
+    for (const r of g) {
+      const cur = await this.current(r);
+      if (typeof cur === 'string') return { ok: false, message: `Annuler impossible : ${cur}` };
+      const original = r.from_rel!;
+      const parent = path.dirname(original);
+      const parentOk = await lstat(parent).then(
+        (s) => s.isDirectory(),
+        () => false,
+      );
+      if (!parentOk)
+        return {
+          ok: false,
+          message: `Annuler impossible : le dossier « ${parent} » n’existe plus.`,
+        };
+      let back = original;
+      if (!(await this.free(parent, path.basename(original), cur.disk))) {
+        const suggestion = await this.suggestion(parent, path.basename(original));
+        if (!numbered) {
+          conflicts.push({ name: path.basename(original), suggestion });
+          continue;
+        }
+        back = path.join(parent, suggestion);
+      }
+      plan.push({ r, at: cur.at, disk: cur.disk, back });
+    }
+    if (conflicts.length)
+      return {
+        ok: false,
+        conflict: conflicts,
+        message: `Annuler impossible pour l’instant : « ${conflicts[0]!.name} » existe déjà dans ${path.basename(path.dirname(g[0]!.from_rel!))}. Rien n’a été changé.`,
+      };
+    const done: { from: string; to: string }[] = [];
+    for (const p of [...plan].reverse()) {
+      try {
+        await this.mover.move(p.at.abs, p.back);
+        done.push({ from: p.at.abs, to: p.back });
+      } catch (error) {
+        const back = await this.putBack(done);
+        return {
+          ok: false,
+          message: `Annuler impossible : ${systemMessage(error, p.r.name)}${back ? '' : ' (certains fichiers n’ont pas pu être remis : voir l’Explorateur)'}`,
+        };
+      }
+    }
+    const now = new Date().toISOString();
+    const labels = this.d.ctx.db.table('labels');
+    this.d.ctx.db.transaction(() => {
+      for (const p of plan) {
+        this.d.ctx.db
+          .prepare(`UPDATE ${this.entries} SET deleted_at = ?, updated_at = ? WHERE id = ?`)
+          .run(now, now, p.at.row.id);
+        this.d.ctx.db
+          .prepare(
+            `UPDATE ${labels} SET deleted_at = ?, updated_at = ? WHERE entry_id = ? AND deleted_at IS NULL`,
+          )
+          .run(now, now, p.at.row.id);
+        this.d.ctx.db
+          .prepare(
+            `UPDATE ${this.anchors} SET deleted_at = ?, updated_at = ? WHERE entry_id = ? AND deleted_at IS NULL`,
+          )
+          .run(now, now, p.at.row.id);
+      }
+      this.markUndone(g, now);
+    });
+    for (const p of plan)
+      for (const l of this.looseListeners)
+        l({ path: p.back, size: p.at.row.size, mtimeMs: p.at.row.mtime_ms ?? 0 });
+    this.d.scan.changed(plan.map((p) => p.at.root.id));
+    return {
+      ok: true,
+      summary:
+        plan.length === 1
+          ? `« ${path.basename(plan[0]!.back)} » remis dans ${path.basename(path.dirname(plan[0]!.back))}`
+          : `${plan.length} fichiers remis à leur place`,
+    };
+  }
+
+  /** Called when a file leaves the scanned folders back to where it came from (« Annuler »). */
+  onLooseBack(listener: (f: { path: string; size: number; mtimeMs: number }) => void): void {
+    this.looseListeners.push(listener);
+  }
+
+  /**
+   * A download identical to a file already put away (same fingerprint, said
+   * on the screen): to WINDOWS' Recycle Bin, on Thomas's click, with its
+   * « Annuler ». Only a file of a folder this module allowed (Téléchargements).
+   */
+  async trashLoose(file: string): Promise<ActionResult> {
+    this.requireEnabled();
+    const trashIt = this.d.ctx.files.trashUnderMediaRoot;
+    if (!trashIt) refuse('Pas de Corbeille de Windows ici : rien n’est supprimé.');
+    const abs = path.resolve(file);
+    let st;
+    try {
+      st = await stat(abs);
+    } catch {
+      return refuse(`« ${path.basename(abs)} » est introuvable.`);
+    }
+    if (!st.isFile()) refuse('Seul un fichier se met à la Corbeille ici.');
+    try {
+      await trashIt!(abs);
+    } catch (error) {
+      refuse(
+        `La Corbeille de Windows a refusé « ${path.basename(abs)} » (${error instanceof Error ? error.message : String(error)}). Rien n’a été supprimé.`,
+      );
+    }
+    const now = new Date().toISOString();
+    const groupId = newId();
+    this.journal(
+      groupId,
+      'trash',
+      { id: newId(), is_dir: 0, name: path.basename(abs) },
+      { root: '', rel: abs },
+      null,
+      {
+        fileId: String(st.ino),
+        volume: String(st.dev),
+        size: Number(st.size),
+        mtime: Math.trunc(Number(st.mtimeMs)),
+      },
+      now,
+      { goneAt: now },
+    );
+    this.d.ctx.logger.info(
+      `Fichiers : « ${path.basename(abs)} » mis à la Corbeille (doublon, clic de Thomas)`,
+    );
+    return {
+      ok: true,
+      groupId,
+      summary: `« ${path.basename(abs)} » mis à la Corbeille de Windows`,
+      entryIds: [],
+      note: null,
+    };
   }
 
   // ---- Recycle Bin ----
@@ -1118,7 +1464,12 @@ export class FileActions {
       entryId: r.entry_id,
       name: r.name,
       isDir: Boolean(r.is_dir),
-      from: r.from_root && r.from_rel !== null ? this.where(r.from_root, r.from_rel) : null,
+      from:
+        r.from_rel === null
+          ? null
+          : r.from_root
+            ? this.where(r.from_root, r.from_rel)
+            : looseWhere(r.from_rel),
       to: r.to_root && r.to_rel !== null ? this.where(r.to_root, r.to_rel) : null,
     }));
     const n = g.length;
@@ -1132,9 +1483,13 @@ export class FileActions {
             : `${n} éléments déplacés`
           : first.kind === 'create'
             ? `« ${one.name} » créé`
-            : n === 1
-              ? `« ${one.name} » mis à la Corbeille`
-              : `${n} éléments mis à la Corbeille`;
+            : first.kind === 'tidy'
+              ? n === 1
+                ? `« ${one.name} » rangé`
+                : `${n} fichiers rangés`
+              : n === 1
+                ? `« ${one.name} » mis à la Corbeille`
+                : `${n} éléments mis à la Corbeille`;
     return {
       groupId: first.group_id,
       kind: first.kind,
@@ -1157,7 +1512,7 @@ export class FileActions {
    * identity, or its size and date), and its old place is free; otherwise
    * refused with the reason, nothing changed.
    */
-  undo(groupId: string): Promise<UndoResult> {
+  undo(groupId: string, numbered = false): Promise<UndoResult> {
     this.requireEnabled();
     return this.d.scan.exclusive(async () => {
       this.ready();
@@ -1173,6 +1528,7 @@ export class FileActions {
       const kind = g[0]!.kind;
       if (kind === 'trash') return this.undoTrash(g);
       if (kind === 'create') return this.undoCreate(g);
+      if (kind === 'tidy') return this.undoTidy(g, numbered);
       return this.undoMoves(g);
     });
   }
@@ -1238,7 +1594,7 @@ export class FileActions {
     const done: { from: string; to: string }[] = [];
     for (const p of [...plan].reverse()) {
       try {
-        await rename(p.at.abs, p.back);
+        await this.mover.move(p.at.abs, p.back);
         done.push({ from: p.at.abs, to: p.back });
       } catch (error) {
         const back = await this.putBack(done);
@@ -1281,12 +1637,13 @@ export class FileActions {
     for (const r of g) {
       if (r.state === 'undone') continue;
       const root = this.roots().find((x) => x.id === r.from_root);
-      if (!root)
+      if (!root && r.from_root)
         return {
           ok: false,
           message: 'Annuler impossible : son dossier scanné n’est plus dans la liste.',
         };
-      const target = absOf(root, r.from_rel!);
+      // v0.53.1: a download sent to the Recycle Bin (outside the scanned folders): its own path.
+      const target = root ? absOf(root, r.from_rel!) : r.from_rel!;
       const outcome = await this.d.bin.restore(target, since);
       if (outcome === 'taken')
         return {
@@ -1322,6 +1679,7 @@ export class FileActions {
     const now = new Date().toISOString();
     this.d.ctx.db.transaction(() => {
       for (const r of rows) {
+        if (!r.from_root) continue; // A download: no row of the index.
         const ids = (
           this.d.ctx.db
             .prepare(
@@ -1342,7 +1700,11 @@ export class FileActions {
       }
       this.markUndone(rows, now);
     });
-    this.d.scan.changed(rows.map((r) => r.from_root!));
+    for (const r of rows)
+      if (!r.from_root)
+        for (const l of this.looseListeners)
+          l({ path: r.from_rel!, size: r.size ?? 0, mtimeMs: r.mtime_ms ?? 0 });
+    this.d.scan.changed(rows.flatMap((r) => (r.from_root ? [r.from_root] : [])));
   }
 
   /** Opens Windows' Recycle Bin (« Annuler » of a Recycle Bin that Windows did not do). */

@@ -5,6 +5,7 @@
 // child, ← closes it / goes to the parent, Entrée opens the folder.
 import { useMemo, useRef, useState, type DragEvent } from 'react';
 import { Icon, type MenuItem, type useContextMenu } from '@hub/sdk/frontend';
+import type { FolderNodeDto } from '../shared/scan-types';
 import type { MapFolder } from '../shared/types';
 
 /** The order of folders in the tree: Thomas's order first, then by name (French). */
@@ -290,4 +291,26 @@ export function FolderTree(props: {
       </ul>
     </div>
   );
+}
+
+/** v0.53.1: the scanned folders' tree (GET /tree) as the tree and the map draw it. */
+export function mapFoldersOf(nodes: readonly FolderNodeDto[]): MapFolder[] {
+  return nodes.map((n) => ({
+    id: n.id,
+    parentId: n.parentId,
+    name: n.name,
+    sort: null,
+    css:
+      n.parentId === null
+        ? 'var(--accent)'
+        : n.project
+          ? 'var(--hue-violet)'
+          : 'var(--hue-ardoise)',
+    path: [],
+    count: n.count,
+    total: n.total,
+    fresh: 0,
+    endOfRoute: n.endOfRoute,
+    project: n.project !== null,
+  }));
 }

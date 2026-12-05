@@ -59,7 +59,13 @@ type Dialog =
     }
   | { kind: 'pick'; ids: string[]; chosen: string | null }
   | { kind: 'trash'; items: DescribedDto[] }
-  | { kind: 'notice'; message: string; openBin?: boolean };
+  | {
+      kind: 'notice';
+      message: string;
+      openBin?: boolean;
+      /** v0.53.1: « Annuler » refused because the original name is taken: « nom (2) » offered. */
+      numbered?: { groupId: string; suggestion: string };
+    };
 
 /** The switch's state, as the screen reads it. */
 export function useActionsEnabled(refresh = 0): { enabled: boolean; reload: () => void } {
@@ -194,11 +200,20 @@ export function useFileActions(props: {
 
   /** « Annuler » (the bar, the history): refused with its reason, or the Recycle Bin to open. */
   const undo = useCallback(
-    async (groupId: string) => {
+    async (groupId: string, numbered = false) => {
       try {
-        const r = await module.api.post<UndoResult>(`/actions/${groupId}/undo`, {});
+        const r = await module.api.post<UndoResult>(`/actions/${groupId}/undo`, { numbered });
         onChanged();
-        if (!r.ok) setDialog({ kind: 'notice', message: r.message, openBin: r.openBin });
+        if (r.ok) setDialog(null);
+        else
+          setDialog({
+            kind: 'notice',
+            message: r.message,
+            openBin: r.openBin,
+            numbered: r.conflict?.length
+              ? { groupId, suggestion: r.conflict.map((c) => c.suggestion).join(', ') }
+              : undefined,
+          });
       } catch (err) {
         fail(err);
       }
@@ -332,6 +347,11 @@ export function useFileActions(props: {
       <DialogBox title="Rien n’a été fait" error={null}>
         <p>{dialog.message}</p>
         <Foot>
+          {dialog.numbered && (
+            <Button variant="secondary" onClick={() => void undo(dialog.numbered!.groupId, true)}>
+              Remettre sous le nom « {dialog.numbered.suggestion} »
+            </Button>
+          )}
           {dialog.openBin && (
             <Button
               variant="secondary"
@@ -348,11 +368,11 @@ export function useFileActions(props: {
   return { rename, move, moveTo, create, trash, undo, node: body };
 }
 
-function Foot(props: { children: ReactNode }) {
+export function Foot(props: { children: ReactNode }) {
   return <div className="fichiers-existing__foot">{props.children}</div>;
 }
 
-function DialogBox(props: {
+export function DialogBox(props: {
   title: string;
   error: string | null;
   wide?: boolean;
@@ -466,7 +486,7 @@ function RenameDialog(props: {
 }
 
 /** The tree of « Déplacer vers… » (choose, nothing more). */
-function PickTree(props: {
+export function PickTree(props: {
   folders: readonly MapFolder[];
   chosen: string | null;
   onChoose: (id: string) => void;
@@ -530,6 +550,7 @@ const KIND: Record<ActionDto['kind'], string> = {
   move: 'Déplacé',
   create: 'Créé',
   trash: 'Corbeille',
+  tidy: 'Rangé',
 };
 const STATE: Record<ActionDto['state'], string> = {
   done: 'Fait',

@@ -4,7 +4,7 @@
 // What the server and the screen share (types, the extensions offered).
 
 /** What an action did. */
-export type ActionKind = 'rename' | 'move' | 'create' | 'trash';
+export type ActionKind = 'rename' | 'move' | 'create' | 'trash' | 'tidy';
 
 /** Where an action stands: done, undone (« Annuler »), failed (nothing changed). */
 export type ActionState = 'done' | 'undone' | 'failed';
@@ -108,7 +108,14 @@ export interface DescribedDto {
 
 /** « Annuler »: done, refused (with the reason), or the Recycle Bin to open by hand. */
 export type UndoResult =
-  { ok: true; summary: string } | { ok: false; message: string; openBin?: boolean };
+  | { ok: true; summary: string }
+  | {
+      ok: false;
+      message: string;
+      openBin?: boolean;
+      /** v0.53.1: the original name is taken there; `suggestion`, the free « nom (2) » (after a confirmation). */
+      conflict?: { name: string; suggestion: string }[];
+    };
 
 /** The extension of a name, lower case, without its dot (« » for none). */
 export function extensionOf(name: string): string {

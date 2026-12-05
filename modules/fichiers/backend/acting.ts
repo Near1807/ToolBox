@@ -18,6 +18,7 @@ const idsOf = (body: unknown): string[] => {
 
 export function registerActions(ctx: ModuleContext, scan: ScanHandle): FileActions {
   const actions = new FileActions({ ctx, scan, bin: recycleBin() });
+  ctx.onShutdown(() => actions.mover.close());
 
   /** The switch, as Réglages › Fichiers and the page read it. */
   ctx.routes.get('/actions/state', () => ({ enabled: actions.enabled() }));
@@ -55,7 +56,12 @@ export function registerActions(ctx: ModuleContext, scan: ScanHandle): FileActio
     actions.requireEnabled();
     return actions.history(Number((request.query as { limit?: string }).limit) || 50);
   });
-  ctx.routes.post('/actions/:id/undo', (request) => actions.undo(uuidParam(request.params)));
+  ctx.routes.post('/actions/:id/undo', (request) =>
+    actions.undo(
+      uuidParam(request.params),
+      (request.body as { numbered?: unknown } | undefined)?.numbered === true,
+    ),
+  );
   ctx.routes.post('/actions/open-bin', () => ({ opened: actions.openBin() }));
   return actions;
 }

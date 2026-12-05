@@ -6,7 +6,7 @@
 // v0.52.2 (ADR 0071): « Chercher » at the top of the page (also its page
 // « chercher », opened by Ctrl+K) and « Lire aussi le contenu » per folder.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import {
   Button,
   Card,
@@ -24,6 +24,7 @@ import {
 } from '@hub/sdk/frontend';
 import type { HiddenDto, ScanStateDto } from '../shared/scan-types';
 import { ActionsHistory, ActionsSwitch, useActionsEnabled } from './Actions';
+import { TidyBadge, TidyPage, TidySwitches } from './Tidy';
 import { Explorer, type ExplorerFocus } from './Explorer';
 import { LabelsPage } from './Labels';
 import { ContentPanel, SearchPanel } from './Search';
@@ -167,6 +168,7 @@ function RootsPanel() {
       <Button onClick={() => void add()}>Ajouter…</Button>
       <HiddenList />
       <ActionsSwitch />
+      <TidySwitches />
       {undo && (
         <UndoToast
           message={`« ${undo.path} » retiré de la liste (rien n’est touché sur le disque).`}
@@ -395,6 +397,9 @@ function Home() {
                 Historique des actions
               </Button>
             )}
+            <Button variant="secondary" onClick={() => navigate('/m/fichiers/a-ranger')}>
+              À ranger
+            </Button>
             <Button variant="secondary" onClick={() => navigate('/m/fichiers/etiquettes')}>
               Étiquettes
             </Button>
@@ -444,40 +449,14 @@ function HistoryPage() {
   );
 }
 
-/** Files sent by Windows (clic droit « Ranger dans ToolBox »): shown, nothing done. */
-function Received() {
-  const module = useModule();
-  const { batch } = useParams();
-  const got = useApi<{ paths: string[]; missing: number }>(
-    batch ? module.url(`/received/${batch}`) : null,
-  );
-  return (
-    <Page title="Fichiers reçus de Windows">
-      <Card>
-        <p>
-          Le rangement depuis l’Explorateur revient dans une prochaine version de Fichiers. Rien n’a
-          été fait : ces fichiers sont toujours là où ils étaient.
-        </p>
-        {got.error && <ErrorMessage>{got.error}</ErrorMessage>}
-        <ul className="fichiers-roots__list">
-          {(got.data?.paths ?? []).map((p) => (
-            <li key={p}>
-              <code>{p}</code>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </Page>
-  );
-}
-
 export default defineFrontendModule({
   pages: [
     { path: '', component: Home },
     { path: 'chercher', component: Home },
     { path: 'etiquettes', component: LabelsPage },
     { path: 'historique', component: HistoryPage },
-    { path: 'recus/:batch', component: Received },
+    { path: 'a-ranger', component: TidyPage },
   ],
+  nav: { badge: TidyBadge },
   settingsPanel: { label: 'Dossiers scannés', component: RootsPanel },
 });

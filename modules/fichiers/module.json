@@ -2,7 +2,7 @@
   "id": "fichiers",
   "name": "Fichiers",
   "description": "Tes vrais dossiers du PC, là où ils sont : voir, parcourir, ouvrir, étiqueter. Rien n'est jamais copié dans ToolBox. Les actions sur tes fichiers (renommer, déplacer, créer, Corbeille de Windows) sont éteintes tant que tu ne les autorises pas.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "section": "Outils",
   "icon": "folder",
   "order": 7,
@@ -21,6 +21,22 @@
       "hidden": true,
       "label": "Autoriser les actions sur les fichiers",
       "description": "Éteint par défaut. Allumé : renommer, déplacer, créer un dossier ou un fichier, mettre à la Corbeille de Windows, chaque fois sur ton clic, avec Annuler.",
+      "default": false
+    },
+    {
+      "key": "watchDownloads",
+      "type": "boolean",
+      "hidden": true,
+      "label": "Proposer de ranger mes téléchargements",
+      "description": "Éteint par défaut. Allumé : ToolBox regarde ton dossier Téléchargements (sans rien y écrire) et liste les nouveaux fichiers dans « À ranger », avec un dossier proposé. Rien n'est jamais rangé sans ton clic.",
+      "default": false
+    },
+    {
+      "key": "notifyDownloads",
+      "type": "boolean",
+      "hidden": true,
+      "label": "Me prévenir par une notification Windows",
+      "description": "Éteint par défaut. Une notification quand un nouveau téléchargement est à ranger.",
       "default": false
     }
   ]

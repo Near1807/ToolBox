@@ -29,7 +29,7 @@ import { addOps, type LabelOp } from '../shared/labels';
 import type { EntryDto, FolderDto, FolderNodeDto } from '../shared/scan-types';
 import type { MapFolder } from '../shared/types';
 import { actionItems, useActionsEnabled, useFileActions } from './Actions';
-import { DRAG_TYPE, FolderTree } from './FolderTree';
+import { DRAG_TYPE, FolderTree, mapFoldersOf } from './FolderTree';
 import {
   InsideView,
   LabelChips,
@@ -434,28 +434,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
     [nodes],
   );
 
-  const mapFolders: MapFolder[] = useMemo(
-    () =>
-      nodes.map((n) => ({
-        id: n.id,
-        parentId: n.parentId,
-        name: n.name,
-        sort: null,
-        css:
-          n.parentId === null
-            ? 'var(--accent)'
-            : n.project
-              ? 'var(--hue-violet)'
-              : 'var(--hue-ardoise)',
-        path: [],
-        count: n.count,
-        total: n.total,
-        fresh: 0,
-        endOfRoute: n.endOfRoute,
-        project: n.project !== null,
-      })),
-    [nodes],
-  );
+  const mapFolders: MapFolder[] = useMemo(() => mapFoldersOf(nodes), [nodes]);
   const reloadAll = useCallback(() => {
     reloadTree();
     reloadFolder();

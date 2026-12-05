@@ -12,9 +12,9 @@
 //   and its « ToolBox-Coffre » on an old external disk, never touched without
 //   a click and a confirmation.
 // - Files sent by Windows (clic droit « Ranger dans ToolBox », « Envoyer
-//   vers »): shown with a clear message, nothing done (rangement: v0.53.1).
-// The rest of the engine moved from the Coffre (exclusions, git, copy,
-// volumes, inner index, downloads…) is not wired yet: README, ADR 0069.
+//   vers ») and new downloads: the window « À ranger » (tidy.ts, v0.53.1).
+// The rest of the engine moved from the Coffre (exclusions, copy, volumes,
+// inner index…) is not wired yet: README, ADR 0069.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import {
@@ -31,6 +31,7 @@ import { registerActions } from './acting';
 import { registerLabels } from './labeling';
 import { registerScan } from './scanning';
 import { registerSearch } from './searching';
+import { registerTidy } from './tidy';
 import { isInside, isRemovable, oneDriveOf, oneDriveRoots, refusal } from './places';
 
 /** A scanned folder (fichiers__roots). */
@@ -98,7 +99,9 @@ export default defineBackendModule({
     const scan = registerScan(ctx, () => listRoots(ctx, roots));
     const labels = registerLabels(ctx, scan);
     // v0.53.0 (ADR 0073): rename, move, create, Recycle Bin — off by default.
-    registerActions(ctx, scan);
+    const actions = registerActions(ctx, scan);
+    // v0.53.1 (ADR 0074): « À ranger » (downloads, off by default; files sent by Windows).
+    registerTidy(ctx, scan, actions, labels);
     registerSearch(ctx, scan, {
       clause: (selection) => labels.selectionClause(selection),
       values: () => labels.values(),
@@ -230,21 +233,5 @@ export default defineBackendModule({
       probe.run((request.body as { path?: unknown } | undefined)?.path),
     );
     ctx.onShutdown(() => probe.stop());
-
-    // ---- Files sent by Windows: shown, nothing done (rangement: v0.53.1) ----
-    const received = new Map<string, { at: number; paths: string[] }>();
-    ctx.ui.receiveFiles((paths) => {
-      const now = Date.now();
-      for (const [k, b] of received) if (now - b.at > 24 * 3_600_000) received.delete(k);
-      const id = newId();
-      received.set(id, { at: now, paths });
-      return `/m/fichiers/recus/${id}`;
-    });
-    ctx.routes.get('/received/:id', (request) => {
-      const id = uuidParam(request.params);
-      const batch = received.get(id);
-      if (!batch) throw new HttpError(404, 'Ces fichiers ne sont plus en attente');
-      return { id, paths: batch.paths, missing: batch.paths.filter((p) => !existsSync(p)).length };
-    });
   },
 });
