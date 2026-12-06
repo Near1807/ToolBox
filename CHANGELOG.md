@@ -11,6 +11,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 ### Corrigé
 
 - **Lenteur de la page Fichiers** (plusieurs secondes par clic sur une grande arborescence). L'arbre des dossiers était chargé en entier (tous les dossiers, avec leurs totaux) et rechargé toutes les 3 s tant qu'une tâche de Fichiers tournait (scan, suivi OneDrive), ce qui bloquait le serveur. Désormais l'arbre ne charge que les dossiers dépliés et le chemin du dossier affiché ; plus aucun rechargement périodique de l'arbre. Mesure sur 401 480 fichiers et 51 645 dossiers : arbre 1,5 s → moins de 0,25 s, pire attente du serveur 1,4 s → 0,17 s.
+- « Supprimer définitivement… » de l'ancien Coffre restait grisé tant que la page n'était pas rouverte (la taille mesurée en arrière-plan n'était jamais redemandée).
 
 ### Modifié
 

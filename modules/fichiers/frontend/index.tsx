@@ -228,6 +228,15 @@ function LegacyCards(props: { onError: (message: string | null) => void }) {
   const module = useModule();
   const legacy = useApi<Legacy>(module.url('/legacy'));
   const data = legacy.data;
+  // v0.53.4: a size is measured in the background; ask again until every one is
+  // known, otherwise « Supprimer définitivement… » stayed greyed until the page was reopened.
+  const measuring = data?.folders.some((f) => f.bytes === null) ?? false;
+  const reloadLegacy = legacy.reload;
+  useEffect(() => {
+    if (!measuring) return;
+    const timer = window.setInterval(reloadLegacy, 3000);
+    return () => window.clearInterval(timer);
+  }, [measuring, reloadLegacy]);
   if (!data || (!data.folders.length && !data.disks.length)) return null;
 
   const run = async (task: () => Promise<unknown>) => {
