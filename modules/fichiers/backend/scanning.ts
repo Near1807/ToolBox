@@ -737,11 +737,13 @@ export function registerScan(
     },
     rootsChanged: (added) => {
       allowPreviews();
+      // v0.53.2: queued at once (the job reads OneDrive's places itself before
+      // scanning), so a scan of the added folder is never left waiting on PowerShell.
+      if (added && !paused()) enqueue({ rootId: added, mode: 'full' });
       void refreshOneDrive().then(() => {
         // v0.52.3: ToolBox may have closed meanwhile (OneDrive's places read by PowerShell).
         if (closed) return;
         if (auto) follow();
-        if (added && !paused()) enqueue({ rootId: added, mode: 'full' });
       });
     },
   };
