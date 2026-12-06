@@ -104,7 +104,7 @@ Un handler de route ne lit que `request.params`, `request.query` et `request.bod
 
 **Sur le téléphone** (`packages/phone/`, ADR 0044), le code serveur du module tourne tel quel dans un Worker, avec le même `ctx` :
 
-- **fournis** : `db` (sqlite-wasm, interface de better-sqlite3), `routes` (mêmes réponses que Fastify), `settings` (et les routes de réglages du PC : l'engrenage d'un module ouvre sa section dans Réglages), `services`, `calendar`, `logger`, `onShutdown` ;
+- **fournis** : `db` (sqlite-wasm, interface de better-sqlite3), `routes` (mêmes réponses que Fastify), `settings` (et les routes de réglages du PC : l'engrenage d'un module ouvre sa section dans Réglages), `services`, `calendar`, `logger`, `onShutdown`, `onStarted` ;
 - **par la page (Android)** : `files.saveAs` = la feuille de partage d'Android (le fichier est écrit dans le cache de l'appli, l'utilisateur choisit où l'envoyer ; fermer la feuille = « annulé », `null`). Le Worker le demande à la page par le canal inverse (`HostCall`, `packages/phone/transport.ts`) ;
 - **flux d'événements** (`openEventStream`, routes `streamTicket: true`) : servis par le Worker, les événements arrivent à la page comme les SSE du PC (sans ticket : rien ne sort de l'appli) ;
 - **sans effet** : `assistant` (`define` est accepté et ignoré), `ui.setOverlay` (pas de fenêtre flottante), `notifications.notify` (le Worker peut dormir en arrière-plan : les notifications du Timer sont **programmées à l'avance** par la page, mêmes textes, `modules/timer/shared/notices.ts`) ;
@@ -329,6 +329,10 @@ const response = await ctx.accounts.fetch('google', '/youtube/v3/channels?part=s
 ### 5.12 `ctx.onShutdown(handler)`
 
 Appelé à la fermeture de l'app : arrêter un process FFmpeg, fermer un watcher… Les tâches en cours reçoivent aussi `job.signal` (abort).
+
+### 5.12 bis `ctx.onStarted(handler)` — ce qui peut attendre (v0.53.2, ADR 0075)
+
+Appelé une fois, **après que le serveur répond** (la fenêtre peut charger sa page), dans l'ordre des modules, chacun chronométré dans le journal ; un échec est journalisé et n'arrête pas les autres. **Tout ce qu'un démarrage fait de long ou qui attend le système** (scan de dossiers, suivi `fs.watch`, PowerShell, empreintes, premier appel réseau) va ici, **jamais dans `register()`** : rien de ce qu'un module fait au démarrage ne doit retarder la page. `register()` déclare (routes, réglages, tâches planifiées, services) et lit la base, sans plus. Sur le téléphone : appelé juste après le chargement des modules.
 
 ### 5.13 `ctx.outputs` — fichiers générés (obligatoire)
 

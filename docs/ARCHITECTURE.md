@@ -66,6 +66,7 @@ sequenceDiagram
   participant S as server.ts
   participant H as Hub
   participant DB as hub.db
+  M->>M: fenêtre tout de suite, page locale « ToolBox démarre… »
   M->>S: startServer(modules découverts au build)
   S->>H: Hub.create()
   H->>DB: migrations du socle (sauvegarde avant si besoin)
@@ -77,10 +78,13 @@ sequenceDiagram
   loop chaque module retenu
     H->>H: register(ctx) — échec → tout annulé, module en erreur
   end
-  S->>S: routes /api/core/* et /api/modules/<id>/*
-  S->>H: start() — planificateur (rattrapage)
-  M->>M: fenêtre → interface
+  S->>S: routes /api/core/* et /api/modules/<id>/*, interface en mémoire
+  S->>S: listen 127.0.0.1 — « Serveur prêt » dans le journal
+  M->>M: fenêtre → interface (20 s au plus, sinon page d'erreur locale)
+  S->>H: start() — planificateur (rattrapage), ctx.onStarted de chaque module
 ```
+
+v0.53.2 (ADR 0075) : l'interface est servie **depuis la mémoire** (jamais par le pool de threads de Node, qu'un dossier bloqué peut remplir), les modules ne font rien de long avant que le serveur réponde (`ctx.onStarted`), et la fenêtre ne reste jamais noire sans rien dire : page locale de démarrage, puis page d'erreur (« Réessayer », « Ouvrir le dossier des journaux ») si la page principale n'arrive pas en 20 s, échoue ou s'arrête. Chaque étape et sa durée sont dans le journal.
 
 Les migrations de **tous** les modules passent avant le premier `register()` : restaurer une sauvegarde rouvre la base, ce qui ne doit jamais arriver sous des modules déjà actifs.
 

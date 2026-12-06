@@ -4,6 +4,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.53.2] — 2026-12-06
+
+**Dépannage : fenêtre noire au démarrage (v0.53.1).** ADR 0075.
+
+### Corrigé
+
+- La fenêtre pouvait rester noire, sans rien dire, alors que le moteur tournait. Cause la plus probable, reproduite : le pool de threads de Node rempli d'appels qui ne revenaient pas (un dossier qui ne répond pas), la page étant lue par ce pool. L'interface est maintenant servie depuis la mémoire, et les modules ne commencent leur travail long (scan, suivi des dossiers, PowerShell) qu'après que le serveur répond (`ctx.onStarted`).
+- Fichiers : le scan n'occupe jamais plus de 3 threads du pool, et un fichier qui ne répond pas devient un problème « ne répond pas » au lieu de bloquer le scan.
+
+### Ajouté
+
+- Fenêtre ouverte tout de suite sur « ToolBox démarre… ». Si la page principale n'arrive pas en 20 s, échoue ou s'arrête : page d'erreur en français (ce qui se passe, chemin des journaux, « Réessayer », « Ouvrir le dossier des journaux »).
+- Journal du démarrage : taille et ouverture de la base, durée de la copie avant migration, de chaque migration et de chaque module, « Serveur prêt », page envoyée, fenêtre chargée, chaque échec de chargement, arrêt d'un processus de la page ou d'un processus auxiliaire, fenêtre qui ne répond plus, témoin du pool de Node.
+- Auto-test du build sur une base réaliste (25 000 fichiers, étiquettes, actions, mise à jour depuis v0.53.0) : la page doit arriver en moins de 10 s.
+
 ## [0.53.1] — 2026-12-05
 
 **Fichiers : ranger les Téléchargements, sans écrasement possible.** Expérimental. ADR 0074.
