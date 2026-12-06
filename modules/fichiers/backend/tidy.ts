@@ -73,7 +73,8 @@ export function registerTidy(
       });
   };
   allowDownloads();
-  watcher.start();
+  // v0.53.2: following the downloads starts once the server answers.
+  ctx.onStarted(() => watcher.start());
   ctx.onShutdown(async () => {
     withdraw?.();
     await watcher.stop();

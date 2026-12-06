@@ -52,6 +52,11 @@ contextBridge.exposeInMainWorld('toolbox', {
     position: (value?: unknown): Promise<unknown> =>
       ipcRenderer.invoke('toolbox:overlay-position', value),
   },
+  // v0.53.2: the local problem page (no server): try the page again, open the logs' folder.
+  startup: {
+    retry: (): void => ipcRenderer.send('toolbox:startup', 'retry'),
+    openLogs: (): void => ipcRenderer.send('toolbox:startup', 'open-logs'),
+  },
   // A notification was clicked: the shell opens this route (e.g. "/m/release-planner").
   onNavigate: (listener: (target: string) => void): (() => void) => {
     const handler = (_event: unknown, target: unknown) => {

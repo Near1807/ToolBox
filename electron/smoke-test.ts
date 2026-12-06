@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { BrowserWindow } from 'electron';
 import { openReaderWindow, readerWindowCount, closeReaderWindows } from './reader-windows';
 import { TOKEN_HEADER } from '../backend/core/security';
+import { seedRealisticProfile } from './smoke-seed';
 import type { SystemInfo } from '../backend/server';
 
 export interface SmokeTestResult {
@@ -22,7 +23,8 @@ export async function runSmokeTest(
   apiUrl: string,
   token: string,
   window: BrowserWindow,
-  uiLoaded: Promise<void>,
+  /** v0.53.2: how long the main page took to come (ms), or why it did not. */
+  uiLoaded: Promise<number>,
 ): Promise<boolean> {
   const result: SmokeTestResult = { ok: false, checks: {} };
   const check = (name: string, ok: boolean, detail?: string) => {
@@ -30,6 +32,15 @@ export async function runSmokeTest(
   };
 
   try {
+    // v0.53.2 (CI): fill the profile first, as Thomas's is (scripts/smoke-realistic.mjs).
+    const seedDir = process.env.TOOLBOX_SMOKE_SEED_DIR;
+    if (seedDir) {
+      try {
+        check('seed', true, await seedRealisticProfile(apiUrl, token, seedDir));
+      } catch (error) {
+        check('seed', false, String(error));
+      }
+    }
     const health = await fetch(`${apiUrl}/api/health`);
     check('api-health', health.ok, `HTTP ${health.status}`);
 
@@ -130,7 +141,12 @@ export async function runSmokeTest(
       check('pdf-text', false, String(error));
     }
 
-    await uiLoaded;
+    // v0.53.2: the window gets its page (index.html) in less than 10 s, whatever the base.
+    const ms = await uiLoaded.catch((error: unknown) => {
+      check('ui-under-10s', false, String(error));
+      return null;
+    });
+    if (ms !== null) check('ui-under-10s', ms < 10_000, `${ms} ms`);
     // v0.47.0: a reading window opens (a module's page alone).
     try {
       openReaderWindow('/m/template/', 'Smoke');

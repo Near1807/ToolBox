@@ -331,10 +331,13 @@ export function registerScan(
   const follow = () => tracker.sync(scanRoots(), paused() || !auto);
 
   if (auto) {
-    void refreshOneDrive().then(() => {
-      follow();
-      safety(true);
-    });
+    // v0.53.2: once the server answers (the page first), never during the loading.
+    ctx.onStarted(() =>
+      refreshOneDrive().then(() => {
+        follow();
+        safety(true);
+      }),
+    );
     ctx.scheduler.schedule('safety-scan', { everyMinutes: 60 }, async () => {
       await refreshOneDrive();
       safety(false);

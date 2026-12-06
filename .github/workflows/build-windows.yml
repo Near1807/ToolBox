@@ -55,6 +55,12 @@ jobs:
       - name: Smoke test packaged app (backend, SQLite, FFmpeg, UI)
         run: node scripts/smoke-test.mjs dist/win-unpacked/ToolBox.exe
 
+      # v0.53.2: the same app on a REALISTIC base (25 000 files scanned, labels,
+      # actions, downloads followed), put back as v0.53.0 then migrated: the
+      # window must get its page in less than 10 s.
+      - name: Smoke test on a realistic base (upgrade from v0.53.0)
+        run: node scripts/smoke-realistic.mjs dist/win-unpacked/ToolBox.exe
+
       - name: User data survives uninstalling (install, marker, uninstall)
         shell: pwsh
         run: |

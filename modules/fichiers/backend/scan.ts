@@ -40,6 +40,68 @@ export const nodeScanFs: ScanFs = {
   readdir: (p) => readdir(p),
 };
 
+/**
+ * v0.53.2: at most this many of the scan's calls are in Node's pool of
+ * threads at once — counted until each call really comes back, even after
+ * its timeout. A folder that never answers (OneDrive offline, a sleeping
+ * disk) can keep at most these threads; the others stay free for the rest of
+ * ToolBox (the page, the API). The pool has 16 threads in ToolBox (4 at least).
+ */
+export const POOL_SHARE = 3;
+
+/**
+ * The same calls, never more than `limit` at once in the pool. A call waits
+ * for a free place at most `waitMs`; past that it fails as « ne répond pas »
+ * (ETIMEDOUT: the folder becomes a problem, the scan goes on).
+ */
+export function gatedScanFs(
+  inner: ScanFs,
+  limit = POOL_SHARE,
+  waitMs = DEFAULT_DIR_TIMEOUT_MS,
+): ScanFs & { inFlight(): number } {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  const acquire = () =>
+    new Promise<void>((resolve, reject) => {
+      if (running < limit) {
+        running++;
+        return resolve();
+      }
+      const go = () => {
+        clearTimeout(timer);
+        running++;
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        const i = waiting.indexOf(go);
+        if (i >= 0) waiting.splice(i, 1);
+        const e = new Error('le dossier n’a pas répondu à temps') as NodeJS.ErrnoException;
+        e.code = 'ETIMEDOUT';
+        reject(e);
+      }, waitMs);
+      waiting.push(go);
+    });
+  const release = () => {
+    running--;
+    waiting.shift()?.();
+  };
+  const gated =
+    <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      await acquire();
+      try {
+        return await call(...args);
+      } finally {
+        release();
+      }
+    };
+  return {
+    lstat: gated((p: string) => inner.lstat(p)),
+    readdir: gated((p: string) => inner.readdir(p)),
+    inFlight: () => running,
+  };
+}
+
 import type { ProblemKind } from '../shared/scan-types';
 
 export type { ProblemKind };
@@ -126,7 +188,7 @@ const COLS =
 
 /** Folder listings longer than this many rows are written in several transactions. */
 const BATCH = 500;
-/** lstat calls at once (libuv's pool: the server keeps answering). */
+/** lstat calls asked at once (in the pool: POOL_SHARE at most, gatedScanFs). */
 const PARALLEL = 16;
 /** Windows' historical limit (MAX_PATH): beyond it, many programs cannot open a file. */
 export const MAX_PATH = 260;
@@ -228,7 +290,7 @@ export class Scanner {
       dirTimeoutMs?: number;
     } = {},
   ) {
-    this.fs = options.fs ?? nodeScanFs;
+    this.fs = gatedScanFs(options.fs ?? nodeScanFs, POOL_SHARE, options.dirTimeoutMs);
     this.attributes = options.attributes ?? (() => null);
     this.dirTimeoutMs = options.dirTimeoutMs ?? DEFAULT_DIR_TIMEOUT_MS;
     this.entries = db.table('entries');
@@ -251,7 +313,9 @@ export class Scanner {
     const reader = oneDrive ? this.attributes() : null;
     const stat = async (name: string, attrs: number | null): Promise<Listed> => {
       try {
-        return fromStat(name, await this.fs.lstat(path.join(abs, name)), attrs);
+        // v0.53.2: a file that never answers is a problem, it never holds the scan.
+        const st = await timeout(this.fs.lstat(path.join(abs, name)), this.dirTimeoutMs);
+        return fromStat(name, st, attrs);
       } catch (error) {
         return {
           name,

@@ -209,6 +209,31 @@ describe('scan (lecture seule)', () => {
     expect(result.problems).toBeGreaterThanOrEqual(2);
   });
 
+  it('v0.53.2 : des fichiers qui ne répondent jamais n’occupent jamais plus de 3 threads du pool, et le scan se termine', async () => {
+    const { fs } = spyFs();
+    let running = 0;
+    let most = 0;
+    const s = setup({
+      dirTimeoutMs: 200,
+      fs: {
+        readdir: fs.readdir,
+        // Every entry (the root itself answers) hangs forever, as a folder that never answers.
+        lstat: (p) => {
+          if (p === s.tree.root) return fs.lstat(p);
+          running++;
+          most = Math.max(most, running);
+          return new Promise(() => undefined);
+        },
+      },
+    });
+    const t0 = Date.now();
+    const result = await s.scanner.scan(s.root, { mode: 'full', scanId: 'z' });
+    expect(Date.now() - t0).toBeLessThan(10_000);
+    // Before v0.53.2: one stuck call per entry (up to 16 at once, the whole pool), and the scan never ended.
+    expect(most).toBe(3);
+    expect(result.problems).toBeGreaterThan(0);
+  });
+
   it('OneDrive simulé : les fichiers « en ligne uniquement » sont listés, jamais touchés ; contentReadable les refuse', async () => {
     const spy = spyFs();
     const s = setup({ fs: spy.fs, oneDrive: /\.pdf$/ });

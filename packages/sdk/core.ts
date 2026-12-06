@@ -195,6 +195,14 @@ export interface ModuleContext {
   readonly logger: ModuleLogger;
   /** Called when the hub shuts down (close watchers, kill processes…). */
   onShutdown(handler: () => void | Promise<void>): void;
+  /**
+   * v0.53.2: called once, after ToolBox's server answers (the window can load
+   * its page). Put here everything a start may do that can take time or wait
+   * on the system — scans, file watchers, PowerShell, fingerprints — never in
+   * register(): nothing a module does at start may delay the page. On the
+   * phone: right after every module is loaded.
+   */
+  onStarted(handler: () => void | Promise<void>): void;
 }
 
 /** How `ctx.images.normalise` re-encodes an image. */

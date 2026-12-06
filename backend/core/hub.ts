@@ -8,7 +8,7 @@ import {
   rollbackRestore,
   type PendingRestore,
 } from './restore';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type {
@@ -114,6 +114,8 @@ interface ModuleRecord {
   disabled: boolean;
   routes: RouteDefinition[];
   shutdownHandlers: (() => void | Promise<void>)[];
+  /** v0.53.2: run by start(), once the server answers (ctx.onStarted). */
+  startHandlers: (() => void | Promise<void>)[];
 }
 
 export const CORE_SCOPE = 'core';
@@ -194,7 +196,9 @@ export class Hub {
     }
     this.logs = new LogStore(path.join(options.dataDir, 'logs'), options.echoLogs);
     this.logger = this.logs.logger(CORE_SCOPE);
+    const opening = Date.now();
     this.handle = new DatabaseHandle(path.join(options.dataDir, 'hub.db'));
+    this.openedInMs = Date.now() - opening;
     this.settings = new SettingsStore(this.handle, options.host, this.bus);
     this.jobs = new JobManager(this.handle, this.bus);
     this.scheduler = new Scheduler(this.handle);
@@ -312,8 +316,20 @@ export class Hub {
     return String(this.settings.get(CORE_SCOPE, 'outputRoot') ?? this.host.getDefaultOutputRoot());
   }
 
+  /** v0.53.2: how long the base took to open (the start's log). */
+  private readonly openedInMs: number;
+
   private async initialize(): Promise<void> {
-    this.logger.info(`Démarrage de ToolBox ${this.options.appVersion}`);
+    const t0 = Date.now();
+    let size = 0;
+    try {
+      size = statSync(this.handle.file).size;
+    } catch {
+      // A base just created.
+    }
+    this.logger.info(
+      `Démarrage de ToolBox ${this.options.appVersion} (base de ${Math.round(size / 1e6)} Mo ouverte en ${this.openedInMs} ms)`,
+    );
     ensureMigrationsTable(this.handle.db);
     const coreFailure = this.migrateScope(CORE_SCOPE, coreMigrations);
     if (coreFailure) throw new Error(coreFailure);
@@ -375,6 +391,7 @@ export class Hub {
     if (missing > 0) {
       this.logger.warn(`${missing} fichier(s) généré(s) introuvable(s) sur le disque`);
     }
+    this.logger.info(`Moteur prêt en ${Date.now() - t0} ms (base, migrations, modules)`);
   }
 
   /**
@@ -425,6 +442,7 @@ export class Hub {
       if (pending.length === 0) return null;
       if (!this.handle.createdNow) {
         const target = pending[pending.length - 1]!.version;
+        const t0 = Date.now();
         backupFile = createAutomaticBackup(
           this.handle.db,
           this.backupsDir,
@@ -432,12 +450,13 @@ export class Hub {
           'migration',
         );
         this.logger.info(
-          `Sauvegarde avant migration de « ${scope} » : ${path.basename(backupFile)}`,
+          `Sauvegarde avant migration de « ${scope} » : ${path.basename(backupFile)} (copie de la base en ${Date.now() - t0} ms)`,
         );
       }
+      const t1 = Date.now();
       applyMigrations(this.handle.db, scope, pending, (id) => path.join(this.dataDir, id));
       this.logger.info(
-        `Migrations de « ${scope} » appliquées jusqu'à la version ${pending.at(-1)!.version}`,
+        `Migrations de « ${scope} » appliquées jusqu'à la version ${pending.at(-1)!.version} (${Date.now() - t1} ms)`,
       );
       return null;
     } catch (error) {
@@ -546,6 +565,7 @@ export class Hub {
         disabled: false,
         routes: [],
         shutdownHandlers: [],
+        startHandlers: [],
       };
       try {
         record.manifest = validateManifest(found.manifest, expectedId);
@@ -643,6 +663,7 @@ export class Hub {
     const manifest = record.manifest!;
     const id = manifest.id;
     const logger = this.logs.logger(id);
+    const loading = Date.now();
     const disposers: (() => void)[] = [];
     const pendingServices = new Map<string, object>();
     const { api: routes, routes: routeList } = createRouteCollector();
@@ -771,6 +792,7 @@ export class Hub {
       },
       logger,
       onShutdown: (handler) => record.shutdownHandlers.push(handler),
+      onStarted: (handler) => record.startHandlers.push(handler),
     };
 
     try {
@@ -785,7 +807,7 @@ export class Hub {
       record.routes = routeList;
       record.status = 'loaded';
       record.error = undefined;
-      logger.info(`Module chargé (v${manifest.version})`);
+      logger.info(`Module chargé (v${manifest.version}, ${Date.now() - loading} ms)`);
       return true;
     } catch (error) {
       // Undo everything the module declared before failing.
@@ -796,6 +818,7 @@ export class Hub {
       this.settings.unregister(id);
       this.setOverlay(id, false);
       record.shutdownHandlers = [];
+      record.startHandlers = [];
       record.status = 'failed';
       record.error = `Erreur au démarrage du module : ${errorMessage(error)}`;
       logger.error(record.error, error);
@@ -887,8 +910,32 @@ export class Hub {
       .run(id, enabled ? 1 : 0, enabled ? null : reason, new Date().toISOString());
   }
 
+  /**
+   * After the server answers (startServer, v0.53.2): the scheduled tasks and
+   * each module's ctx.onStarted, one module at a time, each timed in the log;
+   * a failure is logged, never stops the others.
+   */
   start(): void {
     this.scheduler.start();
+    for (const record of this.records.values()) {
+      if (record.status !== 'loaded') continue;
+      const logger = this.logs.logger(record.id);
+      for (const handler of record.startHandlers.splice(0)) {
+        const t0 = Date.now();
+        try {
+          void Promise.resolve(handler())
+            .catch((error: unknown) => logger.error('Échec du démarrage en tâche de fond', error))
+            .finally(() => {
+              const ms = Date.now() - t0;
+              if (ms >= 1000) logger.info(`Démarrage en tâche de fond terminé en ${ms} ms`);
+            });
+        } catch (error) {
+          logger.error('Échec du démarrage en tâche de fond', error);
+        }
+        const sync = Date.now() - t0;
+        if (sync >= 100) logger.warn(`Démarrage du module : ${sync} ms sans rendre la main`);
+      }
+    }
   }
 
   async stop(): Promise<void> {

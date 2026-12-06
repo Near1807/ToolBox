@@ -481,6 +481,11 @@ export class PhoneHub {
       binaries: unavailable('binaries'),
       logger,
       onShutdown: (handler) => shutdown.push(handler),
+      // v0.53.2: no server to wait for on the phone: right after the loading.
+      onStarted: (handler) =>
+        void Promise.resolve()
+          .then(handler)
+          .catch((error: unknown) => logger.error('Échec du démarrage en tâche de fond', error)),
     };
     try {
       await module.backend?.register(ctx);
