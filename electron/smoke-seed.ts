@@ -56,6 +56,15 @@ export async function seedRealisticProfile(
         { entryId: f.id, family: i % 2 ? 'free' : 'course', value: `Étiquette ${i}`, op: 'set' },
       ],
     });
+  // The default folders (Documents, Bureau) are scanned too at start: the
+  // actions are refused (409) while ANY scan runs, so wait for them all.
+  type Job = { status: string };
+  for (;;) {
+    const jobs = await call<Job[]>('GET', `${apiUrl}/api/core/jobs?module=fichiers`);
+    if (!jobs.some((j) => j.status === 'queued' || j.status === 'running')) break;
+    if (Date.now() > until) throw new Error('scans non terminés après 300 s');
+    await new Promise((r) => setTimeout(r, 1000));
+  }
   await call('POST', `${M}/actions/enabled`, { on: true });
   const a = await call<{ ok: boolean; message?: string }>('POST', `${M}/actions/rename`, {
     entryId: files[0]!.id,
