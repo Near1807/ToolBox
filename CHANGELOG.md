@@ -4,6 +4,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.53.3] — 2026-12-06
+
+**Fichiers : carte en anneaux équilibrée.** Affichage seulement : rien ne change dans ce que Fichiers lit ou écrit.
+
+### Ajouté
+
+- Carte en anneaux, découpage **« Équilibré »** (par défaut). L'angle d'un arc ne dépend plus du nombre de fichiers ni de la taille : chaque dossier reçoit un angle où il est cliquable (24 px) et où son nom est lisible, et le reste va aux dossiers qui ont des sous-dossiers dessinés. Ordre alphabétique, comme l'arbre. Quand tout ne tient pas, des anneaux sont retirés dans la branche chargée (ses sous-dossiers apparaissent en y entrant) ; « +N autres » n'arrive qu'en dernier recours et ouvre la liste cliquable des dossiers regroupés.
+- Noms écrits le long de l'arc ou dans le sens du rayon, en taille fixe, raccourcis par « … », nom complet au survol. Le centre indique les fichiers rangés directement dans le dossier (« 12 fichiers ici »).
+
+### Modifié
+
+- Sélecteur « Équilibré » / « Nombre de fichiers » / « Taille », retenu sur ce PC. Les deux derniers modes gardent leur comportement.
+
 ## [0.53.2] — 2026-12-06
 
 **Dépannage : fenêtre noire au démarrage (v0.53.1).** ADR 0075.

@@ -540,7 +540,7 @@ export function registerScan(
       root,
       rel,
       depth: Number(q.depth) || 3,
-      by: q.by === 'size' ? 'size' : 'count',
+      by: q.by === 'size' ? 'size' : q.by === 'count' ? 'count' : 'balanced',
       showHidden: q.hidden === '1',
       userHidden: hiddenOf(root.id),
     });

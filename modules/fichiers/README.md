@@ -55,6 +55,15 @@ Variables de test : `TOOLBOX_FICHIERS_FAKE_COMPAT` (expression : noms simulés c
 - **Fin de route** (clic droit sur un dossier, « Annuler ») : ses sous-dossiers ne sont plus dans l'arbre ni la carte (arc non découpé) ; sa vue montre son arbre intérieur.
 - **Corrigé** : l'arbre ne compte plus les liens et jonctions comme des fichiers (arbre = carte, testé).
 
+## v0.53.3 : carte en anneaux « Équilibré » (affichage seulement)
+
+- **Découpage par défaut « Équilibré »** (`shared/rings-balanced.ts`, `buildBalancedRings`) : l'angle d'un arc ne dépend plus des fichiers ni de leur taille. Chaque arc reçoit un angle minimal (24 px au milieu de son anneau, la cible recommandée pour la souris, assez pour son nom écrit dans le sens du rayon) ; un arc dont les sous-dossiers sont dessinés reçoit aussi l'angle de son nom entier le long de l'arc. Le reste est réparti selon le nombre d'arcs dessinés sous chacun ; un dossier sans sous-dossier dessiné garde le minimum et va jusqu'au bord de la carte. Ordre alphabétique (français), comme l'arbre.
+- **Quand tout ne tient pas** : on retire d'abord un anneau dans la branche la plus chargée, encore et encore (ses sous-dossiers apparaissent en y entrant, et le survol le dit). Seulement si le premier anneau lui-même déborde : un arc « +N autres » qui ouvre la liste de ces dossiers (un clic = entrer, Échap ferme).
+- Pas d'arc gris des fichiers en « Équilibré » : le centre dit « 12 fichiers ici ». Survol : le nom complet, jamais le poids.
+- **Noms** : le long de l'arc quand le nom entier y tient, sinon dans le sens du rayon (retourné sur la moitié gauche), taille fixe de 12 px, « … » quand c'est raccourci.
+- **Calcul fait par la page** à la taille réelle de la carte : la route (`GET /rings?by=balanced`, défaut) renvoie l'arborescence des niveaux affichés (`tree`), le nombre de fichiers du centre (`ownFiles`) et des arcs calculés pour 640 px.
+- Sélecteur « Équilibré » / « Nombre de fichiers » / « Taille », retenu sur ce PC (nouvelle clé `toolbox.fichiers.ringsMode`). Les deux derniers ne changent pas.
+
 ## Tables
 
 | Table                    | Contenu                                                                                                                                              |

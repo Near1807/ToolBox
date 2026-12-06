@@ -49,7 +49,16 @@ export interface RingArc {
   grouped: number;
   /** The key of the arc it sits on (null on the first ring). */
   parent: string | null;
+  /** v0.53.3 (« Équilibré »): nothing is drawn under it, so it goes to the edge of the map. */
+  outer?: boolean;
+  /** v0.53.3 (« Équilibré »): its sub-folders were not drawn (no room); they appear once it is entered. */
+  cut?: boolean;
+  /** v0.53.3 (« Équilibré »), for `others`: the grouped folders, listed when the arc is clicked. */
+  members?: { id: string | null; rel: string; name: string }[];
 }
+
+/** How the angles are shared: « Équilibré » (v0.53.3, by what is drawn), by number of files, by size. */
+export type RingsBy = 'balanced' | 'count' | 'size';
 
 /**
  * The hues of the center's direct children, in order — neighbours far apart on
@@ -80,14 +89,22 @@ export interface RingsDto {
   /** The center's name, its files (descendants included) and their size. */
   name: string;
   files: number;
+  /** v0.53.3: the files directly in the center (« 12 fichiers ici »). */
+  ownFiles: number;
   bytes: number;
   project: string | null;
   /** The parent's rel, or null at the top of the scanned folder. */
   parentRel: string | null;
   crumbs: { rel: string; name: string }[];
   depth: number;
-  by: 'count' | 'size';
+  by: RingsBy;
+  /**
+   * `balanced`: arcs laid out for a nominal size (640 px); the
+   * page lays them out again for its own size from `tree` (NOMINAL_SIZE of rings-balanced.ts).
+   */
   arcs: RingArc[];
+  /** v0.53.3, `balanced` only: the center and its folders of the displayed levels. */
+  tree?: RingNode;
   /** False when the folder is not (or no longer) in the index. */
   exists: boolean;
 }

@@ -3,7 +3,14 @@
 // levels (`buildRings`). Read only: SELECT, nothing else.
 import path from 'node:path';
 import type { ModuleContext } from '@hub/sdk/core';
-import { buildRings, clampDepth, type RingNode, type RingsDto } from '../shared/rings';
+import {
+  buildRings,
+  clampDepth,
+  type RingNode,
+  type RingsBy,
+  type RingsDto,
+} from '../shared/rings';
+import { buildBalancedRings, NOMINAL_SIZE, ringGeometry } from '../shared/rings-balanced';
 import { ATTR } from './attributes';
 import { isHiddenName } from './walk';
 
@@ -13,7 +20,7 @@ export interface RingsQuery {
   root: { id: string; path: string };
   rel: string;
   depth: number;
-  by: 'count' | 'size';
+  by: RingsBy;
   showHidden: boolean;
   /** Folders masked by Thomas (« Ne pas afficher ni scanner »), rel in this root. */
   userHidden: readonly string[];
@@ -161,13 +168,18 @@ export function ringsOf(db: ModuleContext['db'], q: RingsQuery): RingsDto {
     rel,
     name: center.name,
     files: center.totalFiles,
+    ownFiles: center.files,
     bytes: center.totalBytes,
     project: center.project,
     parentRel: rel === '' ? null : parentOf(rel),
     crumbs,
     depth,
     by: q.by,
-    arcs: buildRings(center, { depth, by: q.by }),
+    arcs:
+      q.by === 'balanced'
+        ? buildBalancedRings(center, ringGeometry(NOMINAL_SIZE, depth))
+        : buildRings(center, { depth, by: q.by }),
+    ...(q.by === 'balanced' ? { tree: center } : {}),
     exists: rel === '' || Boolean(self),
   };
 }

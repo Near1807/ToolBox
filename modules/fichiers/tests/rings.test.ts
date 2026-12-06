@@ -149,7 +149,11 @@ describe('anneaux : la route', () => {
     await idle(w);
     const before = snapshot(tree.root);
 
-    const rings = await ok<RingsDto>(w, 'GET', `${API}/rings?root=${rootId}&rel=Cours&depth=3`);
+    const rings = await ok<RingsDto>(
+      w,
+      'GET',
+      `${API}/rings?root=${rootId}&rel=Cours&depth=3&by=count`,
+    );
     const disk = countOnDisk(path.join(tree.root, 'Cours'));
     expect(disk.n).toBeGreaterThanOrEqual(3);
     expect(rings.files).toBe(disk.n);
@@ -178,6 +182,17 @@ describe('anneaux : la route', () => {
     const bySize = await ok<RingsDto>(w, 'GET', `${API}/rings?root=${rootId}&by=size&depth=2`);
     expect(bySize.by).toBe('size');
     expect(bySize.bytes).toBe(top.bytes);
+    // v0.53.3: « Équilibré » by default — no files' arc, the tree for the page, the files here in the center.
+    expect(top.by).toBe('balanced');
+    expect(top.tree?.rel).toBe('');
+    expect(top.arcs.some((a) => a.kind === 'files')).toBe(false);
+    const cours = await ok<RingsDto>(w, 'GET', `${API}/rings?root=${rootId}&rel=Cours&depth=3`);
+    expect(cours.ownFiles).toBe(
+      readdirSync(path.join(tree.root, 'Cours'), { withFileTypes: true }).filter(
+        (e) => e.isFile() && !e.name.startsWith('.'),
+      ).length,
+    );
+    expect(rings.by).toBe('count');
     expect(snapshot(tree.root)).toEqual(before);
   });
 });

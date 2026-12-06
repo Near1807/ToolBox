@@ -1301,6 +1301,68 @@ mark.fichiers-hit--current {
   pointer-events: none;
   z-index: 2;
 }
+/* v0.53.3: « +N autres » (Équilibré) — the list of the grouped folders, each one click. */
+.fichiers-rings__list {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: min(280px, 60%);
+  max-height: calc(100% - 16px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  z-index: 3;
+}
+.fichiers-rings__list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.fichiers-rings__list-close {
+  min-width: 28px;
+  min-height: 28px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.fichiers-rings__list-close:hover {
+  background: var(--surface-hover);
+}
+.fichiers-rings__list ul {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+}
+.fichiers-rings__list li button {
+  width: 100%;
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.fichiers-rings__list li button:hover,
+.fichiers-rings__list li button:focus-visible {
+  background: var(--surface-hover);
+}
 .fichiers-rings__empty {
   position: absolute;
   top: 8px;

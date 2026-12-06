@@ -1,6 +1,8 @@
 // v0.52.3 (Expérimental): the rings map (sunburst) — the displayed folder in
-// the center, its sub-folders ring by ring (2 to 4 rings), each arc's angle
-// proportional to its files (or their size). One hue per direct child of the
+// the center, its sub-folders ring by ring (2 to 4 rings). v0.53.3: by default
+// « Équilibré » — every folder gets an angle it can be clicked and named in,
+// whatever its files (shared/rings-balanced.ts); « Nombre de fichiers » and
+// « Taille » keep each arc's angle proportional to its files (or their size). One hue per direct child of the
 // center, shades of it further out; the files directly in a folder are one
 // gray arc; small folders are grouped (« +N autres »); a project is one arc,
 // hatched, never split. READ ONLY: no action here changes a file.
@@ -15,11 +17,25 @@ import {
   type MenuItem,
   type useContextMenu,
 } from '@hub/sdk/frontend';
-import { clampDepth, RING_HUES, type RingArc, type RingsDto } from '../shared/rings';
+import { clampDepth, RING_HUES, type RingArc, type RingsBy, type RingsDto } from '../shared/rings';
+import {
+  arcRadii,
+  balancedLabel,
+  buildBalancedRings,
+  fitLabel,
+  RING_FONT,
+  ringGeometry,
+} from '../shared/rings-balanced';
 import { DRAG_TYPE } from './FolderTree';
 
 const DEPTH_KEY = 'toolbox.fichiers.ringsDepth';
-const BY_KEY = 'toolbox.fichiers.ringsBy';
+/** v0.53.3: a new key, so the new default (« Équilibré ») shows once; the choice is kept on this PC. */
+const BY_KEY = 'toolbox.fichiers.ringsMode';
+const MODES: readonly [RingsBy, string][] = [
+  ['balanced', 'Équilibré'],
+  ['count', 'Nombre de fichiers'],
+  ['size', 'Taille'],
+];
 
 function readStored<T>(key: string, fallback: T): T {
   try {
@@ -69,17 +85,15 @@ function sector(start: number, end: number, r0: number, r1: number): string {
   return `M${ax},${ay} A${r1},${r1} 0 ${large} 1 ${bx},${by} L${cx},${cy} A${r0},${r0} 0 ${large} 0 ${dx},${dy} Z`;
 }
 
-/** The name as it fits along the radius (« … » when shortened), or null when it does not. */
-function fitLabel(name: string, room: number, font: number): string | null {
-  const max = Math.floor(room / (font * 0.58));
-  if (max < 4) return null;
-  return name.length <= max ? name : `${name.slice(0, max - 1)}…`;
-}
-
 const filesWord = (n: number) => `${n.toLocaleString('fr-FR')} fichier${n > 1 ? 's' : ''}`;
 
-/** What hovering or focusing an arc tells. */
-function arcText(arc: RingArc): string {
+/** What hovering or focusing an arc tells (« Équilibré »: the full name, never the weight). */
+function arcText(arc: RingArc, balanced = false): string {
+  if (balanced) {
+    if (arc.kind === 'others') return `${arc.grouped} autres dossiers (clic : la liste)`;
+    const what = arc.project ? ' (projet)' : arc.endOfRoute ? ' (fin de route)' : '';
+    return `${arc.name}${what}${arc.cut ? ' : ses sous-dossiers apparaissent en entrant' : ''}`;
+  }
   const what = `${filesWord(arc.files)}, ${formatBytes(arc.bytes)}`;
   if (arc.kind === 'files') return `Fichiers rangés directement ici : ${what}`;
   if (arc.kind === 'others')
@@ -114,9 +128,12 @@ export function RingsMap(props: {
   const [dropOver, setDropOver] = useState<string | null>(null);
   const module = useModule();
   const [depth, setDepth] = useState(() => clampDepth(readStored(DEPTH_KEY, 3)));
-  const [by, setBy] = useState<'count' | 'size'>(() =>
-    readStored<string>(BY_KEY, 'count') === 'size' ? 'size' : 'count',
-  );
+  const [by, setBy] = useState<RingsBy>(() => {
+    const v = readStored<string>(BY_KEY, 'balanced');
+    return v === 'size' || v === 'count' ? v : 'balanced';
+  });
+  /** « +N autres » opened (« Équilibré »): the list of its folders. */
+  const [list, setList] = useState<RingArc | null>(null);
   const rings = useApi<RingsDto>(
     module.url(
       `/rings?root=${props.rootId}&rel=${encodeURIComponent(props.rel)}&depth=${depth}&by=${by}${props.showHidden ? '&hidden=1' : ''}`,
@@ -147,13 +164,22 @@ export function RingsMap(props: {
     };
   }, []);
 
-  const R = size / 2 - 4;
   const shown = data ? clampDepth(data.depth) : depth;
-  const r0 = R * (shown === 2 ? 0.32 : 0.27);
-  const ring = (R - r0) / shown;
-  const font = Math.max(10, Math.min(13, size / 50));
+  const geo = useMemo(() => ringGeometry(size, shown), [size, shown]);
+  const { r0 } = geo;
+  const balanced = data?.by === 'balanced';
+  const font = balanced ? RING_FONT : Math.max(10, Math.min(13, size / 50));
 
-  const arcs = useMemo(() => data?.arcs ?? [], [data]);
+  // « Équilibré »: laid out again for the map's real size (the route's arcs are for 640 px).
+  const arcs = useMemo(
+    () =>
+      data?.by === 'balanced' && data.tree
+        ? buildBalancedRings(data.tree, geo)
+        : (data?.arcs ?? []),
+    [data, geo],
+  );
+  // The list closes by itself when the map changes (its arc is no longer drawn).
+  const shownList = list && arcs.includes(list) ? list : null;
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [hover, setHover] = useState<{ arc: RingArc; x: number; y: number } | null>(null);
   const focused = arcs.find((a) => a.key === focusKey) ?? null;
@@ -169,6 +195,7 @@ export function RingsMap(props: {
   const enter = useCallback(
     (arc: RingArc) => {
       if (arc.kind === 'dir') props.onCenter(arc.rel);
+      else if (arc.members) setList(arc);
       else props.onOpenFolder(arc.rel);
     },
     [props],
@@ -180,6 +207,7 @@ export function RingsMap(props: {
   };
   const onArcDouble = (arc: RingArc) => {
     if (clickTimer.current) clearTimeout(clickTimer.current);
+    if (arc.members) return;
     props.onOpenFolder(arc.rel);
   };
   const up = () => {
@@ -230,13 +258,8 @@ export function RingsMap(props: {
   return (
     <div className="fichiers-rings">
       <div className="fichiers-rings__bar">
-        <div className="fichiers-switch" role="group" aria-label="Taille des arcs">
-          {(
-            [
-              ['count', 'Nombre de fichiers'],
-              ['size', 'Taille'],
-            ] as const
-          ).map(([k, label]) => (
+        <div className="fichiers-switch" role="group" aria-label="Découpage des arcs">
+          {MODES.map(([k, label]) => (
             <button
               key={k}
               type="button"
@@ -281,6 +304,11 @@ export function RingsMap(props: {
         aria-label={`Carte en anneaux de ${data?.name ?? 'ce dossier'}`}
         aria-describedby="fichiers-rings-help"
         onKeyDown={(e) => {
+          if (e.key === 'Escape' && shownList) {
+            setList(null);
+            e.preventDefault();
+            return;
+          }
           onKey(e);
           menu.onKeyDown(e);
         }}
@@ -313,20 +341,29 @@ export function RingsMap(props: {
           </defs>
           <g key={visual} className="fichiers-rings__arcs">
             {arcs.map((a) => {
-              const ri = r0 + (a.depth - 1) * ring + 1;
-              const ro = r0 + a.depth * ring;
+              const [ri, ro] = arcRadii(a, geo);
               const d = sector(a.start, a.end, ri, ro);
               const mid = (a.start + a.end) / 2;
               const rm = (ri + ro) / 2;
-              // Along the ring when the arc is long, along the radius otherwise.
+              // Along the ring when the arc is long, along the radius otherwise
+              // (« Équilibré »: along the arc only when the whole name fits there).
               const along = rad(a.end - a.start) * rm - 10;
               const across = ro - ri - 10;
-              const tangent = along > across && ro - ri >= font + 6;
-              const label = tangent
-                ? fitLabel(a.name, along, font)
-                : along + 10 >= font + 3
-                  ? fitLabel(a.name, across, font)
-                  : null;
+              const placed = balanced
+                ? balancedLabel(a, geo)
+                : (() => {
+                    const t = along > across && ro - ri >= font + 6;
+                    return {
+                      tangent: t,
+                      text: t
+                        ? fitLabel(a.name, along, font)
+                        : along + 10 >= font + 3
+                          ? fitLabel(a.name, across, font)
+                          : null,
+                    };
+                  })();
+              const tangent = placed.tangent;
+              const label = placed.text;
               const [x, y] = at(mid, rm);
               const rot = tangent
                 ? mid > 90 && mid < 270
@@ -399,8 +436,14 @@ export function RingsMap(props: {
             title={data.parentRel === null ? data.name : 'Remonter au dossier parent'}
           >
             <strong>{data.name}</strong>
-            <span>{filesWord(data.files)}</span>
-            <span>{formatBytes(data.bytes)}</span>
+            {balanced ? (
+              <span>{data.ownFiles ? `${filesWord(data.ownFiles)} ici` : 'aucun fichier ici'}</span>
+            ) : (
+              <>
+                <span>{filesWord(data.files)}</span>
+                <span>{formatBytes(data.bytes)}</span>
+              </>
+            )}
             {data.parentRel !== null && (
               <span className="fichiers-rings__up">
                 <Icon name="arrow-up" /> remonter
@@ -414,7 +457,35 @@ export function RingsMap(props: {
             style={{ left: Math.min(hover.x + 14, size - 220), top: hover.y + 14 }}
             role="presentation"
           >
-            {arcText(hover.arc)}
+            {arcText(hover.arc, balanced)}
+          </div>
+        )}
+        {shownList?.members && (
+          <div
+            className="fichiers-rings__list"
+            role="dialog"
+            aria-label={`${shownList.grouped} autres dossiers`}
+          >
+            <div className="fichiers-rings__list-head">
+              <strong>{shownList.grouped} autres dossiers</strong>
+              <button
+                type="button"
+                className="fichiers-rings__list-close"
+                onClick={() => setList(null)}
+                aria-label="Fermer la liste"
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+            <ul>
+              {shownList.members.map((m) => (
+                <li key={m.rel}>
+                  <button type="button" onClick={() => props.onCenter(m.rel)} title={m.name}>
+                    <Icon name="folder" /> {m.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {data && !arcs.length && (
@@ -426,7 +497,7 @@ export function RingsMap(props: {
         arc à l’autre, Entrée, Retour arrière.
       </p>
       <p className="fichiers-sr" aria-live="polite">
-        {focused ? arcText(focused) : ''}
+        {focused ? arcText(focused, balanced) : ''}
       </p>
     </div>
   );
