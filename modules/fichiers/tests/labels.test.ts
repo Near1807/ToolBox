@@ -476,16 +476,28 @@ describe('étiquettes : voir, chercher, projets, fin de route (serveur)', () => 
     const ra = (await ok<{ id: string }>(w, 'POST', `${API}/roots`, { path: a })).id;
     await scanAll(w);
 
-    // Tree = map, links not counted.
+    // The map: links not counted (v0.53.4: the tree has no totals any more).
     const tree = await ok<FolderNodeDto[]>(w, 'GET', `${API}/tree`);
-    const rings = await ok<RingsDto>(w, 'GET', `${API}/rings?root=${ra}&rel=&depth=4`);
-    expect(tree.find((n) => n.rel === '')!.total).toBe(rings.files);
-    expect(tree.find((n) => n.rel === 'Image-Line')!.count).toBe(1);
+    const rings = await ok<RingsDto>(w, 'GET', `${API}/rings?root=${ra}&rel=&depth=4&by=count`);
+    expect(tree.find((n) => n.rel === 'Image-Line')!.hasKids).toBe(true);
+    const il0 = await ok<RingsDto>(w, 'GET', `${API}/rings?root=${ra}&rel=Image-Line&depth=2`);
+    expect(il0.ownFiles).toBe(1);
+    expect(rings.files).toBe(
+      rings.arcs.filter((x) => x.depth === 1).reduce((n, x) => n + x.files, 0),
+    );
 
     const il = await entryId(w, ra, 'Image-Line');
     await ok(w, 'POST', `${API}/marks/end-of-route`, { entryId: il, on: true });
-    const tree2 = await ok<FolderNodeDto[]>(w, 'GET', `${API}/tree`);
-    expect(tree2.find((n) => n.rel === 'Image-Line')!.endOfRoute).toBe(true);
+    // Opened, a « Fin de route » lists nothing under it.
+    const tree2 = await ok<FolderNodeDto[]>(
+      w,
+      'GET',
+      `${API}/tree?open=${il}&reveal=${ra}/Image-Line/Packs`,
+    );
+    expect(tree2.find((n) => n.rel === 'Image-Line')).toMatchObject({
+      endOfRoute: true,
+      hasKids: false,
+    });
     expect(tree2.map((n) => n.rel).filter((r) => r.startsWith('Image-Line/'))).toEqual([]);
     const rings2 = await ok<RingsDto>(w, 'GET', `${API}/rings?root=${ra}&rel=&depth=4`);
     expect(rings2.arcs.filter((x) => x.rel.startsWith('Image-Line/'))).toEqual([]);
@@ -502,7 +514,7 @@ describe('étiquettes : voir, chercher, projets, fin de route (serveur)', () => 
     // « Annuler »: shown split again.
     await ok(w, 'POST', `${API}/marks/end-of-route`, { entryId: il, on: false });
     expect(
-      (await ok<FolderNodeDto[]>(w, 'GET', `${API}/tree`)).some(
+      (await ok<FolderNodeDto[]>(w, 'GET', `${API}/tree?open=${il}`)).some(
         (n) => n.rel === 'Image-Line/Packs',
       ),
     ).toBe(true);

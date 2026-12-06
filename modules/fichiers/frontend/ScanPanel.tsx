@@ -60,9 +60,6 @@ export function ScanPanel(props: {
       title="Dossiers scannés"
       actions={
         <div className="fichiers-scan__actions">
-          <a className="button button--secondary button--small" href="#/settings?s=fichiers">
-            Réglages
-          </a>
           <Button small onClick={() => void scanNow()} disabled={!state.roots.length}>
             Scanner maintenant
           </Button>
@@ -81,7 +78,7 @@ export function ScanPanel(props: {
         )}
       </p>
       {!state.roots.length && (
-        <p className="muted">Aucun dossier dans la liste : ajoute-en dans les Réglages.</p>
+        <p className="muted">Aucun dossier dans la liste : ajoute-en ci-dessous.</p>
       )}
       <ul className="fichiers-scan__list">
         {state.roots.map((r) => {

@@ -4,6 +4,19 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.53.4] — 2026-12-06
+
+**Fichiers : page allégée et fluide.** Aucune migration, rien ne change dans ce que Fichiers lit ou écrit.
+
+### Corrigé
+
+- **Lenteur de la page Fichiers** (plusieurs secondes par clic sur une grande arborescence). L'arbre des dossiers était chargé en entier (tous les dossiers, avec leurs totaux) et rechargé toutes les 3 s tant qu'une tâche de Fichiers tournait (scan, suivi OneDrive), ce qui bloquait le serveur. Désormais l'arbre ne charge que les dossiers dépliés et le chemin du dossier affiché ; plus aucun rechargement périodique de l'arbre. Mesure sur 401 480 fichiers et 51 645 dossiers : arbre 1,5 s → moins de 0,25 s, pire attente du serveur 1,4 s → 0,17 s.
+
+### Modifié
+
+- La page Fichiers ne montre plus que l'outil : recherche, arbre, dossier, carte. Les dossiers scannés, l'état du scan, « Lire aussi le contenu » et l'« Ancien Coffre gardé ici » sont dans **Réglages › Fichiers** (roue dentée en haut de la page). Pendant un scan, une seule ligne discrète l'indique, avec un lien « Détails ».
+- L'arbre n'affiche plus le nombre de fichiers de chaque dossier (la carte « Nombre de fichiers » le donne).
+
 ## [0.53.3] — 2026-12-06
 
 **Fichiers : carte en anneaux équilibrée.** Affichage seulement : rien ne change dans ce que Fichiers lit ou écrit.

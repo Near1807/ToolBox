@@ -6,7 +6,7 @@
 // that changes, the Recycle Bin). Nothing is ever done on its own. The switch
 // « Autoriser les actions sur les fichiers » (Réglages › Fichiers) is off by
 // default: off, nothing of this is shown, and the server refuses (403).
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Button,
   Card,
@@ -31,8 +31,9 @@ import {
   type UndoResult,
 } from '../shared/actions';
 import { nameRefusal } from '../shared/names';
-import type { MapFolder } from '../shared/types';
-import { FolderTree } from './FolderTree';
+import { FolderTree, mapFoldersOf, useFolderTree } from './FolderTree';
+
+const PICK_OPEN_KEY = 'toolbox.fichiers.pickTreeOpen';
 
 /** Where an element goes, or where a new one is made: a folder of the index (a scanned folder's row too). */
 export interface ActionTarget {
@@ -100,8 +101,6 @@ export function useFileActions(props: {
   onChanged: () => void;
   /** An action done: the « Annuler » bar (and the elements selected). */
   onDone: (done: ActionDone) => void;
-  /** The tree of « Déplacer vers… ». */
-  folders: readonly MapFolder[];
 }) {
   const module = useModule();
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -292,11 +291,7 @@ export function useFileActions(props: {
     body = (
       <DialogBox title="Déplacer vers…" error={error} wide>
         <p className="muted small">Choisis le dossier d’arrivée, puis « Déplacer ici ».</p>
-        <PickTree
-          folders={props.folders}
-          chosen={dialog.chosen}
-          onChoose={(id) => setDialog({ ...dialog, chosen: id })}
-        />
+        <PickTree chosen={dialog.chosen} onChoose={(id) => setDialog({ ...dialog, chosen: id })} />
         <Foot>
           <Button variant="secondary" onClick={close}>
             Ne rien faire
@@ -485,22 +480,21 @@ function RenameDialog(props: {
   );
 }
 
-/** The tree of « Déplacer vers… » (choose, nothing more). */
-export function PickTree(props: {
-  folders: readonly MapFolder[];
-  chosen: string | null;
-  onChoose: (id: string) => void;
-}) {
+/** The tree of « Déplacer vers… » (choose, nothing more); v0.53.4: loaded on demand, its own branches. */
+export function PickTree(props: { chosen: string | null; onChoose: (id: string) => void }) {
   const menu = useContextMenu();
+  const tree = useFolderTree({ openedKey: PICK_OPEN_KEY });
+  const folders = useMemo(() => mapFoldersOf(tree.nodes), [tree.nodes]);
   return (
     <div className="fichiers-dialog__tree">
       <FolderTree
-        folders={props.folders}
+        folders={folders}
+        onToggle={tree.onToggle}
         current={props.chosen}
         onOpen={props.onChoose}
         menuOf={() => []}
         bindMenu={menu.bind}
-        openedKey="toolbox.fichiers.pickTreeOpen"
+        openedKey={PICK_OPEN_KEY}
         title="Dossier d’arrivée"
       />
     </div>
@@ -567,7 +561,6 @@ export function ActionsHistory() {
   const actions = useFileActions({
     onChanged: history.reload,
     onDone: () => undefined,
-    folders: [],
   });
   if (!enabled)
     return (

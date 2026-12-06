@@ -26,10 +26,12 @@ import {
 import { filterItems } from '../shared/facets';
 import { kindOf, languageOfExt } from '../shared/kinds';
 import { addOps, type LabelOp } from '../shared/labels';
-import type { EntryDto, FolderDto, FolderNodeDto } from '../shared/scan-types';
+import type { EntryDto, FolderDto } from '../shared/scan-types';
 import type { MapFolder } from '../shared/types';
 import { actionItems, useActionsEnabled, useFileActions } from './Actions';
-import { DRAG_TYPE, FolderTree, mapFoldersOf } from './FolderTree';
+import { DRAG_TYPE, FolderTree, mapFoldersOf, useFolderTree } from './FolderTree';
+
+const TREE_OPEN_KEY = 'toolbox.fichiers.scanTreeOpen';
 import {
   InsideView,
   LabelChips,
@@ -345,8 +347,9 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
   /** v0.53.0: the folder row a drag is over. */
   const [dropOver, setDropOver] = useState<string | null>(null);
 
-  const tree = useApi<FolderNodeDto[]>(module.url(`/tree${showHidden ? '?hidden=1' : ''}`));
-  const nodes = useMemo(() => tree.data ?? [], [tree.data]);
+  // v0.53.4: loaded on demand — the open branches and the way down to the folder shown.
+  const tree = useFolderTree({ openedKey: TREE_OPEN_KEY, showHidden, reveal: place });
+  const nodes = tree.nodes;
   const tools = useApi<{ vscode: boolean }>(module.url('/tools'));
 
   // The place shown: the one kept, or the first scanned folder.
@@ -446,7 +449,6 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       setSelectSeq((n) => n + 1);
       setUndo({ message: d.message, run: () => actions.undo(d.groupId) });
     },
-    folders: mapFolders,
   });
   const run = async (task: () => Promise<unknown>) => {
     try {
@@ -723,7 +725,8 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                 }
               : undefined
           }
-          openedKey="toolbox.fichiers.scanTreeOpen"
+          openedKey={TREE_OPEN_KEY}
+          onToggle={tree.onToggle}
           title="Dossiers"
         />
       </div>

@@ -321,29 +321,70 @@ function LegacyCards(props: { onError: (message: string | null) => void }) {
   );
 }
 
-function Home() {
+/**
+ * v0.53.4: Réglages › Fichiers — everything that is not the files themselves:
+ * the scanned folders, the scan's state (« Scanner maintenant », problems,
+ * tasks), « Lire aussi le contenu », what the Coffre left, the hidden folders,
+ * the switches. Read again when a task ends, never on each of its steps.
+ */
+function FichiersSettings() {
   const module = useModule();
   const scan = useApi<ScanStateDto>(module.url('/scan'));
   const { jobs, cancel } = useJobs(module.manifest.id);
   const [error, setError] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
-  // The scan's tasks: their state read again as they move; the explorer as they run and end.
-  const signature = useMemo(
-    () => jobs.map((j) => `${j.id}:${j.status}:${j.details?.done ?? ''}`).join('|'),
-    [jobs],
-  );
-  const running = jobs.some((j) => j.status === 'running' || j.status === 'queued');
-  const finished = jobs.filter((j) => j.status !== 'running' && j.status !== 'queued').length;
+  const acting = useActionsEnabled();
+  const ended = jobs.filter((j) => j.status !== 'running' && j.status !== 'queued').length;
+  const started = jobs.length;
   const reloadScan = scan.reload;
   useEffect(() => {
     reloadScan();
-  }, [signature, reloadScan]);
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setTick((k) => k + 1), 3000);
-    return () => clearInterval(t);
-  }, [running]);
-  const refreshKey = finished * 1_000_000 + tick;
+  }, [ended, started, reloadScan]);
+  return (
+    <div className="fichiers-settings">
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      <ScanPanel
+        state={scan.data}
+        jobs={jobs}
+        onCancel={(id) => void cancel(id)}
+        onChanged={() => scan.reload()}
+        acting={acting.enabled}
+      />
+      <RootsPanel />
+      <ContentPanel refreshKey={ended} />
+      <LegacyCards onError={setError} />
+    </div>
+  );
+}
+
+/** v0.53.4: one discreet line while Fichiers works (scan, reading), its detail in the Réglages. */
+function WorkLine(props: { jobs: ReturnType<typeof useJobs>['jobs'] }) {
+  const running = props.jobs.filter((j) => j.status === 'running' || j.status === 'queued');
+  if (!running.length) return null;
+  const first = running[0]!;
+  return (
+    <p className="fichiers-workline muted" role="status">
+      <span className="fichiers-workline__dot" aria-hidden="true" />
+      {first.title ?? 'Travail en cours'}
+      {running.length > 1
+        ? ` (et ${running.length - 1} autre${running.length > 2 ? 's' : ''})`
+        : ''}{' '}
+      : la page reste utilisable. <a href="#/settings?s=fichiers">Détails</a>
+    </p>
+  );
+}
+
+/**
+ * The page: the files, nothing else (v0.53.4) — the search, the tree and the
+ * folder (or the map). The scan, the scanned folders, « Lire aussi le contenu »
+ * and the old Coffre are in Réglages › Fichiers. The views are read again when
+ * a task of Fichiers ends (v0.53.4: no more every 3 s while one runs — with
+ * tens of thousands of folders, that kept the engine busy and every click waited).
+ */
+function Home() {
+  const module = useModule();
+  const roots = useApi<Root[]>(module.url('/roots'));
+  const { jobs } = useJobs(module.manifest.id);
+  const refreshKey = jobs.filter((j) => j.status !== 'running' && j.status !== 'queued').length;
 
   // The search: its words and the result to open live in the address (Ctrl+K opens it).
   const [params] = useSearchParams();
@@ -382,51 +423,59 @@ function Home() {
       document.querySelector('.fichiers-explorer')?.scrollIntoView({ behavior: 'smooth' }),
     );
   }, []);
-  const roots = scan.data?.roots ?? [];
+  const list = useMemo(
+    () =>
+      (roots.data ?? []).map((r) => ({
+        id: r.id,
+        name: r.path.split(/[\\/]/).filter(Boolean).pop() ?? r.path,
+      })),
+    [roots.data],
+  );
   const acting = useActionsEnabled();
 
   return (
     <Page
       title={module.manifest.name}
-      subtitle="Tes vrais dossiers, là où ils sont."
       actions={
-        roots.length > 0 && (
-          <>
-            {acting.enabled && (
-              <Button variant="secondary" onClick={() => navigate('/m/fichiers/historique')}>
-                Historique des actions
-              </Button>
-            )}
+        <>
+          {list.length > 0 && acting.enabled && (
+            <Button variant="secondary" onClick={() => navigate('/m/fichiers/historique')}>
+              Historique des actions
+            </Button>
+          )}
+          {list.length > 0 && (
             <Button variant="secondary" onClick={() => navigate('/m/fichiers/a-ranger')}>
               À ranger
             </Button>
+          )}
+          {list.length > 0 && (
             <Button variant="secondary" onClick={() => navigate('/m/fichiers/etiquettes')}>
               Étiquettes
             </Button>
-          </>
-        )
+          )}
+        </>
       }
     >
-      {error && <ErrorMessage>{error}</ErrorMessage>}
-      <LegacyCards onError={setError} />
-      <ScanPanel
-        state={scan.data}
-        jobs={jobs}
-        onCancel={(id) => void cancel(id)}
-        onChanged={() => scan.reload()}
-        acting={acting.enabled}
-      />
-      {roots.length > 0 && (
+      {roots.error && <ErrorMessage>{roots.error}</ErrorMessage>}
+      {!list.length && !roots.loading && (
+        <EmptyState title="Aucun dossier scanné.">
+          <p>
+            Choisis les dossiers de ce PC que Fichiers parcourt (Documents et Bureau par défaut).
+          </p>
+          <Button onClick={() => navigate('/settings?s=fichiers')}>Choisir les dossiers</Button>
+        </EmptyState>
+      )}
+      <WorkLine jobs={jobs} />
+      {list.length > 0 && (
         <SearchPanel
           query={query}
           onQuery={onQuery}
           initial={initial}
-          roots={roots}
+          roots={list}
           onShowInFolder={showInFolder}
         />
       )}
-      {roots.length > 0 && <Explorer refreshKey={refreshKey} focus={focus} />}
-      {roots.length > 0 && <ContentPanel refreshKey={refreshKey} />}
+      {list.length > 0 && <Explorer refreshKey={refreshKey} focus={focus} />}
     </Page>
   );
 }
@@ -458,5 +507,5 @@ export default defineFrontendModule({
     { path: 'a-ranger', component: TidyPage },
   ],
   nav: { badge: TidyBadge },
-  settingsPanel: { label: 'Dossiers scannés', component: RootsPanel },
+  settingsPanel: { label: 'Fichiers', component: FichiersSettings },
 });

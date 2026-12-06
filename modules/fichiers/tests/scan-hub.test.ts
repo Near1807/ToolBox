@@ -71,16 +71,33 @@ describe('Fichiers : scanner et voir (serveur)', () => {
     expect(r.problems).toBeGreaterThanOrEqual(2);
     expect(r.jobId).toBeNull();
 
-    const tree1 = await ok<FolderNodeDto[]>(w, 'GET', `${API}/tree`);
+    // v0.53.4: loaded on demand — the top only, then a branch when it is opened or shown.
+    const top0 = await ok<FolderNodeDto[]>(w, 'GET', `${API}/tree`);
+    expect(top0.map((n) => n.rel)).not.toContain('Cours/Thermo');
+    expect(top0.find((n) => n.rel === 'Cours')?.hasKids).toBe(true);
+    const projets = top0.find((n) => n.rel === 'Projets')!;
+    const tree1 = await ok<FolderNodeDto[]>(
+      w,
+      'GET',
+      `${API}/tree?open=${projets.id}&reveal=${rootId}/Cours/Thermo`,
+    );
     const names = tree1.map((n) => n.rel);
     expect(names).toEqual(expect.arrayContaining(['', 'Cours', 'Cours/Thermo', 'Projets/site']));
+    expect(tree1.find((n) => n.rel === 'Cours/Thermo')?.parentId).toBe(
+      tree1.find((n) => n.rel === 'Cours')?.id,
+    );
     // Hidden by default: the dot and recreatable folders; never inside a project.
     expect(names).not.toContain('Divers/.cache');
     expect(names).not.toContain('Projets/site/src');
     expect(tree1.find((n) => n.rel === 'Projets/site')?.project).toBe('.git');
-    // v0.52.4: links and junctions are no longer counted (9 real files on Windows, which refuses two names).
-    expect(tree1.find((n) => n.rel === '')?.total).toBeGreaterThanOrEqual(9);
-    const withHidden = await ok<FolderNodeDto[]>(w, 'GET', `${API}/tree?hidden=1`);
+    // A project: no arrow (its inside is not in the tree).
+    expect(tree1.find((n) => n.rel === 'Projets/site')?.hasKids).toBe(false);
+    const divers = top0.find((n) => n.rel === 'Divers')!;
+    const withHidden = await ok<FolderNodeDto[]>(
+      w,
+      'GET',
+      `${API}/tree?hidden=1&open=${divers.id}`,
+    );
     expect(withHidden.map((n) => n.rel)).toContain('Divers/.cache');
 
     const thermo = await ok<FolderDto>(w, 'GET', `${API}/folder?root=${rootId}&rel=Cours/Thermo`);

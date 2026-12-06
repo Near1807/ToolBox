@@ -93,7 +93,6 @@ interface EntryRow {
 }
 
 const DAY_MS = 24 * 3_600_000;
-const parentOf = (rel: string) => (rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '');
 const hiddenAttr = (attrs: number | null) =>
   attrs !== null && (attrs & (ATTR.HIDDEN | ATTR.SYSTEM)) !== 0;
 
@@ -446,78 +445,108 @@ export function registerScan(
     return groupProblems(items);
   });
 
-  /** The folders of the tree and the map (not those inside a project, nor the set-aside ones). */
+  /**
+   * v0.53.4: the tree loaded on demand — never the whole list of folders (51 000
+   * folders took 1.5 s of the engine at each reading, read again every 3 s
+   * while a task ran: every click waited). Answers each scanned folder, its
+   * sub-folders, those of the folders open in the tree (`open`: entry ids,
+   * comma-separated) and those of every folder from the top down to the one
+   * shown (`reveal`: `<rootId>/<rel>`); each with `hasKids`. No totals (the
+   * map has its own). Not listed: inside a project, under a « Fin de route »,
+   * set aside, masked, hidden (name or attribute) unless `hidden=1`.
+   */
   ctx.routes.get('/tree', (request) => {
-    const showHidden = (request.query as { hidden?: string }).hidden === '1';
+    const q = request.query as { hidden?: string; open?: string; reveal?: string };
+    const showHidden = q.hidden === '1';
+    const openIds = new Set((q.open ?? '').split(',').filter(Boolean).slice(0, 2000));
+    const reveal = q.reveal ? /^([^/]+)\/?(.*)$/.exec(q.reveal) : null;
     const out: FolderNodeDto[] = [];
+    const rootRow = ctx.db.prepare(
+      `SELECT id, rel, name, project FROM ${entries}
+       WHERE root_id = ? AND rel = '' AND is_dir = 1 AND deleted_at IS NULL`,
+    );
+    const kidsOf = ctx.db.prepare(
+      `SELECT e.id, e.rel, e.name, e.project, e.attrs, e.set_aside,
+         EXISTS (SELECT 1 FROM ${entries} c WHERE c.root_id = e.root_id AND c.parent_rel = e.rel
+           AND c.is_dir = 1 AND c.deleted_at IS NULL AND c.link = 0 AND c.in_project = 0
+           AND (? OR c.set_aside = 0)) AS kids
+       FROM ${entries} e
+       WHERE e.root_id = ? AND e.parent_rel = ? AND e.is_dir = 1 AND e.deleted_at IS NULL
+         AND e.link = 0 AND e.in_project = 0 AND e.rel <> ''`,
+    );
+    const relOfId = ctx.db.prepare(
+      `SELECT root_id, rel FROM ${entries} WHERE id = ? AND is_dir = 1 AND deleted_at IS NULL`,
+    );
+    const opened = new Map<string, Set<string>>();
+    const want = (rootId: string, rel: string) => {
+      const set = opened.get(rootId) ?? new Set<string>();
+      set.add(rel);
+      opened.set(rootId, set);
+    };
+    for (const id of openIds) {
+      const row = relOfId.get(id) as { root_id: string; rel: string } | undefined;
+      if (row) want(row.root_id, row.rel);
+    }
+    if (reveal) {
+      const parts = (reveal[2] ?? '').split('/').filter(Boolean);
+      for (let k = 0; k <= parts.length; k++) want(reveal[1]!, parts.slice(0, k).join('/'));
+    }
     for (const root of scanRoots()) {
+      const top = rootRow.get(root.id) as
+        { id: string; rel: string; name: string; project: string | null } | undefined;
+      if (!top) continue;
       const hidden = hiddenOf(root.id);
       const isUserHidden = (rel: string) =>
         hidden.some((h) => rel === h || rel.startsWith(`${h}/`));
-      const dirs = ctx.db
-        .prepare(
-          `SELECT id, rel, name, project, attrs, in_project, set_aside FROM ${entries}
-           WHERE root_id = ? AND is_dir = 1 AND deleted_at IS NULL AND link = 0`,
-        )
-        .all(root.id) as {
-        id: string;
-        rel: string;
-        name: string;
-        project: string | null;
-        attrs: number | null;
-        in_project: number;
-        set_aside: number;
-      }[];
-      const byRel = new Map(dirs.map((d) => [d.rel, d]));
       const ends = endsOf(ctx.db, root.id);
-      const endRels = dirs.filter((d) => ends.has(d.id)).map((d) => d.rel);
-      // v0.52.4: links and junctions are not files (the map never counted them).
-      const files = ctx.db
-        .prepare(
-          `SELECT parent_rel AS p, COUNT(*) AS n, SUM(size) AS b FROM ${entries}
-           WHERE root_id = ? AND is_dir = 0 AND deleted_at IS NULL AND link = 0 GROUP BY parent_rel`,
-        )
-        .all(root.id) as { p: string; n: number; b: number }[];
-      const count = new Map<string, number>();
-      const total = new Map<string, number>();
-      const bytes = new Map<string, number>();
-      for (const f of files) {
-        count.set(f.p, f.n);
-        for (let rel: string | null = f.p; rel !== null; rel = rel === '' ? null : parentOf(rel)) {
-          total.set(rel, (total.get(rel) ?? 0) + f.n);
-          bytes.set(rel, (bytes.get(rel) ?? 0) + f.b);
-        }
-      }
-      for (const d of dirs) {
-        if (d.in_project || (d.set_aside && !showHidden)) continue;
-        // Under a « Fin de route »: not in the tree (its view shows its inner tree).
-        if (endRels.some((e) => d.rel !== e && (e === '' || d.rel.startsWith(`${e}/`)))) continue;
-        const userHidden = isUserHidden(d.rel);
-        const hiddenName = d.rel !== '' && (isHiddenName(d.name, false) || hiddenAttr(d.attrs));
-        // A folder under a hidden one is hidden with it.
-        const underHidden = d.rel
-          .split('/')
-          .slice(0, -1)
-          .some((_, i, parts) => {
-            const a = byRel.get(parts.slice(0, i + 1).join('/'));
-            return a ? isHiddenName(a.name, false) || hiddenAttr(a.attrs) : false;
+      out.push({
+        id: top.id,
+        rootId: root.id,
+        parentId: null,
+        name: path.basename(root.path) || root.path,
+        rel: '',
+        project: top.project,
+        hiddenName: false,
+        userHidden: false,
+        endOfRoute: ends.has(top.id),
+        hasKids: true,
+      });
+      const ids = new Map<string, string>([['', top.id]]);
+      const rels = [...new Set(['', ...(opened.get(root.id) ?? [])])].sort(
+        (a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b),
+      );
+      for (const rel of rels) {
+        const parentId = ids.get(rel);
+        // Only under a folder listed here (its parents open), never under a « Fin de route ».
+        if (!parentId || (rel !== '' && ends.has(parentId))) continue;
+        const kids = kidsOf.all(showHidden ? 1 : 0, root.id, rel) as {
+          id: string;
+          rel: string;
+          name: string;
+          project: string | null;
+          attrs: number | null;
+          set_aside: number;
+          kids: number;
+        }[];
+        for (const d of kids) {
+          const userHidden = isUserHidden(d.rel);
+          const hiddenName = isHiddenName(d.name, false) || hiddenAttr(d.attrs);
+          if (!showHidden && (userHidden || hiddenName || d.set_aside)) continue;
+          const endOfRoute = ends.has(d.id);
+          ids.set(d.rel, d.id);
+          out.push({
+            id: d.id,
+            rootId: root.id,
+            parentId,
+            name: d.name,
+            rel: d.rel,
+            project: d.project,
+            hiddenName,
+            userHidden,
+            endOfRoute,
+            hasKids: d.kids === 1 && !endOfRoute,
           });
-        if (!showHidden && (userHidden || hiddenName || underHidden)) continue;
-        const parent = d.rel === '' ? null : byRel.get(parentOf(d.rel));
-        out.push({
-          id: d.id,
-          rootId: root.id,
-          parentId: parent?.id ?? null,
-          name: d.rel === '' ? path.basename(root.path) || root.path : d.name,
-          rel: d.rel,
-          count: count.get(d.rel) ?? 0,
-          total: total.get(d.rel) ?? 0,
-          bytes: bytes.get(d.rel) ?? 0,
-          project: d.project,
-          hiddenName,
-          userHidden,
-          endOfRoute: ends.has(d.id),
-        });
+        }
       }
     }
     return out;

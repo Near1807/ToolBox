@@ -6,7 +6,7 @@
 // « Ranger dans… », « Ignorer », the selection and « Pour tous » (a
 // confirmation that says how many and where). Actions switched off: the page
 // says so and leads to Réglages.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   Button,
@@ -21,10 +21,8 @@ import {
   useModule,
 } from '@hub/sdk/frontend';
 import type { ActionResult, UndoResult } from '../shared/actions';
-import type { FolderNodeDto } from '../shared/scan-types';
 import type { TidyItemDto, TidyListDto, TidyOrder, TidyStateDto } from '../shared/tidy';
 import { DialogBox, Foot, PickTree } from './Actions';
-import { mapFoldersOf } from './FolderTree';
 
 const keyOf = (l: { family: string; value: string }) => `${l.family}:${l.value}`;
 
@@ -43,8 +41,6 @@ export function TidyPage() {
   const list = useApi<TidyListDto>(
     module.url(`/tidy/items${batch ? `?batch=${encodeURIComponent(batch)}` : ''}`),
   );
-  const tree = useApi<FolderNodeDto[]>(module.url('/tree'));
-  const folders = useMemo(() => mapFoldersOf(tree.data ?? []), [tree.data]);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [accepted, setAccepted] = useState<Set<string>>(new Set());
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -331,11 +327,7 @@ export function TidyPage() {
             {ask.paths.length > 1 ? 's' : ''}
             ).
           </p>
-          <PickTree
-            folders={folders}
-            chosen={ask.chosen}
-            onChoose={(id) => setAsk({ ...ask, chosen: id })}
-          />
+          <PickTree chosen={ask.chosen} onChoose={(id) => setAsk({ ...ask, chosen: id })} />
           <Foot>
             <Button variant="secondary" onClick={() => setAsk(null)}>
               Ne rien faire

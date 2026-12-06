@@ -36,11 +36,6 @@ export interface FolderNodeDto {
   parentId: string | null;
   name: string;
   rel: string;
-  /** Files directly in it. */
-  count: number;
-  /** Files in it and under it. */
-  total: number;
-  bytes: number;
   /** A code project (its marker), or null: the map stops there. */
   project: string | null;
   /** Hidden by its name (.git, node_modules…) or its Windows attribute. */
@@ -49,6 +44,12 @@ export interface FolderNodeDto {
   userHidden: boolean;
   /** v0.52.4: « Fin de route » (Thomas's mark): its sub-folders are not in the tree nor the map. */
   endOfRoute: boolean;
+  /**
+   * v0.53.4: it has sub-folders to show (the tree is loaded on demand: they
+   * come once it is opened). A guess from the index: a folder whose
+   * sub-folders are all hidden shows an arrow that opens on nothing.
+   */
+  hasKids: boolean;
 }
 
 export interface EntryDto {

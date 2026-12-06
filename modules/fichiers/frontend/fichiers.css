@@ -1705,3 +1705,34 @@ mark.fichiers-hit--current {
     grid-template-columns: auto 1fr;
   }
 }
+
+/* v0.53.4: the page is the files; the settings gather the rest. */
+.fichiers-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.fichiers-workline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+}
+.fichiers-workline__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: fichiers-pulse 1.6s ease-in-out infinite;
+}
+@keyframes fichiers-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fichiers-workline__dot {
+    animation: none;
+  }
+}

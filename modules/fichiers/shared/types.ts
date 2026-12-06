@@ -93,7 +93,10 @@ export type MapFolder = Pick<
   | 'fresh'
   | 'endOfRoute'
   | 'project'
->;
+> & {
+  /** v0.53.4: has sub-folders not loaded yet (the tree loads a branch when it is opened). */
+  hasKids?: boolean;
+};
 
 export interface ItemDto {
   id: string;

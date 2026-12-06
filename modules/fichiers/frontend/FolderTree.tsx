@@ -3,8 +3,8 @@
 // folder dropped on another one moves into it, asked first), a complete
 // keyboard: ↑ ↓ from line to line, → opens a branch / goes to its first
 // child, ← closes it / goes to the parent, Entrée opens the folder.
-import { useMemo, useRef, useState, type DragEvent } from 'react';
-import { Icon, type MenuItem, type useContextMenu } from '@hub/sdk/frontend';
+import { useCallback, useMemo, useRef, useState, type DragEvent } from 'react';
+import { Icon, useApi, useModule, type MenuItem, type useContextMenu } from '@hub/sdk/frontend';
 import type { FolderNodeDto } from '../shared/scan-types';
 import type { MapFolder } from '../shared/types';
 
@@ -58,6 +58,8 @@ export function FolderTree(props: {
    */
   openedKey?: string;
   title?: string;
+  /** v0.53.4: a branch opened or closed (the tree loads its sub-folders when opened). */
+  onToggle?: (id: string, open: boolean) => void;
 }) {
   const { folders, openedKey } = props;
   const [closedSet, setClosed] = useState<Set<string>>(() => storedSet(openedKey ?? OPEN_KEY));
@@ -93,7 +95,7 @@ export function FolderTree(props: {
     const out: Row[] = [];
     const walk = (parent: string | null, depth: number) => {
       for (const c of [...(kids.get(parent) ?? [])].sort(treeOrder)) {
-        const hasKids = (kids.get(c.id)?.length ?? 0) > 0;
+        const hasKids = (kids.get(c.id)?.length ?? 0) > 0 || c.hasKids === true;
         out.push({ c, depth, hasKids });
         if (hasKids && !closed.has(c.id)) walk(c.id, depth + 1);
       }
@@ -110,6 +112,7 @@ export function FolderTree(props: {
       // closedSet holds the closed ids, or (openedKey) the open ones.
       if (want === Boolean(openedKey)) next.add(id);
       else next.delete(id);
+      props.onToggle?.(id, want);
       try {
         localStorage.setItem(openedKey ?? OPEN_KEY, JSON.stringify([...next]));
       } catch {
@@ -232,7 +235,7 @@ export function FolderTree(props: {
               aria-level={r.depth + 1}
               aria-expanded={r.hasKids ? !closed.has(r.c.id) : undefined}
               aria-selected={props.current === r.c.id}
-              aria-label={`${r.c.name}${r.c.project ? ', projet' : r.c.endOfRoute ? ', fin de route' : ''}, ${r.c.total} fichier${r.c.total > 1 ? 's' : ''}`}
+              aria-label={`${r.c.name}${r.c.project ? ', projet' : r.c.endOfRoute ? ', fin de route' : ''}`}
               data-tree-id={r.c.id}
               data-fichiers-folder={r.c.id}
               tabIndex={r.c.id === tabStop ? 0 : -1}
@@ -293,7 +296,39 @@ export function FolderTree(props: {
   );
 }
 
-/** v0.53.1: the scanned folders' tree (GET /tree) as the tree and the map draw it. */
+/**
+ * v0.53.4: the scanned folders' tree, loaded on demand (GET /tree): the scanned
+ * folders and their sub-folders, the branches open in the tree (kept under
+ * `openedKey`, the same key as the FolderTree's) and the way down to `reveal`.
+ * A branch opened in the tree is read then; `nodes` keeps the last answer
+ * while the next one comes (no blink).
+ */
+export function useFolderTree(options: {
+  openedKey: string;
+  showHidden?: boolean;
+  reveal?: { rootId: string; rel: string } | null;
+}) {
+  const module = useModule();
+  const [open, setOpen] = useState<string[]>(() => [...storedSet(options.openedKey)].sort());
+  const reveal = options.reveal ? `${options.reveal.rootId}/${options.reveal.rel}` : '';
+  const query = new URLSearchParams();
+  if (options.showHidden) query.set('hidden', '1');
+  if (open.length) query.set('open', open.join(','));
+  if (reveal) query.set('reveal', reveal);
+  const qs = query.toString();
+  const tree = useApi<FolderNodeDto[]>(module.url(`/tree${qs ? `?${qs}` : ''}`));
+  const nodes = useMemo(() => tree.data ?? [], [tree.data]);
+  const onToggle = useCallback((id: string, on: boolean) => {
+    setOpen((list) => {
+      const has = list.includes(id);
+      if (on === has) return list;
+      return on ? [...list, id].sort() : list.filter((x) => x !== id);
+    });
+  }, []);
+  return { nodes, loading: tree.loading, reload: tree.reload, onToggle };
+}
+
+/** The tree's nodes as the tree and the map draw them. */
 export function mapFoldersOf(nodes: readonly FolderNodeDto[]): MapFolder[] {
   return nodes.map((n) => ({
     id: n.id,
@@ -307,8 +342,10 @@ export function mapFoldersOf(nodes: readonly FolderNodeDto[]): MapFolder[] {
           ? 'var(--hue-violet)'
           : 'var(--hue-ardoise)',
     path: [],
-    count: n.count,
-    total: n.total,
+    // v0.53.4: no totals in the tree (loaded on demand, and the weight is not what Thomas looks for).
+    count: 0,
+    total: 0,
+    hasKids: n.hasKids,
     fresh: 0,
     endOfRoute: n.endOfRoute,
     project: n.project !== null,

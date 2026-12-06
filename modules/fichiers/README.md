@@ -55,6 +55,12 @@ Variables de test : `TOOLBOX_FICHIERS_FAKE_COMPAT` (expression : noms simulés c
 - **Fin de route** (clic droit sur un dossier, « Annuler ») : ses sous-dossiers ne sont plus dans l'arbre ni la carte (arc non découpé) ; sa vue montre son arbre intérieur.
 - **Corrigé** : l'arbre ne compte plus les liens et jonctions comme des fichiers (arbre = carte, testé).
 
+## v0.53.4 : page allégée et fluide
+
+- **Arbre chargé à la demande** : `GET /tree?hidden=1&open=<ids>&reveal=<rootId>/<rel>` renvoie les racines, leurs enfants, les enfants des dossiers dépliés (`open`, retenus sur le PC) et ceux de chaque dossier au-dessus de `reveal` (le dossier affiché). Chaque nœud dit seulement s'il a des sous-dossiers (`hasKids`, sous-requête sur l'index `(root_id, parent_rel)`) ; plus de totaux dans l'arbre (la carte les calcule). Hook `useFolderTree` (arbre principal, choix d'un dossier de « Déplacer vers… » et « À ranger »).
+- **Plus de rechargement périodique** : la page ne recharge l'arbre et le dossier qu'à la fin d'une tâche (plus toutes les 3 s pendant qu'une tâche tourne) ; l'état du scan (`/scan`) n'est relu qu'au début ou à la fin d'une tâche, et seulement dans les réglages.
+- **Page = l'outil** : recherche, arbre, dossier, carte, avec une ligne discrète pendant un scan. Les dossiers scannés, le scan, « Lire aussi le contenu » et l'ancien Coffre sont dans le panneau `settingsPanel` (Réglages › Fichiers).
+
 ## v0.53.3 : carte en anneaux « Équilibré » (affichage seulement)
 
 - **Découpage par défaut « Équilibré »** (`shared/rings-balanced.ts`, `buildBalancedRings`) : l'angle d'un arc ne dépend plus des fichiers ni de leur taille. Chaque arc reçoit un angle minimal (24 px au milieu de son anneau, la cible recommandée pour la souris, assez pour son nom écrit dans le sens du rayon) ; un arc dont les sous-dossiers sont dessinés reçoit aussi l'angle de son nom entier le long de l'arc. Le reste est réparti selon le nombre d'arcs dessinés sous chacun ; un dossier sans sous-dossier dessiné garde le minimum et va jusqu'au bord de la carte. Ordre alphabétique (français), comme l'arbre.
