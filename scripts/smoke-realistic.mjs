@@ -78,7 +78,7 @@ function run(name, env, limitMs) {
 
 await run('remplissage', { TOOLBOX_SMOKE_SEED_DIR: docs }, 420_000);
 
-// As a v0.53.0 base: without what migration 6 of Fichiers adds.
+// As a v0.53.0 base: without what migrations 6 and 7 of Fichiers add.
 const db = new Database(path.join(profile, 'hub.db'));
 const counts = Object.fromEntries(
   ['fichiers__entries', 'fichiers__labels', 'fichiers__actions'].map((t) => [
@@ -86,8 +86,10 @@ const counts = Object.fromEntries(
     db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n,
   ]),
 );
-db.exec('DROP TABLE fichiers__downloads; DROP TABLE fichiers__rules;');
-db.prepare("DELETE FROM core__migrations WHERE scope = 'fichiers' AND version = 6").run();
+db.exec(
+  'DROP TABLE fichiers__downloads; DROP TABLE fichiers__rules; DROP TABLE fichiers__favorites;',
+);
+db.prepare("DELETE FROM core__migrations WHERE scope = 'fichiers' AND version >= 6").run();
 db.prepare(
   "DELETE FROM core__settings WHERE scope = 'fichiers' AND key IN ('watchDownloads', 'notifyDownloads')",
 ).run();
@@ -113,7 +115,7 @@ for (const l of start)
     console.log(`  ${l.ts.slice(11, 23)} ${l.source} ${l.message}`);
 const must = [
   /^Sauvegarde avant migration de « fichiers »/,
-  /^Migrations de « fichiers » appliquées jusqu'à la version 6/,
+  /^Migrations de « fichiers » appliquées jusqu'à la version 7/,
   /^Serveur prêt : http:\/\/127\.0\.0\.1:\d+/,
   /^Page principale envoyée à la fenêtre/,
   /^Fenêtre principale chargée en \d+ ms/,
