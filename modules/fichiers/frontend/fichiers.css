@@ -1736,3 +1736,137 @@ mark.fichiers-hit--current {
     animation: none;
   }
 }
+
+/* v0.53.5: Favoris (the row, the star) and « Discret » (greyed, last). */
+.fichiers-favs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.fichiers-favs__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 0.85rem;
+  color: var(--text-3);
+}
+.fichiers-favs__title svg {
+  width: 15px;
+  height: 15px;
+  color: var(--hue-ambre);
+  fill: currentColor;
+}
+.fichiers-favs__list {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 2px 6px;
+  list-style: none;
+  overflow-x: auto;
+  min-width: 0;
+  flex: 1;
+  scrollbar-width: thin;
+}
+.fichiers-favs__list > li {
+  flex: none;
+}
+.fichiers-fav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 260px;
+  padding: 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.fichiers-fav:hover {
+  background: var(--surface-hover);
+}
+.fichiers-fav:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fichiers-fav svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.fichiers-fav__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fichiers-fav.is-missing {
+  cursor: default;
+  opacity: 0.6;
+}
+.fichiers-fav__remove {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+}
+.fichiers-star {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  cursor: pointer;
+  opacity: 0;
+  flex: none;
+}
+.fichiers-row:hover .fichiers-star,
+.fichiers-row.is-selected .fichiers-star,
+.fichiers-star:focus-visible,
+.fichiers-star.is-on {
+  opacity: 1;
+}
+.fichiers-star.is-on {
+  color: var(--hue-ambre);
+}
+.fichiers-star.is-on svg,
+.fichiers-tree__star svg {
+  fill: currentColor;
+}
+.fichiers-star svg {
+  width: 15px;
+  height: 15px;
+}
+.fichiers-tree__star {
+  display: inline-flex;
+  color: var(--hue-ambre);
+}
+.fichiers-tree__star svg {
+  width: 12px;
+  height: 12px;
+}
+.fichiers-row.is-quiet,
+.fichiers-tree__row.is-quiet,
+.fichiers-root.is-missing {
+  opacity: 0.5;
+}
+.fichiers-rings__star {
+  fill: var(--hue-ambre);
+  stroke: var(--surface);
+  stroke-width: 1;
+  pointer-events: none;
+}
+.fichiers-row__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

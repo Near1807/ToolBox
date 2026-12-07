@@ -92,19 +92,33 @@ function arcText(arc: RingArc, balanced = false): string {
   if (balanced) {
     if (arc.kind === 'others') return `${arc.grouped} autres dossiers (clic : la liste)`;
     const what = arc.project ? ' (projet)' : arc.endOfRoute ? ' (fin de route)' : '';
-    return `${arc.name}${what}${arc.cut ? ' : ses sous-dossiers apparaissent en entrant' : ''}`;
+    return `${arc.favorite ? 'Favori : ' : ''}${arc.name}${what}${arc.cut ? ' : ses sous-dossiers apparaissent en entrant' : ''}`;
   }
   const what = `${filesWord(arc.files)}, ${formatBytes(arc.bytes)}`;
   if (arc.kind === 'files') return `Fichiers rangés directement ici : ${what}`;
   if (arc.kind === 'others')
     return `${arc.grouped} petits dossiers regroupés : ${what} (clic : voir le dossier)`;
-  return `${arc.name}${arc.project ? ' (projet)' : arc.endOfRoute ? ' (fin de route)' : ''} : ${what}`;
+  return `${arc.favorite ? 'Favori : ' : ''}${arc.name}${arc.project ? ' (projet)' : arc.endOfRoute ? ' (fin de route)' : ''} : ${what}`;
 }
 
 export interface RingTarget {
   id: string | null;
   rel: string;
   kind: RingArc['kind'] | 'center';
+  /** v0.53.5: its name and its star (the menu offers « Mettre en favori » without the tree). */
+  name?: string;
+  favorite?: boolean;
+}
+
+/** v0.53.5: a five-pointed star (radius `r`) centered on (x, y), as an SVG path. */
+function starPath(x: number, y: number, r: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (Math.PI / 5) * i - Math.PI / 2;
+    const k = i % 2 ? r * 0.45 : r;
+    pts.push(`${(x + Math.cos(a) * k).toFixed(2)},${(y + Math.sin(a) * k).toFixed(2)}`);
+  }
+  return `M${pts.join('L')}Z`;
 }
 
 export function RingsMap(props: {
@@ -247,10 +261,22 @@ export function RingsMap(props: {
     if (next) setFocusKey(next.key);
   };
   const target: RingTarget = focused
-    ? { id: focused.id, rel: focused.rel, kind: focused.kind }
+    ? {
+        id: focused.id,
+        rel: focused.rel,
+        kind: focused.kind,
+        name: focused.name,
+        favorite: focused.favorite === true,
+      }
     : hover
-      ? { id: hover.arc.id, rel: hover.arc.rel, kind: hover.arc.kind }
-      : { id: null, rel: props.rel, kind: 'center' };
+      ? {
+          id: hover.arc.id,
+          rel: hover.arc.rel,
+          kind: hover.arc.kind,
+          name: hover.arc.name,
+          favorite: hover.arc.favorite === true,
+        }
+      : { id: null, rel: props.rel, kind: 'center', name: data?.name };
 
   const menu = props.bindMenu(() => props.menuOf(target), 'Dossier');
   const visual = `${data?.rootId}:${data?.rel}:${data?.by}:${data?.depth}`;
@@ -409,6 +435,18 @@ export function RingsMap(props: {
                   {(a.project || a.endOfRoute) && (
                     <path d={d} className="fichiers-rings__project" />
                   )}
+                  {a.favorite &&
+                    (() => {
+                      // v0.53.5: the star of a favorite, at the inner edge of its arc.
+                      const [sx, sy] = at(mid, ri + 9);
+                      return (
+                        <path
+                          d={starPath(sx, sy, 6)}
+                          className="fichiers-rings__star"
+                          aria-hidden="true"
+                        />
+                      );
+                    })()}
                   {label && (
                     <text
                       x={x}

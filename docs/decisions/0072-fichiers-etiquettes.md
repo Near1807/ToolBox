@@ -68,3 +68,7 @@ L'arbre comptait les liens et les jonctions comme des fichiers (rapport v0.52.3 
 - Aucune écriture dans les dossiers de Thomas ; les seules lectures de contenu nouvelles (empreintes, README, `.git`) passent par `contentReadable`, vérifié par `tests/content-door.test.ts`.
 - Les étiquettes ne sont pas encore synchronisées avec le téléphone (Fichiers est un module du PC).
 - Les étiquettes du Coffre retiré ne sont pas reprises (ses tables ont été supprimées en v0.52.0, ADR 0069).
+
+## Note v0.53.5 : Favoris et « Discret »
+
+Les favoris (table `fichiers__favorites`, migration 7) et « Discret » (`fichiers__marks`, `kind = 'quiet'`) réutilisent l'ancre de cette décision au lieu d'un second mécanisme : `LabelStore.keep` crée l'ancre, `attachTo` déplace aussi les favoris, « Oublier » les retire avec les étiquettes. Une ancre qui ne garde plus rien n'est plus « en attente ».

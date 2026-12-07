@@ -316,9 +316,16 @@ export interface ExplorerFocus {
   name: string;
   /** Changes at every request (the same file asked twice). */
   key: number;
+  /** v0.53.5 (a favorite file): its preview opens once it is selected. */
+  preview?: boolean;
 }
 
-export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | null }) {
+export function Explorer(props: {
+  refreshKey: number;
+  focus?: ExplorerFocus | null;
+  /** v0.53.5: a star or « Discret » changed here (the « Favoris » row reads its list again). */
+  onMarksChanged?: () => void;
+}) {
   const module = useModule();
   const [showHidden, setShowHidden] = useState<boolean>(() => readStored(SHOW_HIDDEN_KEY, false));
   const [view, setView] = useState<'folder' | 'map'>('folder');
@@ -415,11 +422,12 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
   // … and once that folder is listed, selects the file and brings it into view.
   const listed = folder.data;
   if (wanted && listed && listed.rootId === wanted.rootId && listed.rel === wanted.rel) {
-    const i = entries.findIndex((e) => e.name === wanted.name);
+    const i = wanted.name ? entries.findIndex((e) => e.name === wanted.name) : -1;
     setWanted(null);
     if (i >= 0) {
       setSelected(i);
       setShown({ index: i, key: wanted.key });
+      if (wanted.preview && !entries[i]!.dir) setPreview(entries[i]!);
     }
   }
   if (selectIds && listed) {
@@ -498,6 +506,74 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       tree.reload();
       folder.reload();
     });
+  // v0.53.5: the star and « Discret » (a click each, « Annuler »; one takes the other off).
+  const marksChanged = props.onMarksChanged;
+  const afterMarks = () => {
+    tree.reload();
+    folder.reload();
+    marksChanged?.();
+  };
+  const favorite = (id: string, name: string, on: boolean) =>
+    void run(async () => {
+      const r = await module.api.post<{ changed: boolean; other: boolean }>('/favorites', {
+        entryId: id,
+        on,
+      });
+      if (r.changed)
+        setUndo({
+          message: on
+            ? `« ${name} » est dans les favoris${r.other ? ' (il n’est plus discret)' : ''}.`
+            : `« ${name} » n’est plus dans les favoris.`,
+          run: async () => {
+            if (r.other) await module.api.post('/marks/quiet', { entryId: id, on: true });
+            else await module.api.post('/favorites', { entryId: id, on: !on });
+            afterMarks();
+          },
+        });
+      afterMarks();
+    });
+  const quietMark = (id: string, name: string, on: boolean) =>
+    void run(async () => {
+      const r = await module.api.post<{ changed: boolean; other: boolean }>('/marks/quiet', {
+        entryId: id,
+        on,
+      });
+      if (r.changed)
+        setUndo({
+          message: on
+            ? `« ${name} » est discret : grisé, après les autres, hors de la carte (toujours scanné et trouvé par la recherche)${r.other ? ' ; il n’est plus dans les favoris' : ''}.`
+            : `« ${name} » n’est plus discret.`,
+          run: async () => {
+            if (r.other) await module.api.post('/favorites', { entryId: id, on: true });
+            else await module.api.post('/marks/quiet', { entryId: id, on: !on });
+            afterMarks();
+          },
+        });
+      afterMarks();
+    });
+  /** The two menu lines of the star and « Discret » (a scanned folder is never « Discret »). */
+  const markItems = (m: {
+    id: string;
+    name: string;
+    favorite: boolean;
+    quiet: boolean;
+    top?: boolean;
+  }): MenuItem[] => [
+    {
+      label: m.favorite ? 'Retirer des favoris' : 'Mettre en favori',
+      icon: 'star',
+      onSelect: () => favorite(m.id, m.name, !m.favorite),
+    },
+    ...(m.top
+      ? []
+      : [
+          {
+            label: m.quiet ? 'Ne plus mettre en discret' : 'Mettre en discret',
+            icon: 'eye-off' as const,
+            onSelect: () => quietMark(m.id, m.name, !m.quiet),
+          },
+        ]),
+  ];
   const labelUndo = (message: string, ops: LabelOp[]) =>
     setUndo({ message, run: () => module.api.post('/labels/apply', { ops }) });
   /** The elements a label action applies to: the picked ones, else this one. */
@@ -548,6 +624,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       icon: 'folder-input',
       onSelect: () => reveal(e),
     });
+    items.push({ separator: true }, ...markItems(e));
     const targets = targetsOf(e);
     const plural = targets.length > 1 ? ` (${targets.length})` : '';
     items.push(
@@ -624,6 +701,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
         onSelect: () => go({ rootId: n.rootId, rel: n.rel }),
       },
     ];
+    items.push(...markItems({ ...n, top: !n.rel }));
     if (n.rel)
       items.push({
         label: n.endOfRoute ? 'Retirer « Fin de route »' : 'Fin de route',
@@ -671,9 +749,20 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
       },
     ];
     const node = t.id ?? (t.kind === 'center' ? currentNode?.id : undefined);
-    return node && t.kind !== 'files' && t.kind !== 'others'
-      ? [...items, ...nodeMenu({ id: node }).slice(1)]
-      : items;
+    if (!node || t.kind === 'files' || t.kind === 'others') return items;
+    const fromTree = nodeMenu({ id: node }).slice(1);
+    if (fromTree.length) return [...items, ...fromTree];
+    // v0.53.5: a folder of the map not loaded in the tree (it loads on demand): the star at least.
+    return [
+      ...items,
+      ...markItems({
+        id: node,
+        name: t.name ?? t.rel.split('/').pop() ?? '',
+        favorite: t.favorite === true,
+        quiet: false,
+        top: t.rel === '',
+      }),
+    ];
   };
 
   const openNode = (id: string) => {
@@ -902,7 +991,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                     <div
                       role="option"
                       aria-selected={i === selected}
-                      className={`fichiers-row${i === selected || picked.has(e.id) ? ' is-selected' : ''}${e.userHidden || e.hidden ? ' is-hidden' : ''}${dropOver === e.id ? ' is-target' : ''}`}
+                      className={`fichiers-row${i === selected || picked.has(e.id) ? ' is-selected' : ''}${e.userHidden || e.hidden ? ' is-hidden' : ''}${e.quiet ? ' is-quiet' : ''}${dropOver === e.id ? ' is-target' : ''}`}
                       draggable={acting.enabled && !e.link}
                       onDragStart={(ev) => {
                         ev.dataTransfer.setData(
@@ -989,7 +1078,7 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                     >
                       <Icon name={iconOfEntry(e)} />
                       <span className="fichiers-row__name">
-                        {e.name}
+                        <span className="fichiers-row__text">{e.name}</span>
                         {e.project && (
                           <span className="fichiers-kind fichiers-kind--project">Projet</span>
                         )}
@@ -1005,7 +1094,26 @@ export function Explorer(props: { refreshKey: number; focus?: ExplorerFocus | nu
                         {e.setAside && <span className="fichiers-kind">Non parcouru</span>}
                         {e.link && <span className="fichiers-kind">Lien</span>}
                         {e.userHidden && <span className="fichiers-kind">Masqué</span>}
+                        {e.quiet && <span className="fichiers-kind">Discret</span>}
                         <LabelChips labels={e.labels} max={2} />
+                        <button
+                          type="button"
+                          className={`fichiers-star${e.favorite ? ' is-on' : ''}`}
+                          aria-pressed={e.favorite}
+                          aria-label={
+                            e.favorite
+                              ? `Retirer « ${e.name} » des favoris`
+                              : `Mettre « ${e.name} » en favori`
+                          }
+                          title={e.favorite ? 'Retirer des favoris' : 'Mettre en favori'}
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            favorite(e.id, e.name, !e.favorite);
+                          }}
+                          onDoubleClick={(ev) => ev.stopPropagation()}
+                        >
+                          <Icon name="star" />
+                        </button>
                       </span>
                       <span className="fichiers-row__type">
                         {e.dir ? 'Dossier' : e.ext.toUpperCase()}

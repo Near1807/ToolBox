@@ -50,6 +50,10 @@ export interface FolderNodeDto {
    * sub-folders are all hidden shows an arrow that opens on nothing.
    */
   hasKids: boolean;
+  /** v0.53.5: a favorite (the star). */
+  favorite: boolean;
+  /** v0.53.5: « Discret »: greyed, after the others, no arc in the map. */
+  quiet: boolean;
 }
 
 export interface EntryDto {
@@ -72,6 +76,35 @@ export interface EntryDto {
   labels: LabelDto[];
   /** v0.52.4: « Fin de route ». */
   endOfRoute: boolean;
+  /** v0.53.5: a favorite (the star). */
+  favorite: boolean;
+  /** v0.53.5: « Discret »: greyed, after the others. */
+  quiet: boolean;
+}
+
+/** v0.53.5: one favorite of the « Favoris » row, in Thomas's order. */
+export interface FavoriteDto {
+  id: string;
+  entryId: string;
+  name: string;
+  dir: boolean;
+  ext: string;
+  rootId: string;
+  /** Its place in its scanned folder ('' = the scanned folder itself). */
+  rel: string;
+  path: string;
+  /** Its element is gone (moved outside ToolBox and not found again, deleted): « Introuvable ». */
+  missing: boolean;
+}
+
+/** v0.53.5: one element « Discret » (Réglages › Fichiers › Discrets). */
+export interface QuietDto {
+  id: string;
+  entryId: string;
+  name: string;
+  dir: boolean;
+  path: string;
+  missing: boolean;
 }
 
 export interface FolderDto {

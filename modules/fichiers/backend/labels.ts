@@ -137,6 +137,7 @@ export class LabelStore {
     anchors: string;
     log: string;
     marks: string;
+    favorites: string;
   };
   private readonly hash: (file: string) => Promise<string>;
   /** Fingerprints and reattaching, one at a time. */
@@ -151,6 +152,7 @@ export class LabelStore {
       anchors: db.table('anchors'),
       log: db.table('attach_log'),
       marks: db.table('marks'),
+      favorites: db.table('favorites'),
     };
     this.hash = d.hash ?? hashFile;
     d.ctx.onShutdown(() => {
@@ -360,6 +362,29 @@ export class LabelStore {
     });
     if (touched.size) this.later(() => this.fingerprints());
     return undo;
+  }
+
+  /**
+   * v0.53.5: a favorite or a « Discret » gets the same anchor as a label (what
+   * finds it again after a move outside ToolBox). Called inside the caller's
+   * transaction; the fingerprint follows in the background.
+   */
+  keep(entryId: string, now: string): void {
+    this.anchor(entryId, now);
+    this.later(() => this.fingerprints());
+  }
+
+  /** Something of Thomas's is kept on this element: a label, a favorite, a mark. */
+  private holds(entryId: string): boolean {
+    return Boolean(
+      this.db
+        .prepare(
+          `SELECT 1 FROM ${this.t.labels} WHERE entry_id = ? AND mode = 'set' AND deleted_at IS NULL
+           UNION ALL SELECT 1 FROM ${this.t.favorites} WHERE entry_id = ? AND deleted_at IS NULL
+           UNION ALL SELECT 1 FROM ${this.t.marks} WHERE entry_id = ? AND deleted_at IS NULL LIMIT 1`,
+        )
+        .get(entryId, entryId, entryId),
+    );
   }
 
   /** An element with labels gets its anchor (what finds it again); kept as long as it has some. */
@@ -621,9 +646,9 @@ export class LabelStore {
       this.d.ctx.logger.info(`Étiquettes : ${found.size} rattachée(s) après un déplacement`);
   }
 
-  /** The labels (and « Fin de route ») move to the file found again; recorded in the journal. */
+  /** The labels (and the marks, the favorites) move to the file found again; recorded in the journal. */
   private attachTo(a: AnchorRow, to: EntryLite, how: AttachHow, now: string): void {
-    for (const table of [this.t.labels, this.t.marks])
+    for (const table of [this.t.labels, this.t.marks, this.t.favorites])
       this.db
         .prepare(`UPDATE ${table} SET entry_id = ?, updated_at = ? WHERE entry_id = ?`)
         .run(to.id, now, a.entry_id);
@@ -670,28 +695,31 @@ export class LabelStore {
       )
       .all() as AnchorRow[];
     const roots = new Map(this.d.roots().map((r) => [r.id, r]));
-    return rows.map((a) => {
-      const labels = (this.rowsOf([a.entry_id]).get(a.entry_id) ?? []).filter(
-        (l) => l.mode === 'set',
-      );
-      const ids = a.candidates ? (JSON.parse(a.candidates) as string[]) : [];
-      const candidates = ids
-        .map((id) => this.entry(id))
-        .filter((e): e is EntryLite => Boolean(e && !e.deleted_at && roots.has(e.root_id)))
-        .map((e) => ({
-          ...hitOf(roots, e as unknown as HitRow),
-          path: this.absOf(e.root_id, e.rel) ?? e.rel,
-        }));
-      return {
-        id: a.id,
-        oldPath: this.absOf(a.root_id, a.rel) ?? a.rel,
-        name: a.name,
-        dir: a.is_dir === 1,
-        lostAt: a.lost_at ?? a.seen_at,
-        labels: labels.map((l) => ({ family: l.family, value: l.value })),
-        candidates,
-      };
-    });
+    // v0.53.5: an anchor that keeps nothing any more (favorite taken off) is not waiting.
+    return rows
+      .filter((a) => this.holds(a.entry_id))
+      .map((a) => {
+        const labels = (this.rowsOf([a.entry_id]).get(a.entry_id) ?? []).filter(
+          (l) => l.mode === 'set',
+        );
+        const ids = a.candidates ? (JSON.parse(a.candidates) as string[]) : [];
+        const candidates = ids
+          .map((id) => this.entry(id))
+          .filter((e): e is EntryLite => Boolean(e && !e.deleted_at && roots.has(e.root_id)))
+          .map((e) => ({
+            ...hitOf(roots, e as unknown as HitRow),
+            path: this.absOf(e.root_id, e.rel) ?? e.rel,
+          }));
+        return {
+          id: a.id,
+          oldPath: this.absOf(a.root_id, a.rel) ?? a.rel,
+          name: a.name,
+          dir: a.is_dir === 1,
+          lostAt: a.lost_at ?? a.seen_at,
+          labels: labels.map((l) => ({ family: l.family, value: l.value })),
+          candidates,
+        };
+      });
   }
 
   /** « Rattacher à… » (Thomas's click): to a candidate or any file of the scan. */
@@ -733,6 +761,13 @@ export class LabelStore {
           `UPDATE ${this.t.labels} SET deleted_at = ?, updated_at = ? WHERE entry_id = ? AND deleted_at IS NULL`,
         )
         .run(now, now, a.entry_id);
+      // v0.53.5: its favorite and its marks go with it (the same click, the same confirmation).
+      for (const table of [this.t.favorites, this.t.marks])
+        this.db
+          .prepare(
+            `UPDATE ${table} SET deleted_at = ?, updated_at = ? WHERE entry_id = ? AND deleted_at IS NULL`,
+          )
+          .run(now, now, a.entry_id);
       this.db
         .prepare(`UPDATE ${this.t.anchors} SET state = 'forgotten', updated_at = ? WHERE id = ?`)
         .run(now, a.id);
@@ -839,10 +874,10 @@ export class LabelStore {
     const pending = (
       this.db
         .prepare(
-          `SELECT COUNT(*) AS n FROM ${this.t.anchors} WHERE deleted_at IS NULL AND state = 'pending'`,
+          `SELECT entry_id FROM ${this.t.anchors} WHERE deleted_at IS NULL AND state = 'pending'`,
         )
-        .get() as { n: number }
-    ).n;
+        .all() as { entry_id: string }[]
+    ).filter((a) => this.holds(a.entry_id)).length;
     return { families, pending };
   }
 

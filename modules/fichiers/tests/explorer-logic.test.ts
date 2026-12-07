@@ -19,6 +19,8 @@ const e = (name: string, more: Partial<EntryDto> = {}): EntryDto => ({
   readonly: false,
   labels: [],
   endOfRoute: false,
+  favorite: false,
+  quiet: false,
   ...more,
 });
 
@@ -69,5 +71,26 @@ describe('vue d’un dossier', () => {
     expect(ago('2026-12-02T11:57:00Z', now)).toBe('il y a 3 min');
     expect(ago('2026-12-02T09:00:00Z', now)).toBe('il y a 3 h');
     expect(ago('2026-12-01T12:00:00Z', now)).toBe('hier');
+  });
+
+  it('v0.53.5 : les éléments « Discret » viennent après tous les autres (dossiers puis fichiers)', () => {
+    const list = [
+      e('a.txt'),
+      e('Setup', { dir: true, quiet: true }),
+      e('b.txt', { quiet: true }),
+      e('Cours', { dir: true }),
+    ];
+    expect(sortEntries(list, 'name', false).map((x) => x.name)).toEqual([
+      'Cours',
+      'a.txt',
+      'Setup',
+      'b.txt',
+    ]);
+    expect(sortEntries(list, 'name', true).map((x) => x.name)).toEqual([
+      'Cours',
+      'a.txt',
+      'Setup',
+      'b.txt',
+    ]);
   });
 });

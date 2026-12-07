@@ -2,12 +2,17 @@
 // one click, its name readable; the number of files and their size play no part.
 // Pure functions shared by the page (with the real size of the map), the route
 // (with a nominal size) and their tests.
-import { clampDepth, RING_HUES, type RingArc, type RingNode } from './rings';
+import { clampDepth, isKept, RING_HUES, type RingArc, type RingNode } from './rings';
 
 /** The text size of the map's names in « Équilibré » (px), the same everywhere. */
 export const RING_FONT = 12;
 /** The smallest width of a clickable arc (px, at its middle radius): the 24 px target recommended for a mouse (WCAG 2.5.8). */
 export const RING_CLICK_PX = 24;
+/**
+ * v0.53.5: the smallest width of a favorite's arc (px, at its middle radius):
+ * the 24 px target and a third more, for the star in front of its name.
+ */
+export const FAVORITE_PX = 32;
 /** The width an arc needs for its name written along the radius: the text and a margin each side. */
 const RADIAL_PX = RING_FONT + 10;
 /** The page and the route measure a name the same way: about 0.58 em a character. */
@@ -35,6 +40,11 @@ export function ringGeometry(size: number, depth: number): RingGeometry {
 export function minDegOf(level: number, g: RingGeometry): number {
   const px = Math.max(RING_CLICK_PX, RADIAL_PX);
   return ((px / (g.r0 + (level - 0.5) * g.ring)) * 180) / Math.PI;
+}
+
+/** v0.53.5: the smallest angle (degrees) of a favorite's arc on ring `level` ({@link FAVORITE_PX}). */
+export function favoriteDegOf(level: number, g: RingGeometry): number {
+  return ((FAVORITE_PX / (g.r0 + (level - 0.5) * g.ring)) * 180) / Math.PI;
 }
 
 /** The angle (degrees) the whole name needs along an arc of ring `level` (with a margin). */
@@ -116,24 +126,42 @@ const byName = (a: RingNode, b: RingNode) =>
 export function buildBalancedRings(center: RingNode, g: RingGeometry): RingArc[] {
   const depth = clampDepth(g.depth);
   const minDeg = (level: number) => minDegOf(level, g);
+  // v0.53.5: a favorite's own minimum is wider (its star).
+  const ownMin = (it: Item) =>
+    it.node.favorite ? Math.max(minDeg(it.level), favoriteDegOf(it.level, g)) : minDeg(it.level);
   const splittable = (n: RingNode) => !n.project && !n.endOfRoute;
   const measure = (it: Item) => {
     const kids = it.kids.reduce((n, k) => n + k.need, 0);
     // With sub-folders drawn, only the ring's thickness is left along the radius:
     // the whole name goes along the arc, so the arc needs that angle too.
     it.need = it.kids.length
-      ? Math.max(minDeg(it.level), kids, nameDegOf(it.node.name, it.level, g))
-      : minDeg(it.level);
+      ? Math.max(ownMin(it), kids, nameDegOf(it.node.name, it.level, g))
+      : ownMin(it);
     it.below = it.kids.reduce((n, k) => n + 1 + k.below, 0);
   };
   const build = (node: RingNode, level: number): Item => {
-    const it: Item = { node, level, kids: [], cut: false, need: 0, below: 0 };
+    const it: Item = { node, level, kids: [], cut: node.cut === true, need: 0, below: 0 };
     if (level < depth && splittable(node))
-      it.kids = [...node.children].sort(byName).map((c) => build(c, level + 1));
+      it.kids = node.children
+        .filter((c) => !c.quiet)
+        .sort(byName)
+        .map((c) => build(c, level + 1));
     measure(it);
     return it;
   };
-  const top = [...center.children].sort(byName).map((c) => build(c, 1));
+  // v0.53.5: a « Discret » folder has no arc and is never in « +N autres ».
+  const top = center.children
+    .filter((c) => !c.quiet)
+    .sort(byName)
+    .map((c) => build(c, 1));
+  /** The heaviest of `list`, a branch without a favorite first (its rings go first). */
+  const heaviest = (list: Item[]) =>
+    list.reduce((a, b) => {
+      const ka = isKept(a.node);
+      const kb = isKept(b.node);
+      if (ka !== kb) return ka ? b : a;
+      return b.need > a.need ? b : a;
+    });
 
   /** Takes one level away in the heaviest branch of `it`; false when nothing is left to take. */
   const shrink = (it: Item): boolean => {
@@ -143,8 +171,7 @@ export function buildBalancedRings(center: RingNode, g: RingGeometry): RingArc[]
       it.kids = [];
       it.cut = true;
     } else {
-      const heaviest = withKids.reduce((a, b) => (b.need > a.need ? b : a));
-      shrink(heaviest);
+      shrink(heaviest(withKids));
     }
     measure(it);
     return true;
@@ -153,7 +180,7 @@ export function buildBalancedRings(center: RingNode, g: RingGeometry): RingArc[]
   while (total() > 360 + 1e-9) {
     const candidates = top.filter((it) => it.kids.length);
     if (!candidates.length) break;
-    shrink(candidates.reduce((a, b) => (b.need > a.need ? b : a)));
+    shrink(heaviest(candidates));
   }
 
   // Last resort: the first ring holds `fit` arcs, the last of them « +N autres ».
@@ -161,8 +188,13 @@ export function buildBalancedRings(center: RingNode, g: RingGeometry): RingArc[]
   let grouped: Item[] = [];
   const fit = Math.floor(360 / minDeg(1) + 1e-9);
   if (top.length > fit) {
-    kept = top.slice(0, Math.max(0, fit - 1));
-    grouped = top.slice(kept.length);
+    // v0.53.5: a favorite (or the way to one) is never grouped; the others fill
+    // the places left, alphabetically.
+    const room = Math.max(0, fit - 1 - top.filter((it) => isKept(it.node)).length);
+    const free = top.filter((it) => !isKept(it.node));
+    const keep = new Set([...top.filter((it) => isKept(it.node)), ...free.slice(0, room)]);
+    kept = top.filter((it) => keep.has(it));
+    grouped = top.filter((it) => !keep.has(it));
   }
 
   const out: RingArc[] = [];
@@ -182,6 +214,7 @@ export function buildBalancedRings(center: RingNode, g: RingGeometry): RingArc[]
     hue,
     project: it.node.project,
     endOfRoute: it.node.endOfRoute === true,
+    ...(it.node.favorite ? { favorite: true } : {}),
     grouped: 0,
     parent,
     outer: it.kids.length === 0,
@@ -198,14 +231,17 @@ export function buildBalancedRings(center: RingNode, g: RingGeometry): RingArc[]
     const span = end - start;
     const n = items.length + (extra ? 1 : 0);
     if (!n) return;
-    const needs = items.reduce((s, it) => s + it.need, 0) + (extra ? minDeg(1) : 0);
+    const extraNeed = extra ? minDeg(1) : 0;
+    const needs = items.reduce((s, it) => s + it.need, 0) + extraNeed;
     const rest = Math.max(0, span - needs);
+    // v0.53.5: more favorites than room (they are never grouped): each gets its share.
+    const fold = needs > span ? span / needs : 1;
     const weights = items.reduce((s, it) => s + it.below, 0);
     let at = start;
     items.forEach((it, i) => {
       const share = weights > 0 ? (rest * it.below) / weights : rest / n;
       const last = i === items.length - 1 && !extra;
-      const to = last ? end : at + it.need + share;
+      const to = last ? end : at + it.need * fold + share;
       const arc: RingArc = {
         ...arcOf(it, hue ?? i % RING_HUES.length, parent),
         start: at,
@@ -238,4 +274,25 @@ export function buildBalancedRings(center: RingNode, g: RingGeometry): RingArc[]
   // With « +N autres », every kept arc is alone on its sector: they share 360° equally with it.
   lay(kept, 0, 360, null, null, others);
   return out;
+}
+
+/** v0.53.5: the widest map the page draws is well under this (px): the bound of {@link pruneForLayout}. */
+const PRUNE_SIZE = 2400;
+
+/**
+ * v0.53.5: the tree the route sends for « Équilibré », without the sub-folders
+ * that can never be drawn: a folder (not the center) with more sub-folders
+ * than its ring could hold whole, even on a {@link PRUNE_SIZE} px map, always
+ * ends up « cut » by {@link buildBalancedRings}; they are left out (`cut`).
+ * The center's own sub-folders are all kept (the « +N autres » list). Measured
+ * on 51 645 folders: 10 MB and 4.5 s for the whole Documents map before.
+ */
+export function pruneForLayout(center: RingNode, depth: number): RingNode {
+  const g = ringGeometry(PRUNE_SIZE, depth);
+  const fit = (level: number) => Math.floor(360 / minDegOf(level, g));
+  const copy = (n: RingNode, level: number): RingNode => {
+    if (level >= 1 && n.children.length > fit(level + 1)) return { ...n, children: [], cut: true };
+    return { ...n, children: n.children.map((c) => copy(c, level + 1)) };
+  };
+  return copy(center, 0);
 }

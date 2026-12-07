@@ -19,7 +19,7 @@ import type {
 } from '../shared/scan-types';
 import { groupProblems, type ProblemGroup, type ProblemItem } from '../shared/problems';
 import type { LabelDto } from '../shared/types';
-import { endsOf, ringsOf, type RingsDto } from './rings-data';
+import { endsOf, ringsOf, starsOf, type RingsDto } from './rings-data';
 import { PROBLEM_LABEL, Scanner, type ProblemKind, type ScanRoot } from './scan';
 import { isHiddenName } from './walk';
 import { ChangeTracker } from './watch';
@@ -499,6 +499,7 @@ export function registerScan(
       const isUserHidden = (rel: string) =>
         hidden.some((h) => rel === h || rel.startsWith(`${h}/`));
       const ends = endsOf(ctx.db, root.id);
+      const stars = starsOf(ctx.db, root.id);
       out.push({
         id: top.id,
         rootId: root.id,
@@ -510,6 +511,8 @@ export function registerScan(
         userHidden: false,
         endOfRoute: ends.has(top.id),
         hasKids: true,
+        favorite: stars.favorites.has(top.id),
+        quiet: false,
       });
       const ids = new Map<string, string>([['', top.id]]);
       const rels = [...new Set(['', ...(opened.get(root.id) ?? [])])].sort(
@@ -545,6 +548,8 @@ export function registerScan(
             userHidden,
             endOfRoute,
             hasKids: d.kids === 1 && !endOfRoute,
+            favorite: stars.favorites.has(d.id),
+            quiet: stars.quiet.has(d.id),
           });
         }
       }
@@ -598,6 +603,7 @@ export function registerScan(
     parts.forEach((name, i) => crumbs.push({ rel: parts.slice(0, i + 1).join('/'), name }));
     const list: EntryDto[] = [];
     const ends = endsOf(ctx.db, root.id);
+    const stars = starsOf(ctx.db, root.id);
     for (const r of rows) {
       const userHidden = isUserHidden(r.rel);
       const hidden =
@@ -621,6 +627,8 @@ export function registerScan(
         readonly: r.readonly === 1,
         labels: [],
         endOfRoute: ends.has(r.id),
+        favorite: stars.favorites.has(r.id),
+        quiet: stars.quiet.has(r.id),
       });
     }
     if (labelsOf && list.length) {

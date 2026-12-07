@@ -22,10 +22,11 @@ import {
   useJobs,
   useModule,
 } from '@hub/sdk/frontend';
-import type { HiddenDto, ScanStateDto } from '../shared/scan-types';
+import type { FavoriteDto, HiddenDto, ScanStateDto } from '../shared/scan-types';
 import { ActionsHistory, ActionsSwitch, useActionsEnabled } from './Actions';
 import { TidyBadge, TidyPage, TidySwitches } from './Tidy';
 import { Explorer, type ExplorerFocus } from './Explorer';
+import { FavoritesBar, FavoritesSettings, QuietSettings } from './Favorites';
 import { LabelsPage } from './Labels';
 import { ContentPanel, SearchPanel } from './Search';
 import { ScanPanel } from './ScanPanel';
@@ -359,6 +360,8 @@ function FichiersSettings() {
         acting={acting.enabled}
       />
       <RootsPanel />
+      <FavoritesSettings />
+      <QuietSettings />
       <ContentPanel refreshKey={ended} />
       <LegacyCards onError={setError} />
     </div>
@@ -441,6 +444,22 @@ function Home() {
     [roots.data],
   );
   const acting = useActionsEnabled();
+  // v0.53.5: the « Favoris » row (read again after a scan: a lost one, a found one).
+  const favorites = useApi<FavoriteDto[]>(module.url('/favorites'));
+  const reloadFavorites = favorites.reload;
+  useEffect(() => {
+    reloadFavorites();
+  }, [refreshKey, reloadFavorites]);
+  const openFavorite = useCallback(
+    (f: FavoriteDto) => {
+      if (f.dir) showInFolder({ rootId: f.rootId, rel: f.rel, name: '' });
+      else {
+        const parent = f.rel.includes('/') ? f.rel.slice(0, f.rel.lastIndexOf('/')) : '';
+        showInFolder({ rootId: f.rootId, rel: parent, name: f.name, preview: true });
+      }
+    },
+    [showInFolder],
+  );
 
   return (
     <Page
@@ -476,6 +495,13 @@ function Home() {
       )}
       <WorkLine jobs={jobs} />
       {list.length > 0 && (
+        <FavoritesBar
+          list={favorites.data ?? []}
+          onOpen={openFavorite}
+          onChanged={reloadFavorites}
+        />
+      )}
+      {list.length > 0 && (
         <SearchPanel
           query={query}
           onQuery={onQuery}
@@ -484,7 +510,9 @@ function Home() {
           onShowInFolder={showInFolder}
         />
       )}
-      {list.length > 0 && <Explorer refreshKey={refreshKey} focus={focus} />}
+      {list.length > 0 && (
+        <Explorer refreshKey={refreshKey} focus={focus} onMarksChanged={reloadFavorites} />
+      )}
     </Page>
   );
 }

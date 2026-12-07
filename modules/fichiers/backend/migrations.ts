@@ -249,4 +249,17 @@ export const MIGRATIONS: Migration[] = [
       CREATE UNIQUE INDEX fichiers__rules_key ON fichiers__rules (kind, key, value);
     `,
   },
+  {
+    version: 7,
+    description:
+      'v0.53.5 : favoris (dossiers et fichiers étoilés, dans l’ordre choisi). « Discret » est une marque de fichiers__marks, sans nouvelle table',
+    up: `
+      CREATE TABLE fichiers__favorites (
+        ${SYNC_COLUMNS},
+        entry_id TEXT NOT NULL,
+        position REAL NOT NULL
+      );
+      CREATE INDEX fichiers__favorites_entry ON fichiers__favorites (entry_id);
+    `,
+  },
 ];

@@ -26,6 +26,7 @@ import {
 } from '@hub/sdk/core';
 import { TextProbe } from './content';
 import { Legacy, type LegacyDto } from './legacy';
+import { registerFavorites } from './favorites';
 import { MIGRATIONS } from './migrations';
 import { registerActions } from './acting';
 import { registerLabels } from './labeling';
@@ -98,6 +99,8 @@ export default defineBackendModule({
     const legacy = new Legacy(ctx);
     const scan = registerScan(ctx, () => listRoots(ctx, roots));
     const labels = registerLabels(ctx, scan);
+    // v0.53.5: Favoris and « Discret » (ToolBox's base only, no file touched).
+    registerFavorites(ctx, scan, labels);
     // v0.53.0 (ADR 0073): rename, move, create, Recycle Bin — off by default.
     const actions = registerActions(ctx, scan);
     // v0.53.1 (ADR 0074): « À ranger » (downloads, off by default; files sent by Windows).

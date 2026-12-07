@@ -10,7 +10,12 @@ import {
   type RingsBy,
   type RingsDto,
 } from '../shared/rings';
-import { buildBalancedRings, NOMINAL_SIZE, ringGeometry } from '../shared/rings-balanced';
+import {
+  buildBalancedRings,
+  NOMINAL_SIZE,
+  pruneForLayout,
+  ringGeometry,
+} from '../shared/rings-balanced';
 import { ATTR } from './attributes';
 import { isHiddenName } from './walk';
 
@@ -50,6 +55,29 @@ export function endsOf(db: ModuleContext['db'], rootId: string): Set<string> {
     )
     .all(rootId) as { id: string }[];
   return new Set(rows.map((r) => r.id));
+}
+
+/** v0.53.5: the favorites (the star) and the « Discret » of a scanned folder, by entry id. */
+export function starsOf(
+  db: ModuleContext['db'],
+  rootId: string,
+): { favorites: Set<string>; quiet: Set<string> } {
+  const favorites = db
+    .prepare(
+      `SELECT f.entry_id AS id FROM ${db.table('favorites')} f JOIN ${db.table('entries')} e ON e.id = f.entry_id
+       WHERE f.deleted_at IS NULL AND e.root_id = ? AND e.deleted_at IS NULL`,
+    )
+    .all(rootId) as { id: string }[];
+  const quiet = db
+    .prepare(
+      `SELECT m.entry_id AS id FROM ${db.table('marks')} m JOIN ${db.table('entries')} e ON e.id = m.entry_id
+       WHERE m.kind = 'quiet' AND m.deleted_at IS NULL AND e.root_id = ? AND e.deleted_at IS NULL`,
+    )
+    .all(rootId) as { id: string }[];
+  return {
+    favorites: new Set(favorites.map((r) => r.id)),
+    quiet: new Set(quiet.map((r) => r.id)),
+  };
 }
 
 export function ringsOf(db: ModuleContext['db'], q: RingsQuery): RingsDto {
@@ -160,6 +188,34 @@ export function ringsOf(db: ModuleContext['db'], q: RingsQuery): RingsDto {
     byRel.set(d.rel, n);
   }
 
+  // v0.53.5: the favorites (never grouped, and neither is the way to one, even
+  // inside a project or deeper than the rings drawn) and « Discret » (no arc;
+  // `showHidden` shows them like the others). Their files stay in the totals.
+  const stars = starsOf(db, root.id);
+  const relOfId = new Map(dirs.map((d) => [d.id, d.rel]));
+  for (const id of stars.favorites) {
+    const favRel = relOfId.get(id);
+    if (favRel === undefined || favRel === rel || visible.get(favRel) === false) continue;
+    if (rel && !favRel.startsWith(`${rel}/`)) continue;
+    const own = byRel.get(favRel);
+    if (own) own.favorite = true;
+    // Every folder drawn on the way (not the center); when the favorite itself
+    // is not drawn (deeper, inside a project), the deepest of them keeps the way.
+    for (let r = parentOf(favRel); r !== rel; r = parentOf(r)) {
+      const up = byRel.get(r);
+      if (up) up.holdsFavorite = true;
+      if (r === '') break;
+    }
+  }
+  if (!q.showHidden)
+    for (const id of stars.quiet) {
+      const r = relOfId.get(id);
+      const n = r === undefined || r === rel ? undefined : byRel.get(r);
+      if (n) n.quiet = true;
+    }
+
+  // v0.53.5: « Équilibré » sends the drawable tree only (never the 50 000 folders of an archive).
+  const tree = q.by === 'balanced' ? pruneForLayout(center, depth) : center;
   const parts = rel ? rel.split('/') : [];
   const crumbs = [{ rel: '', name: rootName }];
   parts.forEach((name, i) => crumbs.push({ rel: parts.slice(0, i + 1).join('/'), name }));
@@ -177,9 +233,9 @@ export function ringsOf(db: ModuleContext['db'], q: RingsQuery): RingsDto {
     by: q.by,
     arcs:
       q.by === 'balanced'
-        ? buildBalancedRings(center, ringGeometry(NOMINAL_SIZE, depth))
+        ? buildBalancedRings(tree, ringGeometry(NOMINAL_SIZE, depth))
         : buildRings(center, { depth, by: q.by }),
-    ...(q.by === 'balanced' ? { tree: center } : {}),
+    ...(q.by === 'balanced' ? { tree } : {}),
     exists: rel === '' || Boolean(self),
   };
 }

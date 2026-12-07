@@ -9,6 +9,7 @@ import {
   buildBalancedRings,
   minDegOf,
   NOMINAL_SIZE,
+  pruneForLayout,
   ringGeometry,
 } from '../shared/rings-balanced';
 
@@ -355,5 +356,53 @@ describe('anneaux « Équilibré » : une arborescence réaliste (Documents)', (
     }
     // The report of the session quotes these lines.
     console.log(report.join('\n'));
+  });
+});
+
+describe('v0.53.5 : l’arbre envoyé par la route, sans ce qui ne peut jamais être dessiné', () => {
+  it('même dessin avec et sans les sous-dossiers écartés, à toutes les tailles', () => {
+    // An archive of 3 000 folders under one folder, and the Documents-like tree.
+    const archive = dir('', 0, [
+      dir(
+        'Archives',
+        0,
+        under(
+          'Archives',
+          range(3000, (i) => `lot${i}`),
+        ),
+      ),
+      ...documentsTree().children,
+    ]);
+    let nodes = 0;
+    const count = (n: RingNode) => {
+      nodes++;
+      n.children.forEach(count);
+    };
+    for (const depth of [2, 3, 4]) {
+      const pruned = pruneForLayout(archive, depth);
+      nodes = 0;
+      count(pruned);
+      const sent = nodes;
+      nodes = 0;
+      count(archive);
+      expect(sent).toBeLessThan(nodes);
+      for (const size of [360, 430, 640, 1000, 1400]) {
+        const geo = ringGeometry(size, depth);
+        const strip = (arcs: RingArc[]) => arcs.map((a) => [a.key, a.start, a.end, a.outer]);
+        expect(strip(buildBalancedRings(pruned, geo))).toEqual(
+          strip(buildBalancedRings(archive, geo)),
+        );
+      }
+    }
+    // The center's own sub-folders are always all there (the « +N autres » list).
+    const wide = dir(
+      '',
+      0,
+      under(
+        '',
+        range(800, (i) => `d${i}`),
+      ),
+    );
+    expect(pruneForLayout(wide, 3).children).toHaveLength(800);
   });
 });

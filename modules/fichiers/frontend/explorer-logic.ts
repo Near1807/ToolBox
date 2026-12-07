@@ -6,7 +6,7 @@ const collator = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' })
 
 export type SortKey = 'name' | 'date' | 'size' | 'type';
 
-/** Sub-folders first, then files, by the key chosen (pure: tested). */
+/** Sub-folders first, then files, by the key chosen; v0.53.5: the « Discret » ones after all the others (pure: tested). */
 export function sortEntries(list: readonly EntryDto[], key: SortKey, desc: boolean): EntryDto[] {
   const sign = desc ? -1 : 1;
   const by = (a: EntryDto, b: EntryDto): number => {
@@ -23,7 +23,10 @@ export function sortEntries(list: readonly EntryDto[], key: SortKey, desc: boole
   };
   return [...list].sort(
     (a, b) =>
-      Number(b.dir) - Number(a.dir) || sign * by(a, b) || sign * collator.compare(a.name, b.name),
+      Number(a.quiet === true) - Number(b.quiet === true) ||
+      Number(b.dir) - Number(a.dir) ||
+      sign * by(a, b) ||
+      sign * collator.compare(a.name, b.name),
   );
 }
 

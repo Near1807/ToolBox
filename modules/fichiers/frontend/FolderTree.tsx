@@ -8,14 +8,18 @@ import { Icon, useApi, useModule, type MenuItem, type useContextMenu } from '@hu
 import type { FolderNodeDto } from '../shared/scan-types';
 import type { MapFolder } from '../shared/types';
 
-/** The order of folders in the tree: Thomas's order first, then by name (French). */
+/** The order of folders in the tree: Thomas's order first, then by name (French); v0.53.5: « Discret » last. */
 export function treeOrder(
-  a: Pick<MapFolder, 'sort' | 'name'>,
-  b: Pick<MapFolder, 'sort' | 'name'>,
+  a: Pick<MapFolder, 'sort' | 'name' | 'quiet'>,
+  b: Pick<MapFolder, 'sort' | 'name' | 'quiet'>,
 ): number {
   const sa = a.sort ?? Number.MAX_SAFE_INTEGER;
   const sb = b.sort ?? Number.MAX_SAFE_INTEGER;
-  return sa - sb || a.name.localeCompare(b.name, 'fr');
+  return (
+    Number(a.quiet === true) - Number(b.quiet === true) ||
+    sa - sb ||
+    a.name.localeCompare(b.name, 'fr')
+  );
 }
 
 /**
@@ -240,7 +244,7 @@ export function FolderTree(props: {
               data-fichiers-folder={r.c.id}
               tabIndex={r.c.id === tabStop ? 0 : -1}
               draggable={Boolean(props.onMove)}
-              className={`fichiers-tree__row${props.current === r.c.id ? ' is-current' : ''}${over === r.c.id ? ' is-target' : ''}`}
+              className={`fichiers-tree__row${props.current === r.c.id ? ' is-current' : ''}${r.c.quiet ? ' is-quiet' : ''}${over === r.c.id ? ' is-target' : ''}`}
               style={{ paddingLeft: `${4 + r.depth * 16}px` }}
               onFocus={() => setFocus(r.c.id)}
               onClick={() => props.onOpen(r.c.id)}
@@ -278,6 +282,11 @@ export function FolderTree(props: {
                 aria-hidden="true"
               />
               <span className="fichiers-tree__name">{r.c.name}</span>
+              {r.c.favorite && (
+                <span className="fichiers-tree__star" title="Favori">
+                  <Icon name="star" />
+                </span>
+              )}
               {r.c.project ? (
                 <span className="fichiers-kind fichiers-kind--project">Projet</span>
               ) : (
@@ -349,5 +358,7 @@ export function mapFoldersOf(nodes: readonly FolderNodeDto[]): MapFolder[] {
     fresh: 0,
     endOfRoute: n.endOfRoute,
     project: n.project !== null,
+    favorite: n.favorite,
+    quiet: n.quiet,
   }));
 }

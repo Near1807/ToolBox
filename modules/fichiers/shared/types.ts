@@ -96,6 +96,10 @@ export type MapFolder = Pick<
 > & {
   /** v0.53.4: has sub-folders not loaded yet (the tree loads a branch when it is opened). */
   hasKids?: boolean;
+  /** v0.53.5: a favorite (its star in the tree). */
+  favorite?: boolean;
+  /** v0.53.5: « Discret »: greyed, after the others. */
+  quiet?: boolean;
 };
 
 export interface ItemDto {

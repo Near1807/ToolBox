@@ -4,6 +4,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.53.5] — 2026-12-07
+
+**Fichiers : Favoris et « Discret ».** Rien n'est écrit dans tes dossiers : ces marques vivent dans la base de ToolBox. Migration 7 de Fichiers (une table ajoutée, aucune donnée touchée).
+
+### Ajouté
+
+- **Favoris** (dossier ou fichier) : étoile sur la ligne de la liste, clic droit « Mettre en favori » / « Retirer des favoris » (liste, arbre, arcs de la carte), « Annuler ». Rangée « Favoris » en haut de la page : un clic ouvre le dossier, ou le fichier dans son dossier avec son aperçu ; la rangée défile de côté quand elle est trop longue, jamais de « +N ». Réglages › Fichiers › Favoris : Monter, Descendre, Retirer (l'ordre de la rangée).
+- Un favori suit son élément : renommé ou déplacé par ToolBox (même ligne), déplacé hors de ToolBox (la même ancre que les étiquettes le retrouve). Perdu : grisé « Introuvable » avec « Retirer », jamais retiré sans clic.
+- **Carte** : un dossier favori n'est jamais regroupé dans « +N autres », ni le chemin qui y mène (ni un projet qui en contient un). Arc minimal de 12° (« Nombre de fichiers », « Taille ») ou de 32 px (« Équilibré »), marqué d'une étoile.
+- **« Discret »** (clic droit, « Annuler », Réglages › Fichiers › Discrets) : toujours scanné, trouvé par la recherche et compté dans les totaux, mais grisé et placé après les autres dans l'arbre et la liste, et sans arc sur la carte (ni dans « +N autres »). « Afficher les dossiers cachés » le remet sur la carte. Un élément ne peut pas être favori et discret : mettre l'un retire l'autre, et le message le dit.
+
+### Corrigé
+
+- **Carte « Équilibré » lente sur un grand dossier** (v0.53.3) : la route envoyait à la page l'arborescence entière des niveaux affichés (10 Mo et 4,5 s pour Documents avec 51 645 dossiers). Elle n'envoie plus les sous-dossiers qui ne peuvent jamais être dessinés : même dessin, 60 Ko, 0,65 s.
+
 ## [0.53.4] — 2026-12-06
 
 **Fichiers : page allégée et fluide.** Aucune migration, rien ne change dans ce que Fichiers lit ou écrit.
