@@ -1,0 +1,10 @@
+{
+  "id": "sauvegarde",
+  "name": "Sauvegarde",
+  "description": "Ta liste de fichiers et de dossiers importants, copiés sur ton disque externe quand tu cliques sur « Sauvegarder ». Seuls les nouveaux et les changés sont copiés, chaque copie est relue avant d'être mise en place, et rien n'est jamais supprimé du disque.",
+  "version": "1.0.0",
+  "section": "Outils",
+  "icon": "upload",
+  "order": 7,
+  "experimental": true
+}

@@ -20,7 +20,7 @@ import { startServer, type RunningServer } from '../backend/server';
 import { attachDesktop, showWindow, startedHidden } from './desktop';
 import { closeOverlay, initOverlay } from './overlay';
 import { closeReaderWindows, initReaderWindows } from './reader-windows';
-import { FileBatcher, pathsFromArgv } from '../backend/core/received-files';
+import { removeOldShellIntegration } from './shell-integration';
 import { createElectronHost } from './host';
 import { runSmokeTest } from './smoke-test';
 import { problemPage, startupPage, type StartupProblem } from './startup-pages';
@@ -150,8 +150,6 @@ function watchWindow(window: BrowserWindow): void {
     windowLog('info', `Fenêtre principale chargée en ${ms} ms`);
     pageLoaded?.resolve(ms);
     pageLoaded = null;
-    // Started by a right click while closed: the rangement window once the page is there.
-    received.release();
   });
   contents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
     if (!isMainFrame || !appUrl || !url.startsWith(appUrl) || loading.problem) return;
@@ -198,18 +196,6 @@ app.on('child-process-gone', (_event, details) => {
     `Processus « ${details.type} » arrêté : ${details.reason} (code ${details.exitCode})`,
   );
 });
-
-// v0.47.0: files sent by Windows (« Ranger dans ToolBox », « Envoyer vers »,
-// ADR 0059): every launch's paths, gathered into one batch (one window), held
-// until ToolBox has started.
-// Windows starts one ToolBox per file of a right click: they arrive over a second or two.
-const received = new FileBatcher((paths) => {
-  void server?.hub.receiveFiles(paths);
-}, 1500);
-received.hold();
-const appFolders = () => [app.getAppPath()];
-const sentAtStart = pathsFromArgv(process.argv, appFolders());
-if (sentAtStart?.length) received.add(sentAtStart);
 
 ipcMain.on('toolbox:get-config', (event) => {
   event.returnValue = { token };
@@ -365,6 +351,18 @@ async function bootstrap(): Promise<void> {
   loadApp(window);
   initOverlay(appUrl);
   initReaderWindows(appUrl, path.join(__dirname, 'preload.cjs'));
+  // v0.54.0 (ADR 0076): the old « Ranger dans ToolBox » entries of Windows, gone with Fichiers.
+  removeOldShellIntegration()
+    .then((removed) => {
+      if (removed.length)
+        windowLog(
+          'info',
+          `Ancien « Ranger dans ToolBox » retiré de Windows : ${removed.join(', ')}`,
+        );
+    })
+    .catch((error: unknown) =>
+      windowLog('warn', 'Ancien « Ranger dans ToolBox » : retrait impossible', error),
+    );
 
   if (smokeTestFile) {
     const ok = await runSmokeTest(smokeTestFile, server.url, token, window, uiLoaded);
@@ -375,11 +373,7 @@ async function bootstrap(): Promise<void> {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', (_event, argv) => {
-    const sent = pathsFromArgv(argv, appFolders());
-    if (sent?.length) received.add(sent);
-    else showWindow();
-  });
+  app.on('second-instance', () => showWindow());
 
   app
     .whenReady()

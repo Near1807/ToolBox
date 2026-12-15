@@ -1,0 +1,43 @@
+/* « Sauvegarde » (v0.54.0): theme variables only. */
+.sauvegarde-disk {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sauvegarde-disk p,
+.sauvegarde-item p,
+.sauvegarde-summary p,
+.sauvegarde-report p {
+  margin: 4px 0;
+}
+
+.sauvegarde-choose,
+.sauvegarde-confirm,
+.sauvegarde-summary,
+.sauvegarde-report {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sauvegarde-item {
+  min-width: 0;
+}
+
+.sauvegarde-path {
+  overflow-wrap: anywhere;
+}
+
+.sauvegarde-warn {
+  color: var(--warning);
+}
+
+.sauvegarde-go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}

@@ -36,6 +36,13 @@ export const RETIRED_MODULES: readonly RetiredModule[] = [
     successor: 'fichiers',
     reason: 'remplacé par « Fichiers » (ADR 0069)',
   },
+  {
+    // v0.54.0: abandoned by Thomas; « Sauvegarde » covers the one need kept (ADR 0076).
+    // No successor: its tables never move to Sauvegarde; its folders are renamed only.
+    id: 'fichiers',
+    since: '0.54.0',
+    reason: 'abandonné, remplacé par « Sauvegarde » (décision de Thomas, ADR 0076)',
+  },
 ];
 
 /** core__meta key of the note a retirement leaves (JSON: RetirementNote). */

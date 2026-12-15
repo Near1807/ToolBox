@@ -286,16 +286,6 @@ export interface SyncClock {
   onReceived?(handler: (tools: SyncTools & { master: boolean }) => void): () => void;
 }
 
-/** v0.45.0: Windows' « Mark of the Web » of a downloaded file. */
-export interface FileProvenance {
-  /** 3 = Internet, 2 = trusted sites, 1 = intranet… (null when not written). */
-  zone: number | null;
-  /** The address of the file itself. */
-  hostUrl: string | null;
-  /** The page it was downloaded from. */
-  referrerUrl: string | null;
-}
-
 /**
  * v0.45.0: the extensions of files that RUN something when opened (programs,
  * installers, scripts, shortcuts). ctx.files.open refuses them without a
@@ -463,23 +453,6 @@ export function runnableQuestion(name: string): string {
     : `« ${name} » est un programme ou un script : l’ouvrir le LANCE sur ce PC.\n\nLe lancer quand même ?`;
 }
 
-/**
- * v0.45.0: the « Mark of the Web » text (a :Zone.Identifier stream, INI) →
- * its zone and addresses; null when it holds none of them.
- */
-export function parseZoneIdentifier(text: string): FileProvenance | null {
-  const value = (key: string) => {
-    const m = new RegExp(`^\\s*${key}\\s*=\\s*(.*?)\\s*$`, 'im').exec(text);
-    return m?.[1] ? m[1] : null;
-  };
-  const zoneText = value('ZoneId');
-  const zone = zoneText !== null && /^\d+$/.test(zoneText) ? Number(zoneText) : null;
-  const hostUrl = value('HostUrl');
-  const referrerUrl = value('ReferrerUrl');
-  if (zone === null && !hostUrl && !referrerUrl) return null;
-  return { zone, hostUrl, referrerUrl };
-}
-
 /** v0.52.2: options of `ctx.files.allowMediaRoot` (ADR 0071). */
 export interface MediaRootOptions {
   /** May this file be served now? Called on every request, before the file is opened. */
@@ -545,13 +518,6 @@ export interface ModuleFiles {
    */
   legacyFolders(): string[];
   /**
-   * v0.52.0 (PC): a folder Windows knows for the user — `documents`,
-   * `desktop`, `downloads` — where Windows says it is (redirected to OneDrive
-   * included); outside the desktop app, under the user's home folder. Null
-   * when Windows gives none.
-   */
-  knownFolder(name: 'documents' | 'desktop' | 'downloads'): string | null;
-  /**
    * The whole content of a file: one of the module's data, or one the user
    * picked (a path from the file dialog). Throws when it cannot be read.
    */
@@ -580,12 +546,6 @@ export interface ModuleFiles {
   /** Path inside libraryDir; throws if it escapes the folder. */
   libraryPath(...segments: string[]): string;
   /**
-   * v0.45.0 (PC): where a file was downloaded from, as Windows marked it
-   * (« Mark of the Web », its :Zone.Identifier stream): read on the file
-   * itself (an original the user dropped). Null when there is no mark.
-   */
-  provenance(path: string): FileProvenance | null;
-  /**
    * v0.46.0 (PC, absent on the phone): lets mediaUrl serve the files of a
    * folder OUTSIDE ToolBox's own folders — an external disk the user chose
    * (an external disk). Returns the function that withdraws it. The module
@@ -599,16 +559,6 @@ export interface ModuleFiles {
    * signed (a OneDrive file that became « en ligne uniquement »).
    */
   allowMediaRoot?(dir: string, options?: MediaRootOptions): () => void;
-  /**
-   * v0.53.0 (PC, ADR 0073): sends to the OS Recycle Bin a file or folder
-   * strictly UNDER a folder this module registered with allowMediaRoot (a
-   * folder the user chose), after a click of the user. Never one of these
-   * folders themselves, never anything elsewhere. Refused (throws, nothing
-   * done) when the host has no real Recycle Bin: NEVER a permanent deletion.
-   * Also throws when the Recycle Bin refuses the item (too big, a disk without
-   * one, a file in use): the item stays where it is.
-   */
-  trashUnderMediaRoot?(path: string): Promise<void>;
   /** Read-only files shipped with the module: modules/<id>/assets/ (fonts, images…). */
   readonly assetsDir: string;
   /** Path inside assetsDir; throws if it escapes the folder. */
@@ -931,6 +881,11 @@ export interface JobDefinitionOptions {
    * that failed (null: nothing to retry).
    */
   retry?: (input: unknown, errors: { item: string; reason: string }[], result: unknown) => unknown;
+  /**
+   * v0.54.0: the computer does not go to sleep while a job of this type runs
+   * (a copy to an external disk). Released at the end, whatever the end.
+   */
+  keepAwake?: boolean;
 }
 
 export interface ModuleJobs {
@@ -1380,14 +1335,6 @@ export interface ModuleUi {
    * phone, the tests without a desktop host).
    */
   openWindow(route: string, options: { title: string }): boolean;
-  /**
-   * v0.47.0: the module receives the files Windows sends to ToolBox (the
-   * Explorer's « Ranger dans ToolBox », « Envoyer vers », ADR 0059): one batch
-   * (several files sent together) at a time; the handler answers with the
-   * route that shows them (the window comes to the front there), or null.
-   * One module only (the first to ask); read only until Thomas acts.
-   */
-  receiveFiles(handler: (paths: string[]) => string | null | Promise<string | null>): void;
 }
 
 export interface ModuleLogger {

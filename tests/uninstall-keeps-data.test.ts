@@ -17,7 +17,17 @@ describe('désinstallation : les données restent', () => {
     const workflow = read('.github/workflows/build-windows.yml');
     expect(workflow).toContain('scripts/uninstall-keeps-data.ps1');
     const script = read('scripts/uninstall-keeps-data.ps1');
-    expect(script).toContain("'fichiers\\Test\\marqueur-desinstallation.txt'");
+    expect(script).toContain("'Test-desinstallation\\marqueur-desinstallation.txt'");
     expect(script).toMatch(/ÉCHEC : la désinstallation a effacé les données/);
+  });
+
+  it('v0.54.0 : l’installation retire l’ancien « Ranger dans ToolBox », rien d’autre', () => {
+    const nsh = read('resources/build/installer.nsh');
+    expect(nsh).not.toContain('WriteRegStr');
+    expect(nsh).not.toContain('CreateShortCut');
+    expect(nsh).toMatch(/!macro customInstall\s+!insertmacro toolboxRemoveShellMenu/);
+    expect(read('scripts/uninstall-keeps-data.ps1')).toContain(
+      'ÉCHEC : ancien clic droit resté après installation',
+    );
   });
 });

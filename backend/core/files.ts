@@ -1,9 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import type { ModuleFiles } from '../../packages/sdk/backend';
 import type { MediaRootOptions } from '../../packages/sdk/core';
-import { isRunnable, mountsDisk, parseZoneIdentifier } from '../../packages/sdk/core';
+import { isRunnable, mountsDisk } from '../../packages/sdk/core';
 import type { HostAdapter } from './host';
 
 /** Resolves `segments` inside `root`, refusing any path that escapes it. */
@@ -30,8 +29,6 @@ export function createModuleFiles(options: {
   mediaUrl: (filePath: string) => string;
   /** v0.46.0: an external folder the UI may show (ctx.files.allowMediaRoot). */
   allowMediaRoot?: (dir: string, options?: MediaRootOptions) => () => void;
-  /** v0.53.0: the external folders this module registered (ctx.files.trashUnderMediaRoot). */
-  mediaRoots?: () => readonly string[];
   /** v0.52.0: the folders retired modules left to this one (ModuleFiles.legacyFolders). */
   legacyFolders?: () => string[];
 }): ModuleFiles {
@@ -87,30 +84,7 @@ export function createModuleFiles(options: {
       writeFileSync(target, data);
       return target;
     },
-    ...(options.mediaRoots
-      ? {
-          trashUnderMediaRoot: async (target: string) => {
-            // v0.53.0 (ADR 0073): strictly under a folder the module registered; a real
-            // Recycle Bin only — never a permanent deletion.
-            const resolved = path.resolve(target);
-            const under = options.mediaRoots!().some((root) => {
-              const r = path.resolve(root);
-              return resolved !== r && resolved.startsWith(r.endsWith(path.sep) ? r : r + path.sep);
-            });
-            if (!under) throw new Error('Refus : hors des dossiers autorisés pour ce module');
-            if (options.host.recycleBin !== true)
-              throw new Error('Pas de Corbeille du système ici : rien n’est supprimé');
-            await options.host.trashItem(resolved);
-          },
-        }
-      : {}),
     legacyFolders: () => options.legacyFolders?.() ?? [],
-    knownFolder: (name) => {
-      const given = options.host.knownFolder?.(name);
-      if (given !== undefined) return given;
-      const folder = { documents: 'Documents', desktop: 'Desktop', downloads: 'Downloads' }[name];
-      return path.join(os.homedir(), folder);
-    },
     trash: async (target) => {
       // Only a file of this module's own data folder, or (v0.49.0) of the user's files it
       // keeps (libraryDir) — never one of these folders themselves. v0.52.0: or exactly a
@@ -164,14 +138,6 @@ export function createModuleFiles(options: {
     },
     libraryDir: libraryDir(),
     libraryPath: (...segments) => safeJoin(libraryDir(), ...segments),
-    provenance: (target) => {
-      try {
-        // NTFS keeps it in the file's alternate stream « :Zone.Identifier ».
-        return parseZoneIdentifier(readFileSync(`${target}:Zone.Identifier`, 'utf8'));
-      } catch {
-        return null;
-      }
-    },
     reveal: (target) => options.host.showItemInFolder(target),
   };
 }

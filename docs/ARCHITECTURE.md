@@ -224,15 +224,15 @@ Fermer la fenêtre alors que des tâches tournent (envoi YouTube, rendu) — zon
 
 ### Workers des modules (v0.47.1)
 
-Un module PC peut faire tourner un travail lourd hors du fil du serveur : un fichier `modules/<dossier>/backend/<nom>.worker.ts` est construit par `scripts/esbuild-config.mjs` dans `build/main/workers/<dossier>/<nom>.worker.cjs` (dépaqueté de l'asar), que le module lance avec `worker_threads`. En développement et dans les tests, le module le construit lui-même à la volée (esbuild). Premier usage : la lecture des textes du Coffre, déplacée dans Fichiers en v0.52.0 (ADR 0069).
+Un module PC peut faire tourner un travail lourd hors du fil du serveur : un fichier `modules/<dossier>/backend/<nom>.worker.ts` est construit par `scripts/esbuild-config.mjs` dans `build/main/workers/<dossier>/<nom>.worker.cjs` (dépaqueté de l'asar), que le module lance avec `worker_threads`. En développement et dans les tests, le module le construit lui-même à la volée (esbuild). Premier usage : la lecture des textes du Coffre, déplacée dans Fichiers en v0.52.0 (ADR 0069) ; aucun worker depuis le retrait de Fichiers (v0.54.0), le mécanisme est gardé.
 
 ### Fenêtres de lecture (v0.47.0, ADR 0058)
 
 `HostAdapter.openWindow(route, { title })` (facultatif, présent dans l'app de bureau) : `electron/reader-windows.ts` ouvre une `BrowserWindow` par appel sur `#/w<route>` (une page de module seule, `WindowLayout`, sans barre latérale), avec le même preload, `sandbox`, `contextIsolation`, le même refus des navigations hors de l'app et des fenêtres ouvertes par la page. F11 bascule le plein écran de cette fenêtre (le choix de la fenêtre principale n'est pas touché) ; Échap ne ferme rien. La dernière place donnée par Thomas (déplacée, redimensionnée, agrandie) est retenue dans `<userData>/reader-window.json` ; une nouvelle fenêtre se décale de 32 px par fenêtre ouverte. Elles se ferment avec la fenêtre principale. Le smoke test en ouvre une.
 
-### Fichiers envoyés par Windows (v0.47.0, ADR 0059)
+### « Ranger dans ToolBox » retiré (v0.54.0, ADR 0076)
 
-Clic droit « Ranger dans ToolBox » (registre `HKCU`, ajouté par `resources/build/installer.nsh`, retiré à la désinstallation, retiré / remis par Réglages › Général via `HostAdapter.shellIntegration` = `electron/shell-integration.ts`) et « Envoyer vers » lancent `ToolBox.exe --ranger <chemins>`. L'instance unique reçoit les arguments (`second-instance`) ; `backend/core/received-files.ts` les lit et les regroupe (1,5 s) ; `Hub.receiveFiles` les donne au module qui reçoit (`ctx.ui.receiveFiles`) et montre la fenêtre sur sa route.
+Le clic droit « Ranger dans ToolBox » et « Envoyer vers » (v0.47.0 à v0.53.x, ADR 0059, pour Fichiers) n'existent plus : `ctx.ui.receiveFiles`, `received-files.ts`, `--ranger` et la carte de Réglages › Général sont retirés. Ce que les anciennes versions avaient mis dans Windows est retiré par l'installateur (aussi lors d'une mise à jour), la désinstallation (`resources/build/installer.nsh`) et à chaque démarrage (`electron/shell-integration.ts`) : seulement les clés `HKCU\Software\Classes\*\shell\ToolBox.Ranger`, `…\Directory\shell\ToolBox.Ranger`, la valeur `HKCU\Software\ToolBox` `ShellMenu` et le raccourci « Ranger dans ToolBox.lnk » d'« Envoyer vers ». La CI Windows pose ces entrées avant l'installation et vérifie qu'elles disparaissent, et qu'une clé voisine reste.
 
 ### Assistant : actions des modules, touche globale, fenêtre flottante
 

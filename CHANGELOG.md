@@ -4,6 +4,23 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.54.0] — 2026-12-15
+
+**« Sauvegarde » remplace « Fichiers »** (décision de Thomas, ADR 0076). Aucun de tes fichiers n'est supprimé, ni sur le PC ni sur un disque.
+
+### Ajouté
+
+- **Module « Sauvegarde »** (Outils, PC, Expérimental) : ta liste de fichiers et dossiers importants, l'état de chacun (à jour, modifié depuis, jamais sauvegardé) et la date de sa dernière sauvegarde ; le disque externe choisi une fois, reconnu ensuite quelle que soit sa lettre ; « Sauvegarder » montre d'abord le résumé (nouveaux, remplacés, taille), demande ta confirmation, puis copie avec la progression et un rapport ; « Éjecter ».
+- Tout va dans un seul dossier à la racine du disque, « Sauvegarde ToolBox », lisible dans l'explorateur ; rien d'autre du disque n'est touché et rien n'y est jamais supprimé.
+- Copie sûre : un fichier à la fois, sous un nom temporaire, relu et comparé avant d'être mis à sa place ; seuls les fichiers nouveaux ou changés ; reprise sans recopier après une annulation, un débranchement ou un plantage ; pas de mise en veille pendant la copie ; fichiers verrouillés, « en ligne uniquement » ou illisibles signalés, jamais forcés.
+- Tâches de fond : option `keepAwake` (pas de mise en veille pendant qu'une tâche tourne).
+
+### Retiré
+
+- **Module « Fichiers »** (scan, recherche, étiquettes, carte, actions, « À ranger », Favoris), par le mécanisme des modules retirés : sauvegarde de la base d'abord (`avant-retrait-fichiers`), ses tables retirées, ses dossiers de ToolBox renommés `fichiers-ancien-<date>` (jamais supprimés). Les anciens dossiers du Coffre restent tels quels.
+- **Clic droit « Ranger dans ToolBox » et « Envoyer vers »** : les entrées déjà installées sont retirées par l'installateur et au démarrage de ToolBox ; la carte « Clic droit de Windows » des Réglages disparaît.
+- Socle : `ctx.ui.receiveFiles`, `ctx.files.trashUnderMediaRoot`, `knownFolder`, `provenance` ; dépendances pdfjs-dist, highlight.js, markdown-it, ignore.
+
 ## [0.53.5] — 2026-12-07
 
 **Fichiers : Favoris et « Discret ».** Rien n'est écrit dans tes dossiers : ces marques vivent dans la base de ToolBox. Migration 7 de Fichiers (une table ajoutée, aucune donnée touchée).

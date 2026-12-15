@@ -1,16 +1,11 @@
 // v0.45.0 (ADR 0051): ctx.files for the user's files a module keeps — its
-// library (<userData>/<id>/), the provenance of a downloaded file, and the
+// library (<userData>/<id>/) and the
 // refusal to run a program without a confirmation.
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import {
-  isRunnable,
-  mountsDisk,
-  parseZoneIdentifier,
-  runnableQuestion,
-} from '../packages/sdk/core';
+import { isRunnable, mountsDisk, runnableQuestion } from '../packages/sdk/core';
 import { createModuleFiles } from '../backend/core/files';
 import { createNullHost } from '../backend/core/host';
 
@@ -89,28 +84,5 @@ describe('ctx.files: the user files kept by a module', () => {
     await files.open('C:/x/setup.exe', { runnable: true });
     await files.open('C:/x/cours.pdf');
     expect(opened).toEqual(['C:/x/setup.exe', 'C:/x/cours.pdf']);
-  });
-
-  it('the provenance: Windows’ Mark of the Web, or null', () => {
-    const { root, files } = setup();
-    const file = path.join(root, 'cours.pdf');
-    writeFileSync(file, '%PDF');
-    expect(files.provenance(file)).toBeNull();
-    // On NTFS the stream « :Zone.Identifier » (elsewhere: a file of that name, read the same way).
-    writeFileSync(
-      `${file}:Zone.Identifier`,
-      '[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://moodle.ecam.be/f.pdf\r\n',
-    );
-    expect(files.provenance(file)).toEqual({
-      zone: 3,
-      hostUrl: 'https://moodle.ecam.be/f.pdf',
-      referrerUrl: null,
-    });
-    expect(parseZoneIdentifier('[ZoneTransfer]\nZoneId=3\nReferrerUrl=about:internet')).toEqual({
-      zone: 3,
-      hostUrl: null,
-      referrerUrl: 'about:internet',
-    });
-    expect(parseZoneIdentifier('nothing')).toBeNull();
   });
 });
