@@ -57,6 +57,8 @@ export interface CheckSummary {
   changedFiles: number;
   bytes: number;
   skipped: number;
+  /** `node_modules` folders left out (never copied: `npm install` recreates them). */
+  ignoredNodeModules: number;
   /** The disk was plugged during the check (its copies were looked at). */
   diskChecked: boolean;
 }

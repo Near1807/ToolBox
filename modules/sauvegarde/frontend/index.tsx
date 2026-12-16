@@ -473,6 +473,16 @@ function SauvegardePage() {
                 {summary.skipped > 1 ? 's' : ''} dans le rapport.
               </p>
             )}
+            {summary.ignoredNodeModules > 0 && (
+              <p className="muted small" data-ignored-node-modules>
+                {plural(
+                  summary.ignoredNodeModules,
+                  'dossier node_modules ignoré',
+                  'dossiers node_modules ignorés',
+                )}{' '}
+                (recréables avec npm install, jamais copiés).
+              </p>
+            )}
             {tooBig && <ErrorMessage>Pas assez de place sur le disque.</ErrorMessage>}
             <p className="muted small">Rien n’est jamais supprimé du disque.</p>
             <div className="ui-actions">

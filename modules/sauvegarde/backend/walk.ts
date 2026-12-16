@@ -23,7 +23,12 @@ export interface Walked {
   files: WalkedFile[];
   /** What cannot be taken, with why (reported). */
   skipped: { rel: string; reason: string }[];
+  /** `node_modules` folders left out (recreatable, very heavy): counted, not reported one by one. */
+  ignoredNodeModules: number;
 }
+
+/** Folder names never copied: dependencies that `npm install` recreates. */
+export const IGNORED_DIR = 'node_modules';
 
 export const ONLINE_ONLY =
   'Seulement sur OneDrive (« en ligne uniquement ») : non copié, pour ne rien télécharger';
@@ -78,7 +83,7 @@ export async function walkItem(
   ctx: WalkContext,
 ): Promise<Walked> {
   const ms = ctx.dirTimeoutMs ?? DIR_TIMEOUT_MS;
-  const out: Walked = { files: [], skipped: [] };
+  const out: Walked = { files: [], skipped: [], ignoredNodeModules: 0 };
   if (kind === 'file') {
     try {
       const attrs = await oneDriveAttrs(path.dirname(target), ctx, ms).catch(
@@ -137,7 +142,8 @@ export async function walkItem(
       const rel = [...parts, e.name];
       if (e.link) continue; // never followed (Windows' compatibility junctions included)
       if (e.dir) {
-        stack.push(rel);
+        if (e.name === IGNORED_DIR) out.ignoredNodeModules++;
+        else stack.push(rel);
         continue;
       }
       if (attrsFailed) {

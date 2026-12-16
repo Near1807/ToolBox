@@ -30,7 +30,8 @@ Rien d'autre du disque n'est touché. Rien n'est jamais supprimé du disque : un
 - Seuls les fichiers nouveaux ou changés (taille ou date) sont copiés ; une copie disparue du disque est refaite.
 - Annuler, débrancher, veille, plantage : relancer reprend sans recopier ce qui est bon.
 - Un fichier qui n'avance plus pendant 60 s est sauté et signalé. Pas de veille pendant la copie (`keepAwake`).
-- Sautés et signalés, jamais forcés : verrouillé, OneDrive « en ligne uniquement » (jamais ouvert, donc jamais téléchargé), illisible, modifié pendant sa copie, nom trop long pour le disque. Liens et jonctions non suivis. Tout le reste est copié (fichiers cachés compris).
+- Sautés et signalés, jamais forcés : verrouillé, OneDrive « en ligne uniquement » (jamais ouvert, donc jamais téléchargé), illisible, modifié pendant sa copie, nom trop long pour le disque. Liens et jonctions non suivis.
+- Dossiers `node_modules` jamais copiés, à toute profondeur (recréables avec `npm install`, très lourds) : le résumé avant la sauvegarde dit combien ont été ignorés. Un fichier qui porte ce nom est copié normalement. Tout le reste est copié (fichiers cachés compris).
 - Jamais de sauvegarde automatique.
 
 ## Code

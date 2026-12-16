@@ -33,6 +33,7 @@ export interface ItemCheck {
   changedFiles: number;
   bytes: number;
   skipped: number;
+  ignoredNodeModules: number;
 }
 
 export interface Checks {
@@ -77,6 +78,7 @@ export function defineTasks(ctx: ModuleContext, store: Store, checks: Checks): v
       changedFiles: 0,
       bytes: 0,
       skipped: 0,
+      ignoredNodeModules: 0,
       diskChecked: root !== null,
     };
     try {
@@ -91,6 +93,7 @@ export function defineTasks(ctx: ModuleContext, store: Store, checks: Checks): v
             changedFiles: 0,
             bytes: 0,
             skipped: 0,
+            ignoredNodeModules: 0,
           });
           continue;
         }
@@ -107,12 +110,14 @@ export function defineTasks(ctx: ModuleContext, store: Store, checks: Checks): v
           changedFiles: plan.changedFiles,
           bytes: plan.bytes,
           skipped: walked.skipped.length,
+          ignoredNodeModules: walked.ignoredNodeModules,
         };
         checks.items.set(item.id, c);
         summary.newFiles += c.newFiles;
         summary.changedFiles += c.changedFiles;
         summary.bytes += c.bytes;
         summary.skipped += c.skipped;
+        summary.ignoredNodeModules += c.ignoredNodeModules;
       }
       job.step(items.length, items.length, { unit: 'éléments' });
     } finally {

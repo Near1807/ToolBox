@@ -259,6 +259,29 @@ describe('Sauvegarde', () => {
     expect(Object.keys(tree(folder())).filter((f) => f.startsWith('Projet/'))).toHaveLength(8);
   });
 
+  it('never copies a node_modules folder, at any depth, and counts them in the summary', async () => {
+    const projet = path.join(pc, 'Documents', 'Projet');
+    mkdirSync(path.join(projet, 'node_modules', 'lib'), { recursive: true });
+    writeFileSync(path.join(projet, 'node_modules', 'lib', 'index.js'), 'x');
+    mkdirSync(path.join(projet, 'src', 'app', 'node_modules'), { recursive: true });
+    writeFileSync(path.join(projet, 'src', 'app', 'node_modules', 'a.js'), 'a');
+    writeFileSync(path.join(projet, 'src', 'app', 'app.js'), 'app');
+    // A file of that name is not a folder: copied as any other.
+    writeFileSync(path.join(pc, 'Bureau', 'Projet', 'node_modules'), 'fichier');
+    await addAll();
+    await chooseDisk();
+    const checked = await check();
+    expect(checked.result).toMatchObject({ newFiles: 6, ignoredNodeModules: 2, skipped: 0 });
+    expect((await state()).check?.ignoredNodeModules).toBe(2);
+    const job = await backup();
+    expect(job.result).toMatchObject({ copied: 6, skipped: 0 });
+    const copied = Object.keys(tree(folder()));
+    expect(copied.filter((f) => f.includes('node_modules'))).toEqual([
+      'Projet (Bureau)/node_modules',
+    ]);
+    expect(copied).toContain('Projet/src/app/app.js');
+  });
+
   it('never reads a OneDrive file « en ligne uniquement »: reported, not copied', async () => {
     writeFileSync(path.join(pc, 'Documents', 'Projet', 'nuage.mp4'), 'dans le nuage');
     process.env.TOOLBOX_SAUVEGARDE_FAKE_ONLINE = '^nuage';
