@@ -1,6 +1,6 @@
 # 0054 — Socle : dossier externe servi aux lecteurs, copie cohérente de la base, indicateur dans la barre latérale
 
-- Statut : acceptée (v0.46.0)
+- Statut : acceptée (v0.46.0) — v0.55.0 : `ctx.files.allowMediaRoot` (et son `check`) et `ctx.db.snapshotTo` retirés (plus aucun module ne s'en servait) ; `nav.badge` reste.
 - Date : 23/11/2026
 - Référence : ADR 0051 (fichiers de l'utilisateur gardés par un module), ADR 0055 (disque du Coffre)
 

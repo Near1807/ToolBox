@@ -24,8 +24,6 @@ extraResources:
 
 asarUnpack:
   - build/modules/*/assets/**
-  # v0.47.1: the modules' worker threads (none since v0.54.0, the mechanism kept), started from a real file.
-  - build/main/workers/**
   - node_modules/ffmpeg-static/**
   - node_modules/@derhuerst/ffprobe-static/**
   - node_modules/better-sqlite3/**

@@ -1,5 +1,4 @@
 import { CalendarRegistry } from './calendar';
-import { SearchRegistry } from './search';
 import {
   applyPendingRestore,
   finishRestore,
@@ -27,12 +26,11 @@ import {
 } from './accounts';
 import { AssistantRegistry, rightKey } from './assistant';
 import { registerCoreActions } from './assistant-core';
-import { createAutomaticBackup, restoreBackup, snapshotDatabase } from './backups';
+import { createAutomaticBackup, restoreBackup } from './backups';
 import {
   dropModuleData,
   leftoverRows,
   leftoverTables,
-  legacyFoldersOf,
   readNote,
   RETIRED_MODULES,
   setAsideFolders,
@@ -155,15 +153,6 @@ export class Hub {
   readonly dataDir: string;
   readonly backupsDir: string;
   readonly modulesDataDir: string;
-  /** v0.45.0: the libraries of the loaded modules (served as media). */
-  private readonly libraryDirs: string[];
-  /** v0.46.0: folders outside userData a module lets the UI show (ctx.files.allowMediaRoot), by module. */
-  private readonly extraMediaRoots = new Map<string, Set<string>>();
-  /** v0.52.2 (ADR 0071): the checks made on every request of a media under a root, by root. */
-  private readonly mediaChecks = new Map<
-    string,
-    Set<(file: string) => boolean | Promise<boolean>>
-  >();
   readonly handle: DatabaseHandle;
   readonly logs: LogStore;
   readonly logger: ModuleLogger;
@@ -179,8 +168,6 @@ export class Hub {
   readonly accounts: AccountManager;
   readonly assistant = new AssistantRegistry();
   readonly calendar = new CalendarRegistry((id) => this.records.get(id)?.manifest?.name ?? id);
-  /** v0.47.0: the search of every module (Ctrl+K anywhere, §5.18). */
-  readonly search = new SearchRegistry((id) => this.records.get(id)?.manifest?.name ?? id);
   readonly hotkeys: HotkeyManager;
   /** Modules currently asking for the floating indicator. */
   private readonly overlayRequests = new Set<string>();
@@ -190,7 +177,6 @@ export class Hub {
     this.dataDir = options.dataDir;
     this.backupsDir = path.join(options.dataDir, 'backups');
     this.modulesDataDir = path.join(options.dataDir, 'modules');
-    this.libraryDirs = [];
     for (const dir of [this.dataDir, this.backupsDir, this.modulesDataDir]) {
       mkdirSync(dir, { recursive: true });
     }
@@ -208,10 +194,6 @@ export class Hub {
     this.scheduler = new Scheduler(this.handle);
     this.media = new MediaSigner(() => [
       this.modulesDataDir,
-      // v0.45.0: the user's files kept by modules (<userData>/<id>/, ctx.files.libraryDir).
-      ...this.libraryDirs,
-      // v0.46.0: an external folder a module was given by the user (e.g. an external disk).
-      ...[...this.extraMediaRoots.values()].flatMap((set) => [...set]),
       this.getOutputRoot(),
       options.assetsRoot,
     ]);
@@ -289,33 +271,6 @@ export class Hub {
   }
 
   /** Root folder for generated files (core setting "outputRoot"). */
-  /** v0.45.0: <userData>/<id>/, the user's files a module keeps (ctx.files.libraryDir), served as media. */
-  private libraryDirOf(id: string): string {
-    const dir = path.join(this.dataDir, id);
-    if (!this.libraryDirs.includes(dir)) this.libraryDirs.push(dir);
-    return dir;
-  }
-
-  /**
-   * v0.52.2 (ADR 0071): may this signed media file be served now? Every check
-   * a module gave for a root holding it (ctx.files.allowMediaRoot) must say
-   * yes; a check that throws says no. Called on every request (Range included).
-   */
-  async mediaAllowed(file: string): Promise<boolean> {
-    const absolute = path.resolve(file);
-    for (const [root, checks] of this.mediaChecks) {
-      if (absolute !== root && !absolute.startsWith(root + path.sep)) continue;
-      for (const check of checks) {
-        try {
-          if (!(await check(absolute))) return false;
-        } catch {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-
   getOutputRoot(): string {
     return String(this.settings.get(CORE_SCOPE, 'outputRoot') ?? this.host.getDefaultOutputRoot());
   }
@@ -458,7 +413,7 @@ export class Hub {
         );
       }
       const t1 = Date.now();
-      applyMigrations(this.handle.db, scope, pending, (id) => path.join(this.dataDir, id));
+      applyMigrations(this.handle.db, scope, pending);
       this.logger.info(
         `Migrations de « ${scope} » appliquées jusqu'à la version ${pending.at(-1)!.version} (${Date.now() - t1} ms)`,
       );
@@ -693,11 +648,6 @@ export class Hub {
         logger.info(`Sauvegarde de la base : ${path.basename(file)}`);
         return path.basename(file);
       },
-      snapshotTo: (file) => {
-        if (!path.isAbsolute(file)) throw new Error('Copie de la base : chemin absolu attendu');
-        snapshotDatabase(this.handle.db, file);
-        logger.info(`Copie de la base écrite : ${file}`);
-      },
     };
 
     const events = this.bus.forSource(id, logger, (off) => disposers.push(off));
@@ -709,29 +659,10 @@ export class Hub {
       files: createModuleFiles({
         moduleId: id,
         modulesDataDir: this.modulesDataDir,
-        libraryDir: this.libraryDirOf(id),
-        legacyFolders: () =>
-          legacyFoldersOf(this.handle.db, id, this.options.retiredModules ?? RETIRED_MODULES),
         assetsDir: path.join(this.options.assetsRoot, record.folder, 'assets'),
         getOutputRoot: () => this.getOutputRoot(),
         host: this.host,
         mediaUrl: (filePath) => this.media.url(filePath),
-        allowMediaRoot: (dir, rootOptions) => {
-          const resolved = path.resolve(dir);
-          const set = this.extraMediaRoots.get(id) ?? new Set<string>();
-          set.add(resolved);
-          this.extraMediaRoots.set(id, set);
-          const check = rootOptions?.check;
-          if (check) {
-            const checks = this.mediaChecks.get(resolved) ?? new Set();
-            checks.add(check);
-            this.mediaChecks.set(resolved, checks);
-          }
-          return () => {
-            this.extraMediaRoots.get(id)?.delete(resolved);
-            if (check) this.mediaChecks.get(resolved)?.delete(check);
-          };
-        },
       }),
       outputs: this.outputs.forModule(id),
       settings: {
@@ -755,7 +686,6 @@ export class Hub {
       notifications: createModuleNotifications(id, this.host, logger),
       assistant: this.assistant.forModule(manifest, logger, (off) => disposers.push(off)),
       calendar: this.calendar.forModule(id, (off) => disposers.push(off)),
-      search: this.search.forModule(id, (off) => disposers.push(off)),
       hotkeys: this.hotkeys.forModule(id, manifest.permissions?.globalKeys === true, (off) =>
         disposers.push(off),
       ),
@@ -765,12 +695,6 @@ export class Hub {
           this.host.showWindow(route);
         },
         setOverlay: (visible) => this.setOverlay(id, visible),
-        openWindow: (route, options) => {
-          if (!route.startsWith(`/m/${id}/`)) throw new Error(`Route invalide « ${route} »`);
-          if (!this.host.openWindow) return false;
-          this.host.openWindow(route, { title: String(options?.title ?? '').slice(0, 200) });
-          return true;
-        },
       },
       images: { normalise: normaliseImage },
       binaries: {

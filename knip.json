@@ -4,7 +4,6 @@
     "electron/main.ts",
     "electron/preload.ts",
     "modules/*/backend/index.ts",
-    "modules/*/backend/*.worker.ts",
     "modules/*/frontend/index.tsx",
     "modules/*/tests/**/*.{ts,mjs}",
     "tests/**/*.{ts,tsx}",

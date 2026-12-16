@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ModuleFiles } from '../../packages/sdk/backend';
-import type { MediaRootOptions } from '../../packages/sdk/core';
 import { isRunnable, mountsDisk } from '../../packages/sdk/core';
 import type { HostAdapter } from './host';
 
@@ -15,30 +14,16 @@ export function safeJoin(root: string, ...segments: string[]): string {
   return target;
 }
 
-/** Names a module library may not take (the hub's own folders and files in userData). */
-const RESERVED_LIBRARY_NAMES = new Set(['modules', 'backups', 'logs', 'outputs', 'sync', 'hub.db']);
-
 export function createModuleFiles(options: {
   moduleId: string;
   modulesDataDir: string;
-  /** v0.45.0: <userData>/<id>/, the user's files kept by the module (see ModuleFiles.libraryDir). */
-  libraryDir?: string;
   assetsDir: string;
   getOutputRoot: () => string;
   host: HostAdapter;
   mediaUrl: (filePath: string) => string;
-  /** v0.46.0: an external folder the UI may show (ctx.files.allowMediaRoot). */
-  allowMediaRoot?: (dir: string, options?: MediaRootOptions) => () => void;
-  /** v0.52.0: the folders retired modules left to this one (ModuleFiles.legacyFolders). */
-  legacyFolders?: () => string[];
 }): ModuleFiles {
   const dataDir = path.join(options.modulesDataDir, options.moduleId);
   mkdirSync(dataDir, { recursive: true });
-  const libraryDir = () => {
-    if (RESERVED_LIBRARY_NAMES.has(options.moduleId.toLowerCase()))
-      throw new Error(`Nom de module réservé pour un dossier de fichiers : ${options.moduleId}`);
-    return options.libraryDir ?? path.join(path.dirname(options.modulesDataDir), options.moduleId);
-  };
   const outputDir = () => {
     const dir = path.join(options.getOutputRoot(), options.moduleId);
     mkdirSync(dir, { recursive: true });
@@ -48,14 +33,6 @@ export function createModuleFiles(options: {
     assetsDir: options.assetsDir,
     assetPath: (...segments) => safeJoin(options.assetsDir, ...segments),
     mediaUrl: options.mediaUrl,
-    ...(options.allowMediaRoot
-      ? {
-          allowMediaRoot: (dir: string, rootOptions?: MediaRootOptions) => {
-            if (!path.isAbsolute(dir)) throw new Error('Dossier externe : chemin absolu attendu');
-            return options.allowMediaRoot!(dir, rootOptions);
-          },
-        }
-      : {}),
     mediaUrlIfExists: (filePath) => {
       if (!filePath || !existsSync(filePath)) return null;
       try {
@@ -84,28 +61,11 @@ export function createModuleFiles(options: {
       writeFileSync(target, data);
       return target;
     },
-    legacyFolders: () => options.legacyFolders?.() ?? [],
     trash: async (target) => {
-      // Only a file of this module's own data folder, or (v0.49.0) of the user's files it
-      // keeps (libraryDir) — never one of these folders themselves. v0.52.0: or exactly a
-      // folder a retired module left to it (legacyFolders), after Thomas confirmed.
-      const resolved = path.resolve(target);
-      if (options.legacyFolders?.().some((f) => path.resolve(f) === resolved)) {
-        await options.host.trashItem(resolved);
-        return;
-      }
-      let library: string | null;
-      try {
-        library = path.resolve(libraryDir());
-      } catch {
-        library = null; // a reserved module name: no library folder
-      }
-      const base =
-        library && (resolved === library || resolved.startsWith(library + path.sep))
-          ? library
-          : dataDir;
-      const inside = safeJoin(base, path.relative(base, resolved));
-      if (inside === path.resolve(base)) throw new Error('Refus : le dossier du module lui-même');
+      // Only a file of this module's own data folder, never the folder itself.
+      const inside = safeJoin(dataDir, path.relative(dataDir, path.resolve(target)));
+      if (inside === path.resolve(dataDir))
+        throw new Error('Refus : le dossier du module lui-même');
       if (existsSync(inside)) await options.host.trashItem(inside);
     },
     readFile: (target) => readFileSync(target),
@@ -128,16 +88,14 @@ export function createModuleFiles(options: {
     removeFile: (target) => {
       unlinkSync(safeJoin(dataDir, path.relative(dataDir, path.resolve(target))));
     },
-    open: async (target, openOptions) => {
-      // v0.45.0: never run a program, a script or a shortcut without a confirmation that named it.
-      if (isRunnable(target) && !openOptions?.runnable)
+    open: async (target) => {
+      // Never run a program, a script, a shortcut or mount a disk image.
+      if (isRunnable(target))
         throw new Error(
-          `Refus : « ${path.basename(target)} » ${mountsDisk(target) ? 'monte une image de disque' : 'lance un programme'} (confirmation nécessaire)`,
+          `Refus : « ${path.basename(target)} » ${mountsDisk(target) ? 'monte une image de disque' : 'lance un programme'}`,
         );
       await options.host.openPath(target);
     },
-    libraryDir: libraryDir(),
-    libraryPath: (...segments) => safeJoin(libraryDir(), ...segments),
     reveal: (target) => options.host.showItemInFolder(target),
   };
 }

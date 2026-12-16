@@ -222,14 +222,6 @@ La disposition est un JSON dans le réglage caché `ui.navigation` (`{ categorie
 
 Fermer la fenêtre alors que des tâches tournent (envoi YouTube, rendu) — zone de notification désactivée — ouvre une confirmation qui les liste (`electron/desktop.ts`) : elles s'arrêtent avec l'app ; un envoi YouTube reprend au lancement suivant là où il s'était arrêté, les autres tâches (rendus) sont marquées « interrompues » et sont à relancer.
 
-### Workers des modules (v0.47.1)
-
-Un module PC peut faire tourner un travail lourd hors du fil du serveur : un fichier `modules/<dossier>/backend/<nom>.worker.ts` est construit par `scripts/esbuild-config.mjs` dans `build/main/workers/<dossier>/<nom>.worker.cjs` (dépaqueté de l'asar), que le module lance avec `worker_threads`. En développement et dans les tests, le module le construit lui-même à la volée (esbuild). Premier usage : la lecture des textes du Coffre, déplacée dans Fichiers en v0.52.0 (ADR 0069) ; aucun worker depuis le retrait de Fichiers (v0.54.0), le mécanisme est gardé.
-
-### Fenêtres de lecture (v0.47.0, ADR 0058)
-
-`HostAdapter.openWindow(route, { title })` (facultatif, présent dans l'app de bureau) : `electron/reader-windows.ts` ouvre une `BrowserWindow` par appel sur `#/w<route>` (une page de module seule, `WindowLayout`, sans barre latérale), avec le même preload, `sandbox`, `contextIsolation`, le même refus des navigations hors de l'app et des fenêtres ouvertes par la page. F11 bascule le plein écran de cette fenêtre (le choix de la fenêtre principale n'est pas touché) ; Échap ne ferme rien. La dernière place donnée par Thomas (déplacée, redimensionnée, agrandie) est retenue dans `<userData>/reader-window.json` ; une nouvelle fenêtre se décale de 32 px par fenêtre ouverte. Elles se ferment avec la fenêtre principale. Le smoke test en ouvre une.
-
 ### « Ranger dans ToolBox » retiré (v0.54.0, ADR 0076)
 
 Le clic droit « Ranger dans ToolBox » et « Envoyer vers » (v0.47.0 à v0.53.x, ADR 0059, pour Fichiers) n'existent plus : `ctx.ui.receiveFiles`, `received-files.ts`, `--ranger` et la carte de Réglages › Général sont retirés. Ce que les anciennes versions avaient mis dans Windows est retiré par l'installateur (aussi lors d'une mise à jour), la désinstallation (`resources/build/installer.nsh`) et à chaque démarrage (`electron/shell-integration.ts`) : seulement les clés `HKCU\Software\Classes\*\shell\ToolBox.Ranger`, `…\Directory\shell\ToolBox.Ranger`, la valeur `HKCU\Software\ToolBox` `ShellMenu` et le raccourci « Ranger dans ToolBox.lnk » d'« Envoyer vers ». La CI Windows pose ces entrées avant l'installation et vérifie qu'elles disparaissent, et qu'une clé voisine reste.
@@ -278,16 +270,16 @@ sequenceDiagram
 
 ## Données
 
-| Donnée                                         | Emplacement (Windows)                                                                                                                                                                                               |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Base SQLite                                    | `%APPDATA%\ToolBox\hub.db` (tables `core__*` du socle, `<module>__*` des modules)                                                                                                                                   |
-| Fichiers des modules                           | `%APPDATA%\ToolBox\modules\<id>\`                                                                                                                                                                                   |
-| Fichiers de l'utilisateur gardés par un module | `%APPDATA%\ToolBox\<id>\` (`ctx.files.libraryDir`, v0.45 : le Coffre, ADR 0051 ; v0.52.0 : Coffre retiré, ses copies gardées dans `%APPDATA%\ToolBox\coffre-ancien-<date>\`, jamais supprimées sans clic, ADR 0069) |
-| Sauvegardes automatiques                       | `%APPDATA%\ToolBox\backups\` (deux rotations séparées : 10 dernières avant migration, 10 dernières avant suppression via `ctx.db.backup`)                                                                           |
-| Journaux                                       | `%APPDATA%\ToolBox\logs\` (14 jours)                                                                                                                                                                                |
-| Comptes connectés                              | table `core__accounts` (jetons OAuth chiffrés par safeStorage) ; client OAuth dans `core__settings` (portée `accounts`, secret chiffré)                                                                             |
-| Fichiers générés (vidéos…)                     | dossier de sortie réglable (par défaut `Vidéos\ToolBox\<id>\`), registre `core__outputs` (vérifié au démarrage et à chaque affichage ; suppression vers la Corbeille)                                               |
-| Application                                    | dossier d'installation, en lecture seule                                                                                                                                                                            |
+| Donnée                                | Emplacement (Windows)                                                                                                                                                 |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Base SQLite                           | `%APPDATA%\ToolBox\hub.db` (tables `core__*` du socle, `<module>__*` des modules)                                                                                     |
+| Fichiers des modules                  | `%APPDATA%\ToolBox\modules\<id>\`                                                                                                                                     |
+| Dossiers laissés par un module retiré | `%APPDATA%\ToolBox\<id>-ancien-<date>\` (le Coffre, v0.52.0 ; Fichiers, v0.54.0) : renommés, jamais supprimés par ToolBox                                             |
+| Sauvegardes automatiques              | `%APPDATA%\ToolBox\backups\` (deux rotations séparées : 10 dernières avant migration, 10 dernières avant suppression via `ctx.db.backup`)                             |
+| Journaux                              | `%APPDATA%\ToolBox\logs\` (14 jours)                                                                                                                                  |
+| Comptes connectés                     | table `core__accounts` (jetons OAuth chiffrés par safeStorage) ; client OAuth dans `core__settings` (portée `accounts`, secret chiffré)                               |
+| Fichiers générés (vidéos…)            | dossier de sortie réglable (par défaut `Vidéos\ToolBox\<id>\`), registre `core__outputs` (vérifié au démarrage et à chaque affichage ; suppression vers la Corbeille) |
+| Application                           | dossier d'installation, en lecture seule                                                                                                                              |
 
 Rien n'est jamais écrit dans le dossier d'installation. La désinstallation ne supprime pas `%APPDATA%\ToolBox` (`deleteAppDataOnUninstall: false`, vérifié par la CI Windows : `scripts/uninstall-keeps-data.ps1`). La variable `TOOLBOX_USER_DATA_DIR` permet d'utiliser un profil isolé (tests, CI).
 

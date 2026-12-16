@@ -19,7 +19,6 @@ import { generateToken } from '../backend/core/security';
 import { startServer, type RunningServer } from '../backend/server';
 import { attachDesktop, showWindow, startedHidden } from './desktop';
 import { closeOverlay, initOverlay } from './overlay';
-import { closeReaderWindows, initReaderWindows } from './reader-windows';
 import { removeOldShellIntegration } from './shell-integration';
 import { createElectronHost } from './host';
 import { runSmokeTest } from './smoke-test';
@@ -308,7 +307,6 @@ async function bootstrap(): Promise<void> {
   // v0.53.2: the window first, with its local page; the engine starts behind it.
   const window = createWindow();
   mainWindow = window;
-  mainWindow.on('closed', closeReaderWindows);
   const uiLoaded = new Promise<number>((resolve, reject) => {
     pageLoaded = { resolve, reject };
   });
@@ -350,7 +348,6 @@ async function bootstrap(): Promise<void> {
   allowOnlyMicrophone(appUrl);
   loadApp(window);
   initOverlay(appUrl);
-  initReaderWindows(appUrl, path.join(__dirname, 'preload.cjs'));
   // v0.54.0 (ADR 0076): the old « Ranger dans ToolBox » entries of Windows, gone with Fichiers.
   removeOldShellIntegration()
     .then((removed) => {
@@ -391,7 +388,6 @@ if (!app.requestSingleInstanceLock()) {
     const closing = server;
     server = null;
     closeOverlay();
-    closeReaderWindows();
     // Never hang on exit: give the hub 5 s to stop cleanly.
     const timeout = new Promise((resolve) => setTimeout(resolve, 5000));
     // app.quit() is ignored once will-quit was prevented: exit explicitly.

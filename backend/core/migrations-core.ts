@@ -24,8 +24,6 @@ export interface MigrationRuntime {
   randomId(): string;
   /** The UUID of a row that had a number before (see backend/core/legacy-id.ts). */
   legacyUuid(seed: string, kind: string, oldId: number): string;
-  /** v0.50.0: the folder of the user's files a module keeps (PC only). */
-  libraryDirOf?(scope: string): string;
 }
 
 const MIGRATIONS_TABLE = 'core__migrations';
@@ -150,7 +148,6 @@ function migrationDatabase(
 ): MigrationDatabase {
   let seed: string | null = null;
   return {
-    libraryDir: runtime.libraryDirOf?.(scope),
     exec: (sql) => void db.exec(sql),
     prepare: (sql) => db.prepare(sql) as ReturnType<MigrationDatabase['prepare']>,
     table: (name) => prefixedTable(scope, name),

@@ -233,7 +233,7 @@ export default defineBackendModule({
             .all() as ImportedRow[],
           localNow(),
         ),
-      // v0.47.0: « Maintenant » (first used by the retired Coffre) — the slots around now only (read only).
+      // v0.47.0: the slots around now only (read only).
       coursesNow: (withinMinutes) => {
         const now = localNow();
         const within = Math.max(0, Math.min(180, withinMinutes));

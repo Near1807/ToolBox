@@ -1,6 +1,6 @@
 # 0058 — Socle : les fenêtres de lecture (une page de module dans sa propre fenêtre)
 
-- Statut : acceptée (v0.47.0, marqué « Expérimental »)
+- Statut : acceptée (v0.47.0, marqué « Expérimental ») — v0.55.0 : retiré (`ctx.ui.openWindow`, `electron/reader-windows.ts`, route `#/w/…`), plus aucun module ne s'en servait.
 - Date : 23/11/2026
 - Référence : `docs/MODULES.md` §5.16, `docs/coffre/CAHIER-DES-CHARGES.md` (règle 9), ADR 0053
 

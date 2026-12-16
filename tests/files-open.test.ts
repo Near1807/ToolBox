@@ -1,15 +1,13 @@
-// v0.45.0 (ADR 0051): ctx.files for the user's files a module keeps — its
-// library (<userData>/<id>/) and the
-// refusal to run a program without a confirmation.
+// ctx.files.open never runs a program, a script, a shortcut nor mounts a disk image.
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isRunnable, mountsDisk, runnableQuestion } from '../packages/sdk/core';
+import { isRunnable, mountsDisk } from '../packages/sdk/core';
 import { createModuleFiles } from '../backend/core/files';
 import { createNullHost } from '../backend/core/host';
 
-describe('ctx.files: the user files kept by a module', () => {
+describe('ctx.files.open', () => {
   const setup = () => {
     const root = mkdtempSync(path.join(tmpdir(), 'toolbox-lib-'));
     const opened: string[] = [];
@@ -21,19 +19,10 @@ describe('ctx.files: the user files kept by a module', () => {
       host: createNullHost({ openPath: async (p) => void opened.push(p) }),
       mediaUrl: (p) => `media:${p}`,
     });
-    return { root, files, opened };
+    return { files, opened };
   };
 
-  it('the library is <userData>/<id>/, beside the modules’ data; nothing outside it', () => {
-    const { root, files } = setup();
-    expect(files.libraryDir).toBe(path.join(root, 'kept'));
-    expect(files.libraryPath('Cours', 'Thermo', 'a.pdf')).toBe(
-      path.join(root, 'kept', 'Cours', 'Thermo', 'a.pdf'),
-    );
-    expect(() => files.libraryPath('..', 'hub.db')).toThrow();
-  });
-
-  it('a program, a script or a shortcut is never opened without « runnable »', async () => {
+  it('a program, a script or a shortcut is never opened', async () => {
     const { files, opened } = setup();
     for (const name of [
       'setup.exe',
@@ -70,19 +59,12 @@ describe('ctx.files: the user files kept by a module', () => {
       expect(isRunnable(name), name).toBe(false);
     expect(mountsDisk('win.ISO')).toBe(true);
     expect(mountsDisk('main.py')).toBe(false);
-    expect(runnableQuestion('win.iso')).toMatch(
-      /« win\.iso » est une image de disque : l’ouvrir la MONTE/,
-    );
-    expect(runnableQuestion('main.py')).toMatch(
-      /« main\.py » est un programme ou un script : l’ouvrir le LANCE/,
-    );
     for (const name of ['C:/x/main.py', 'C:/x/gui.pyw', 'C:/x/j.js', 'C:/x/s.ps1'])
       await expect(files.open(name)).rejects.toThrow(/lance un programme/);
     await expect(files.open('C:/x/win.iso')).rejects.toThrow(/monte une image de disque/);
     await expect(files.open('C:/x/setup.exe')).rejects.toThrow(/lance un programme/);
     expect(opened).toEqual([]);
-    await files.open('C:/x/setup.exe', { runnable: true });
     await files.open('C:/x/cours.pdf');
-    expect(opened).toEqual(['C:/x/setup.exe', 'C:/x/cours.pdf']);
+    expect(opened).toEqual(['C:/x/cours.pdf']);
   });
 });

@@ -17,7 +17,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import type { ModuleContext } from '@hub/sdk/backend';
 import { Hub, type HubOptions } from '../backend/core/hub';
 import { createNullHost } from '../backend/core/host';
 import {
@@ -201,7 +200,7 @@ describe('modules retirés (socle, ADR 0069)', () => {
     expect(existsSync(path.join(dataDir, 'coffre'))).toBe(false);
   });
 
-  it('le successeur lit une fois les anciennes tables (sa migration d’abord), voit les dossiers et seul lui peut les envoyer à la Corbeille', async () => {
+  it('le successeur lit une fois les anciennes tables (sa migration d’abord), les dossiers sont renommés', async () => {
     const dataDir = mkdtempSync(path.join(tmpdir(), 'toolbox-retired-'));
     const db = new Database(path.join(dataDir, 'hub.db'));
     db.exec(
@@ -210,11 +209,7 @@ describe('modules retirés (socle, ADR 0069)', () => {
     db.close();
     mkdirSync(path.join(dataDir, 'old'));
     writeFileSync(path.join(dataDir, 'old', 'a.txt'), 'a');
-    const trashed: string[] = [];
-    let files: ModuleContext['files'] | null = null;
-    let otherFiles: ModuleContext['files'] | null = null;
     const hub = await start(dataDir, {
-      host: createNullHost({ trashItem: async (p) => void trashed.push(p) }),
       retiredModules: [{ id: 'old', since: '0.52.0', successor: 'succ', reason: 'test' }],
       modules: [
         fakeModule('succ', {
@@ -231,19 +226,13 @@ describe('modules retirés (socle, ADR 0069)', () => {
                 },
               },
             ],
-            register: (ctx) => void (files = ctx.files),
+            register: () => {},
           },
         }),
-        fakeModule('other', { backend: { register: (ctx) => void (otherFiles = ctx.files) } }),
       ],
     });
     const kept = path.join(dataDir, `old-ancien-${dayStamp()}`);
-    expect(files!.legacyFolders()).toEqual([kept]);
-    expect(otherFiles!.legacyFolders()).toEqual([]);
-    await expect(otherFiles!.trash(kept)).rejects.toThrow();
-    await expect(files!.trash(path.join(dataDir, 'hub.db'))).rejects.toThrow();
-    await files!.trash(kept);
-    expect(trashed).toEqual([kept]);
+    expect(readFileSync(path.join(kept, 'a.txt'), 'utf8')).toBe('a');
     await hub.stop();
     const after = new Database(path.join(dataDir, 'hub.db'), { readonly: true });
     expect(after.prepare('SELECT * FROM succ__kept').all()).toEqual([{ id: '1', name: 'gardé' }]);

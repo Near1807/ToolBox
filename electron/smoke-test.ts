@@ -1,6 +1,5 @@
 import { writeFileSync } from 'node:fs';
 import type { BrowserWindow } from 'electron';
-import { openReaderWindow, readerWindowCount, closeReaderWindows } from './reader-windows';
 import { TOKEN_HEADER } from '../backend/core/security';
 import type { SystemInfo } from '../backend/server';
 
@@ -110,15 +109,6 @@ export async function runSmokeTest(
       return null;
     });
     if (ms !== null) check('ui-under-10s', ms < 10_000, `${ms} ms`);
-    // v0.47.0: a reading window opens (a module's page alone).
-    try {
-      openReaderWindow('/m/template/', 'Smoke');
-      const opened = readerWindowCount();
-      closeReaderWindows();
-      check('reader-window', opened === 1, `fenêtres=${opened}`);
-    } catch (error) {
-      check('reader-window', false, String(error));
-    }
     const title = (await window.webContents.executeJavaScript('document.title')) as string;
     check('ui-loaded', title === 'ToolBox', `title="${title}"`);
   } catch (error) {

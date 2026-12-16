@@ -1,6 +1,6 @@
 # 0051 — Fichiers de l'utilisateur gardés par un module
 
-- Statut : acceptée (v0.45.0)
+- Statut : acceptée (v0.45.0) — v0.55.0 : `ctx.files.libraryDir` / `libraryPath` retirés (plus aucun module ne s'en servait).
 - Date : 23/11/2026
 
 ## Contexte
