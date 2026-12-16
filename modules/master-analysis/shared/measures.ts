@@ -341,7 +341,7 @@ export function sectionMeasures(a: Analysis, sections: Section[]) {
 }
 
 /** b − a for every number of the measures (null when either is missing). */
-export function difference(a: Measures, b: Measures) {
+function difference(a: Measures, b: Measures) {
   const d = (x: number | null, y: number | null) => (x === null || y === null ? null : y - x);
   return {
     integrated: d(a.integrated, b.integrated),
