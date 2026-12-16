@@ -1,6 +1,6 @@
 # ToolBox
 
-Hub d'outils personnel : une application de bureau Windows qui regroupe des modules (outils). Première section : **Musique** (génération de vidéos YouTube et Instagram à partir d'un morceau et de sa cover, statistiques YouTube).
+Hub d'outils personnel : une application de bureau Windows qui regroupe des modules (outils), et une appli Android synchronisée sur le réseau local pour une partie d'entre eux. Sections : **Musique** (bibliothèque, analyse du master, vidéos YouTube et Instagram, Reels, planning de sortie, statistiques YouTube), **Outils** (Agenda, To-do, Boîte à idées, Timer, Sauvegarde, assistant vocal local) et **Vie perso** (Sport, Courses).
 
 ## Démarrer
 
