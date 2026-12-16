@@ -58,7 +58,7 @@ describe('meal filters (tab « Repas » and planning picker)', () => {
     expect(shown({ keep: 'freezable' })).toEqual(['Curry de pois chiches']);
   });
   it('the tab and the picker use this very function and the same filter component', () => {
-    for (const file of ['index.tsx', 'MealPicker.tsx']) {
+    for (const file of ['MealsTab.tsx', 'MealPicker.tsx']) {
       const code = readFileSync(path.join(__dirname, '../frontend', file), 'utf8');
       expect(code).toContain('filterMeals(');
       expect(code).toContain('<MealFilters');
