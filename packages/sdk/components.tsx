@@ -1,7 +1,7 @@
 // Shared components for generated elements (videos, Reels, posts…). Every
 // module shows its generated files with these, so they look and behave the
 // same everywhere (docs/MODULES.md §8). Styles: `ui-*` classes of
-// frontend/src/styles.css, colours from the theme tokens only.
+// frontend/src/styles/, colours from the theme tokens only.
 import {
   useEffect,
   useId,

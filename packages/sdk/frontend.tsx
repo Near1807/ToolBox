@@ -789,7 +789,7 @@ export function quickAddDestinationsOf(
 }
 
 // ---------------------------------------------------------------------------
-// UI components (styles: frontend/src/styles.css)
+// UI components (styles: frontend/src/styles/)
 // ---------------------------------------------------------------------------
 
 export function Page(props: {

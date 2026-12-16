@@ -1,0 +1,506 @@
+/* ------------------------------------------------------------------ cards */
+.card {
+  position: relative;
+  background-color: var(--surface);
+  background-image: var(--texture);
+  backdrop-filter: blur(var(--blur)) saturate(130%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  margin-bottom: 14px;
+  box-shadow: var(--elev-raised);
+}
+
+.card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.card__header h2 {
+  margin: 0;
+}
+
+.card--error {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--border));
+}
+
+.empty-state {
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  padding: 36px;
+  text-align: center;
+  background: var(--surface);
+}
+
+.empty-state p {
+  margin: 0.25rem 0;
+}
+
+.info-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.info-list dt {
+  color: var(--text-2);
+}
+
+.info-list dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+/* ------------------------------------------------------------------ buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--accent-grad);
+  color: var(--text-on-accent);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--button-shadow);
+  transition:
+    transform var(--fast) var(--ease),
+    filter var(--fast),
+    background var(--fast),
+    border-color var(--fast),
+    box-shadow var(--fast);
+}
+
+.button:hover {
+  filter: brightness(1.08);
+}
+
+.button:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+  box-shadow: var(--pressed);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+  filter: none;
+}
+
+.button--secondary {
+  background: var(--surface-2);
+  color: var(--text);
+  border-color: var(--control-border);
+  box-shadow: var(--control-shadow);
+}
+
+.button--secondary:hover {
+  background: var(--surface-hover);
+  filter: none;
+}
+
+.button--danger {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  box-shadow: var(--control-shadow);
+}
+
+.button--danger:hover {
+  background: color-mix(in srgb, var(--danger) 26%, transparent);
+  filter: none;
+}
+
+.button--small {
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 0.84em;
+  gap: 5px;
+}
+
+.icon-button {
+  width: 30px;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.icon-button:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* ------------------------------------------------------------------ home */
+.home-section {
+  margin-bottom: 26px;
+}
+
+.home-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-section h2::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.module-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+}
+
+.module-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface);
+  backdrop-filter: blur(var(--blur));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 18px;
+  color: var(--text);
+  text-decoration: none;
+  background-image: var(--texture);
+  box-shadow: var(--elev-flat);
+  transition:
+    border-color var(--fast),
+    box-shadow var(--fast),
+    transform var(--fast) var(--ease);
+}
+
+.module-card--link:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: var(--elev-hover);
+  transform: translateY(-1px);
+}
+
+.module-card--link:active {
+  box-shadow: var(--pressed);
+}
+
+.module-card--disabled {
+  opacity: 0.65;
+}
+
+.module-card__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.module-card__icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 1.15rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.module-card__name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  flex: 1;
+}
+
+.module-card__description {
+  margin: 0;
+  font-size: 0.88em;
+}
+
+/* ------------------------------------------------------------------ badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.badge--loaded,
+.badge--succeeded,
+.badge--success {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+
+.badge--running,
+.badge--queued,
+.badge--accent {
+  color: var(--accent-2);
+  border-color: color-mix(in srgb, var(--accent-2) 35%, transparent);
+  background: color-mix(in srgb, var(--accent-2) 10%, transparent);
+}
+
+.badge--failed,
+.badge--danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+
+.badge--warning,
+.badge--missing-dependencies,
+.badge--interrupted {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+
+/* ------------------------------------------------------------------ forms */
+.input {
+  background: var(--field);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  min-width: 0;
+  width: 100%;
+  box-shadow: var(--inset);
+  transition:
+    border-color var(--fast),
+    box-shadow var(--fast);
+}
+
+.input::placeholder {
+  color: var(--text-3);
+}
+
+.input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  box-shadow:
+    var(--inset),
+    0 0 0 3px var(--accent-soft);
+}
+
+textarea.input {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.input--short {
+  max-width: 150px;
+}
+
+select.input {
+  width: auto;
+}
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
+/*
+ * Checkboxes, radios, sliders and tabs drawn with the tokens, for the themes
+ * that ask for it (--controls: drawn). Elsewhere they stay native, unchanged.
+ */
+@container style(--controls: drawn) {
+  input[type='checkbox'],
+  input[type='radio'] {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    position: relative;
+    vertical-align: -0.25em;
+    margin: 0 3px;
+    border: 1px solid var(--control-border);
+    border-radius: 5px;
+    background: var(--field);
+    box-shadow: var(--inset);
+    cursor: pointer;
+    transition:
+      background var(--fast),
+      box-shadow var(--fast);
+  }
+
+  input[type='radio'] {
+    border-radius: 50%;
+  }
+
+  input[type='checkbox']:checked,
+  input[type='radio']:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: var(--glow-active);
+  }
+
+  input[type='checkbox']:checked::after {
+    content: '';
+    position: absolute;
+    left: 5px;
+    top: 1px;
+    width: 5px;
+    height: 10px;
+    border: solid var(--text-on-accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
+
+  input[type='radio']:checked::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    background: var(--text-on-accent);
+  }
+
+  input[type='checkbox']:disabled,
+  input[type='radio']:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  input[type='range'] {
+    appearance: none;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--field);
+    box-shadow: var(--inset);
+  }
+
+  input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1px solid var(--control-border);
+    background: var(--accent);
+    box-shadow: var(--control-shadow), var(--glow-active);
+    cursor: pointer;
+  }
+
+  /* Selected tab of every tab bar (modules keep their layout; the theme gives the relief). */
+  [role='tablist'] [role='tab'] {
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    transition:
+      background var(--fast),
+      box-shadow var(--fast),
+      color var(--fast);
+  }
+
+  [role='tablist'] [role='tab'][aria-selected='true'] {
+    background: var(--tab-active-bg);
+    box-shadow: var(--tab-active-shadow);
+  }
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.settings-form__field {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 4px 16px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.settings-form__field .inline-form {
+  margin: 0;
+}
+
+.settings-form__field input[type='checkbox'] {
+  justify-self: start;
+}
+
+.settings-form__help {
+  grid-column: 2;
+  margin: 0;
+  font-size: 0.85em;
+  color: var(--text-2);
+}
+
+.settings-form__actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.settings-form__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.settings-form__days label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ lists */
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+.list__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.list__item:last-child {
+  border-bottom: none;
+}
+
+.list__item--top {
+  align-items: flex-start;
+}
+
+.list__item p {
+  margin: 4px 0 0;
+}

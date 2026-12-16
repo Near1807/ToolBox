@@ -1,0 +1,253 @@
+/*
+ * ToolBox interface. Every colour, radius, shadow and font comes from a theme
+ * token (frontend/src/themes/*.css, docs/THEMES.md): no colour literal here or
+ * in the modules (checked by `npm run lint`). Modules reuse these classes and tokens.
+ */
+
+/*
+ * Compatibility names (kept for modules written before the themes) and the
+ * defaults of the optional tokens; also on a theme preview (gallery), so
+ * that its tokens are computed from the previewed theme.
+ */
+:root,
+[data-theme-preview] {
+  --bg-elevated: var(--surface-solid);
+  --bg-hover: var(--surface-hover);
+  --text-muted: var(--text-2);
+  --accent-strong: var(--accent-2);
+  --font: var(--font-sans);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --fast: 160ms;
+
+  /*
+   * Optional theme tokens (docs/THEMES.md, « Tokens facultatifs »): a theme
+   * that leaves them out looks exactly as before these tokens existed.
+   * « No shadow » is written `0 0 transparent` (never `none`): these
+   * shadows are combined in lists, where `none` would void the declaration.
+   */
+  /* Relief: elevation levels, a hollow surface, the pressed state. */
+  --elev-flat: 0 0 transparent;
+  --elev-hover: var(--glow);
+  --elev-raised: inset 0 1px 0 color-mix(in srgb, var(--text) 4%, transparent), var(--shadow);
+  --elev-modal: var(--shadow);
+  --elev-popover: var(--shadow);
+  --inset: 0 0 transparent;
+  --pressed: 0 0 transparent;
+  --press-scale: 0.97;
+  /* Controls at rest: primary button, secondary buttons and tabs. */
+  --button-shadow: var(--glow);
+  --control-shadow: 0 0 transparent;
+  --control-border: var(--border-strong);
+  /* `drawn`: checkboxes, radios, sliders and tabs drawn with the tokens (else native, as before). */
+  --controls: native;
+  /* Surface texture (an image or `none`; never a network address). */
+  --texture: none;
+  /* Glow of the active element (selected tab, current page, checked control). */
+  --glow-active: 0 0 transparent;
+  /* Selected tab: background and shadow. */
+  --tab-active-bg: transparent;
+  --tab-active-shadow: 0 0 transparent;
+  /* Focus ring, always visible on the keyboard. */
+  --focus-color: var(--accent-2);
+  --focus-width: 2px;
+  /* Charts: area under the series (opacity at the top, at the bottom), bars (opacity at the bottom). */
+  --chart-area-top: 0;
+  --chart-area-bottom: 0;
+  --chart-bar-bottom: 1;
+  --chart-grid: var(--border);
+  /* Section titles (h2, h3): letter case and spacing (technical themes). */
+  --title-transform: none;
+  --title-spacing: -0.015em;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background:
+    radial-gradient(900px 600px at 10% -10%, var(--bg-glow-1), transparent 60%),
+    radial-gradient(800px 500px at 110% 10%, var(--bg-glow-2), transparent 60%), var(--texture),
+    var(--bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Floating indicator window (#/overlay): transparent, only the modules' Overlay. */
+.overlay-window,
+.overlay-window body,
+.overlay-window #root {
+  background: transparent;
+}
+
+.overlay-window body {
+  overflow: hidden;
+}
+
+/* The floating window takes the size of this column (MODULES.md §5.16). */
+.overlay {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: 520px;
+  padding: 8px;
+  user-select: none;
+}
+
+.overlay__grip {
+  /* Rim around the handle: it sees the pointer before the drag region does. */
+  padding: 6px 10px;
+}
+.overlay__grip-handle {
+  display: block;
+  -webkit-app-region: drag;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  color: var(--text-3);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  cursor: grab;
+  opacity: 0.75;
+}
+.overlay__grip:hover .overlay__grip-handle {
+  opacity: 1;
+  color: var(--text);
+}
+.floating-panel {
+  display: flex;
+  justify-content: center;
+  max-width: 100%;
+}
+/* Nothing but the panels is drawn: the window is the size of the column, so a
+   panel's outer shadow (the themes' --elev-modal) would be cut at the window's
+   edge and show as a dark veil around it. The panels keep their border. */
+.overlay-window .floating-panel > *,
+.overlay-window .overlay__grip-handle {
+  box-shadow: none !important;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: var(--title-spacing);
+}
+
+h2,
+h3 {
+  text-transform: var(--title-transform);
+}
+
+h1 {
+  font-size: 1.75rem;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: 1.05rem;
+}
+
+h3 {
+  font-size: 0.95rem;
+  margin-top: 1.25rem;
+}
+
+a {
+  color: var(--accent-2);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 0.05em 0.4em;
+  border-radius: 6px;
+  word-break: break-all;
+}
+
+kbd {
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  color: var(--text-2);
+}
+
+/* Helpers */
+.muted {
+  color: var(--text-2);
+}
+
+.faint {
+  color: var(--text-3);
+}
+
+.error {
+  color: var(--danger);
+}
+
+.success {
+  color: var(--success);
+}
+
+.small {
+  font-size: 0.88em;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.num,
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.label {
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}

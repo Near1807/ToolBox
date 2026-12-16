@@ -628,7 +628,7 @@ export default defineFrontendModule({
 | `Tabs` | v0.41.0 : une page en onglets (« Synchro » / « Réseaux et adresses »), même aspect sur le PC et le téléphone, flèches du clavier |
 | `useModuleNames()` | v0.41.0 : le nom lisible d'un module présent (« Sport »), pour dire d'où vient un élément d'un autre outil ; `null` s'il n'est pas là |
 
-**Boutons-icônes** (v0.41.0) : `className="icon-button"` (30 × 30, icône de 16 px centrée, sans remplissage du navigateur) ; la règle est commune (`frontend/src/styles.css`), jamais un réglage par module.
+**Boutons-icônes** (v0.41.0) : `className="icon-button"` (30 × 30, icône de 16 px centrée, sans remplissage du navigateur) ; la règle est commune (`frontend/src/styles/`), jamais un réglage par module.
 
 Un besoin non couvert : enrichir le composant du SDK (pour tous), pas en écrire un autre dans le module.
 
