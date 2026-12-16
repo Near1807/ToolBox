@@ -2,6 +2,7 @@
 // units and their conversions (g ↔ kg, ml ↔ cl ↔ l), quantities scaled to
 // the portions planned, added up per ingredient, grouped by aisle; pieces
 // and weight added together when the ingredient has a piece weight.
+import { foldText } from '@hub/sdk/core';
 
 export const UNITS = [
   'g',
@@ -138,11 +139,5 @@ export function formatAmount(a: Amount): string {
 
 /** Lower case, accents removed (search, duplicates). */
 export function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae')
-    .trim();
+  return foldText(text).replace(/œ/g, 'oe').replace(/æ/g, 'ae').trim();
 }

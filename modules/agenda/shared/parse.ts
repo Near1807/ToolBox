@@ -24,6 +24,7 @@ import {
 } from '@hub/sdk/dates';
 import { categoryFromTag, DEADLINE_CATEGORY, DEFAULT_CATEGORY } from './categories';
 import { addMinutes, dayLabel, eventWhen, timeOf, WEEKDAYS } from './time';
+import { foldText } from '@hub/sdk/core';
 
 export type Parsed =
   | {
@@ -74,10 +75,7 @@ const MONTHS = [
 ];
 
 const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  foldText(s)
     .replace(/[’']/g, ' ')
     .replace(/[,.;!?]+$/, '');
 

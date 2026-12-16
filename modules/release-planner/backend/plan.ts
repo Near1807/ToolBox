@@ -2,6 +2,7 @@
 // template the user edits in the settings, then spread so that no day gets
 // more than N publications per platform. Pure functions, unit-tested.
 import { addDays, weekday } from './time';
+import { foldText } from '@hub/sdk/core';
 
 export type ItemKind = 'youtube' | 'short' | 'insta-post' | 'insta-reel';
 type Platform = 'youtube' | 'instagram';
@@ -48,7 +49,7 @@ export function itemLabel(kind: ItemKind, position: number): string {
   }
 }
 
-const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+const normalize = (text: string) => foldText(text).trim();
 
 /**
  * Reads the template: one line per day, "J+2 : Reel 1, Short 1". Known

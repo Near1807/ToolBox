@@ -2,13 +2,11 @@
 // takes the parameters out of what was said, so no generative AI is needed.
 // Spoken French is messy (« euh », « s'il te plaît », « tu peux… »): these
 // helpers clean it, then cut the phrase into a command and its values.
+import { foldText } from './match';
 
 /** Lower case, no accents, single spaces, apostrophes and dashes as spaces (for matching only). */
 export function normaliseUtterance(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  return foldText(text)
     .replace(/[’'`-]/g, ' ')
     .replace(/[^a-z0-9#\s]/g, ' ')
     .replace(/\s+/g, ' ')

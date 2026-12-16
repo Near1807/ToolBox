@@ -11,9 +11,8 @@ import {
   HttpError,
   idParam,
   listPhrase,
-  matchByName,
   type ModuleContext,
-  NotFoundError,
+  pickByName,
   requestBody,
 } from '@hub/sdk/backend';
 import type { MusicLibraryService, Track } from '../../music-library/contract';
@@ -839,32 +838,27 @@ export default defineBackendModule({
           };
         };
         if (params.track) {
-          const match = matchByName(library.listTracks(), String(params.track), (t) => [
-            t.title,
-            ...(t.nicknames ?? []),
-          ]);
-          if (match.kind === 'none')
-            throw new NotFoundError(
-              'track',
-              'le morceau',
-              String(params.track),
-              match.suggestions.map((t) => t.title),
-            );
-          if (match.kind === 'ambiguous') {
-            throw new HttpError(
-              409,
-              `Plusieurs morceaux correspondent : ${listPhrase(match.items.slice(0, 4).map((t) => t.title))}. Lequel ?`,
-            );
-          }
-          const pack = describe(match.item.id);
+          const picked = pickByName(
+            library.listTracks(),
+            String(params.track),
+            (t) => [t.title, ...(t.nicknames ?? [])],
+            {
+              param: 'track',
+              what: 'le morceau',
+              label: (t) => t.title,
+              ambiguous: (items) =>
+                `Plusieurs morceaux correspondent : ${listPhrase(items.slice(0, 4).map((t) => t.title))}. Lequel ?`,
+            },
+          );
+          const pack = describe(picked.id);
           if (!pack)
             return {
-              message: `${match.item.title} n’a pas encore de pack Instagram.`,
-              data: { track: match.item.title, pack: null },
+              message: `${picked.title} n’a pas encore de pack Instagram.`,
+              data: { track: picked.title, pack: null },
             };
           return {
-            message: `Pack Instagram de ${match.item.title} : ${pack.published} publié(s) sur ${pack.total} ; ${listPhrase(pack.items.map((i) => `${i.label} ${i.published ? 'publié' : i.state}`))}.`,
-            data: { track: match.item.title, pack },
+            message: `Pack Instagram de ${picked.title} : ${pack.published} publié(s) sur ${pack.total} ; ${listPhrase(pack.items.map((i) => `${i.label} ${i.published ? 'publié' : i.state}`))}.`,
+            data: { track: picked.title, pack },
           };
         }
         const open = library

@@ -11,6 +11,7 @@ import type { MatchResult } from './matcher';
 import type { ChatMessage, ChatModel, ToolCall, ToolSchema } from './ollama';
 import { OllamaError } from './ollama';
 import { SentenceSplitter, splitSentences } from './sentences';
+import { foldText } from '@hub/sdk/core';
 
 export interface TurnAction {
   actionId: string;
@@ -40,10 +41,7 @@ export type Pending =
 
 /** « le premier », « la deuxième », « 2 », or words of one of the labels; null if unclear. */
 export function pickChoice(text: string, labels: string[]): number | null {
-  const said = text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  const said = foldText(text)
     .replace(/[^a-z0-9 ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -51,10 +49,7 @@ export function pickChoice(text: string, labels: string[]): number | null {
   if (/^(?:(?:le|la|l) )?(?:deuxieme|second|seconde|2|deux|2e|autre)(?: .*)?$/.test(said))
     return labels.length > 1 ? 1 : null;
   const scores = labels.map((label) => {
-    const words = label
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
+    const words = foldText(label)
       .split(/[^a-z0-9]+/)
       .filter((w) => w.length > 3);
     return words.filter((w) => said.includes(w)).length;
@@ -188,10 +183,7 @@ export function toolSchemas(actions: AssistantActionInfo[]): ToolSchema[] {
 }
 
 const normalise = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  foldText(text)
     .replace(/[^a-z ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

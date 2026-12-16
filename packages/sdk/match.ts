@@ -23,11 +23,13 @@ const STOP = new Set([
   'the',
 ]);
 
+/** Lower case, accents removed: « Élan » and « elan » are the same word. */
+export function foldText(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
 function normaliseName(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  return foldText(text)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }

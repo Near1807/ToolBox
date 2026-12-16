@@ -5,6 +5,7 @@
 // durations (« ~2h »). Pure functions, portable (also on the phone), tested
 // in modules/todo/tests/dates.test.ts and duration.test.ts.
 // Days are plain calendar days "YYYY-MM-DD" (no time, no time zone).
+import { foldText } from './match';
 
 const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 const MONTHS = [
@@ -121,10 +122,7 @@ export function localToday(now = new Date()): string {
 }
 
 function normalise(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  return foldText(text)
     .replace(/[’'`-]/g, ' ')
     .replace(/[,.;!?]/g, ' ')
     .replace(/\s+/g, ' ')

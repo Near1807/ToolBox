@@ -4,10 +4,11 @@
 // the SAME identifier on the PC and the phone: a UUID v5 of the folded name.
 // Pure, synchronous (a migration runs inside a transaction), portable (no
 // Node, no Web Crypto: SHA-1 written here).
+import { foldText } from '@hub/sdk/core';
 
 /** A name as compared: no accents, lower case, single spaces, trimmed. */
 export function foldName(name: string): string {
-  return name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return foldText(name).replace(/\s+/g, ' ').trim();
 }
 
 /** The namespace of the Agenda's categories (fixed, never change it). */

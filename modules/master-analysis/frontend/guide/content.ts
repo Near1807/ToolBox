@@ -4,6 +4,7 @@
 // its numbered marks (positions measured by scripts/guide-captures.mjs, kept
 // in shots.json). Keep it in step with the interface: any change of a view,
 // a graph or a measure updates its section in the same commit (MODULES.md §7.4).
+import { foldText } from '@hub/sdk/core';
 
 export type Block =
   | string
@@ -758,7 +759,7 @@ export function sectionById(id: string): GuideSection | null {
 }
 
 /** Lower case, without accents: what the search compares. */
-export const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+export const fold = (text: string) => foldText(text);
 
 /** Plain text of a block, links and bold marks removed. */
 function plainText(block: Block): string {

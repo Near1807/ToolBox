@@ -1,5 +1,6 @@
 import { colorValue as colorOf } from './palette';
 import { foldName } from './category-id';
+import { foldText } from '@hub/sdk/core';
 
 // Categories and their colours: each one takes one of the theme's eight
 // categorical tokens (--series-1 … --series-8), never a colour of its own.
@@ -48,7 +49,7 @@ export const categoryColor = (category: string) => `var(--series-${categoryIndex
 
 /** « #cours » → « Cours » (one of ours when it matches, else the word, capitalised). */
 export function categoryFromTag(tag: string): string {
-  const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const fold = (s: string) => foldText(s);
   const wanted = fold(tag.replace(/^#/, ''));
   const own = FIXED_CATEGORIES.find((c) => {
     const f = fold(c);

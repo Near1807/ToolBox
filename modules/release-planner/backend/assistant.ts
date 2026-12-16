@@ -2,14 +2,7 @@
 // read the agenda (today, this week, late) and a track's release. Sending to
 // YouTube, publishing and moving a scheduled date stay with the user: they are
 // declared « sensitive » (never run, the assistant offers to open the page).
-import {
-  extractName,
-  HttpError,
-  matchByName,
-  type ModuleContext,
-  normaliseUtterance,
-  NotFoundError,
-} from '@hub/sdk/backend';
+import { extractName, type ModuleContext, normaliseUtterance, pickByName } from '@hub/sdk/backend';
 import type { Track } from '../../music-library/contract';
 import type { ItemState } from './status';
 
@@ -297,27 +290,22 @@ export function registerAssistantActions(
     extract: extractRelease,
     risk: 'read',
     run: (params) => {
-      const match = matchByName(source.tracks(), String(params.track), (t) => [
-        t.title,
-        ...(t.nicknames ?? []),
-      ]);
-      if (match.kind === 'none')
-        throw new NotFoundError(
-          'track',
-          'le morceau',
-          String(params.track),
-          match.suggestions.map((t) => t.title),
-        );
-      if (match.kind === 'ambiguous') {
-        throw new HttpError(
-          409,
-          `Plusieurs morceaux correspondent : ${match.items
-            .slice(0, 4)
-            .map((t) => t.title)
-            .join(', ')}. Lequel ?`,
-        );
-      }
-      const track = match.item;
+      const picked = pickByName(
+        source.tracks(),
+        String(params.track),
+        (t) => [t.title, ...(t.nicknames ?? [])],
+        {
+          param: 'track',
+          what: 'le morceau',
+          label: (t) => t.title,
+          ambiguous: (items) =>
+            `Plusieurs morceaux correspondent : ${items
+              .slice(0, 4)
+              .map((t) => t.title)
+              .join(', ')}. Lequel ?`,
+        },
+      );
+      const track = picked;
       const release = source.releaseOf(track.id);
       if (!release)
         return {

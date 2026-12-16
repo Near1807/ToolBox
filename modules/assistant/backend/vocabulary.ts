@@ -5,6 +5,7 @@
 //   recording (its « prompt »), so it writes « Obsidian » and not « obsidienne »;
 // - nicknames of the tools (« mes tâches » → To-do), used by « ouvre … ».
 import type { Migration, ModuleDatabase } from '@hub/sdk/backend';
+import { foldText } from '@hub/sdk/core';
 
 /** English words (and words of the trade) prefilled in the list, editable. */
 const DEFAULT_WORDS = [
@@ -102,10 +103,7 @@ export const VOCABULARY_MIGRATION: Migration = {
 
 /** Lower case, no accents, apostrophes and dashes as spaces: for comparing words. */
 function foldWord(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  return foldText(text)
     .replace(/[’'`-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();

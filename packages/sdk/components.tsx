@@ -11,7 +11,15 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { Button, copyText, MissingFile, ProgressBar, startFileDrag } from './frontend';
+import {
+  Button,
+  copyText,
+  EmptyState,
+  ErrorMessage,
+  MissingFile,
+  ProgressBar,
+  startFileDrag,
+} from './frontend';
 import { Icon } from './icons';
 
 // ---------------------------------------------------------------------------
@@ -768,6 +776,42 @@ export function TrackList<T extends TrackListEntry>(props: {
       </aside>
       <div className="ui-tracks-layout__main">{props.children}</div>
     </div>
+  );
+}
+
+/**
+ * The Bibliothèque's tracks of a generator's page (YouTube, Pack Insta, Reels
+ * perso): its error, « Aucun morceau dans la Bibliothèque. » when there is
+ * none, else the TrackList. `tracks` is the state of `useApi` on the module's
+ * own « /tracks » route.
+ */
+export function LibraryTrackList<T extends TrackListEntry>(props: {
+  tracks: { data: T[] | null; error: string | null };
+  selected: number | null;
+  onSelect: (id: number) => void;
+  detail: (track: T) => ReactNode;
+  children: ReactNode;
+}) {
+  const { data, error } = props.tracks;
+  return (
+    <>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      {data?.length === 0 && (
+        <EmptyState title="Aucun morceau dans la Bibliothèque.">
+          Ajoute d’abord un son et sa cover dans la Bibliothèque.
+        </EmptyState>
+      )}
+      {data && data.length > 0 && (
+        <TrackList
+          tracks={data}
+          selected={props.selected}
+          onSelect={props.onSelect}
+          detail={props.detail}
+        >
+          {props.children}
+        </TrackList>
+      )}
+    </>
   );
 }
 

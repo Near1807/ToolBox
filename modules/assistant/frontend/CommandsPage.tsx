@@ -24,6 +24,7 @@ import type {
   TestDto,
   VocabularyDto,
 } from '../shared';
+import { foldText } from '@hub/sdk/core';
 
 const RISK_LABELS: Record<CommandDto['risk'], string> = {
   read: 'lecture',
@@ -452,18 +453,16 @@ function CommandCard(props: { command: CommandDto; onChange: () => void }) {
 }
 
 const matches = (command: CommandDto, query: string) => {
-  const q = query.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const q = foldText(query).trim();
   if (!q) return true;
-  const hay = [
-    command.moduleName,
-    command.description,
-    command.id,
-    ...command.phrases.map((p) => p.text),
-  ]
-    .join(' ')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+  const hay = foldText(
+    [
+      command.moduleName,
+      command.description,
+      command.id,
+      ...command.phrases.map((p) => p.text),
+    ].join(' '),
+  );
   return q.split(/\s+/).every((word) => hay.includes(word));
 };
 

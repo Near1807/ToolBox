@@ -7,7 +7,9 @@
 import type { ModuleManifest, SettingValue } from './manifest';
 
 export type * from './manifest';
-export { matchByName, nameScore, phoneticKey, soundScore } from './match';
+import { matchByName } from './match';
+export { foldText, matchByName, nameScore, phoneticKey, soundScore } from './match';
+export { cleanTag, cleanTags } from './texts';
 export { ELEMENT_STATES, listPhrase } from './assistant-texts';
 export {
   changesTableSql,
@@ -670,6 +672,29 @@ export class NotFoundError extends HttpError {
   ) {
     super(404, `Je ne trouve pas ${what} « ${value} ».`);
   }
+}
+
+/**
+ * The element whose name best matches `query` (matchByName), for an action of
+ * the assistant: none → NotFoundError(`param`, `what`, `query`, the closest
+ * names by `label`); several about as good → 409 with the text `ambiguous`
+ * builds from them (« Plusieurs morceaux correspondent : … Lequel ? »).
+ */
+export function pickByName<T>(
+  items: T[],
+  query: string,
+  nameOf: (item: T) => string | string[],
+  options: {
+    param: string;
+    what: string;
+    label: (item: T) => string;
+    ambiguous: (items: T[]) => string;
+  },
+): T {
+  const match = matchByName(items, query, nameOf);
+  if (match.kind === 'match') return match.item;
+  if (match.kind === 'ambiguous') throw new HttpError(409, options.ambiguous(match.items));
+  throw new NotFoundError(options.param, options.what, query, match.suggestions.map(options.label));
 }
 
 /** The `:id` of a route (a positive integer); answers 400 otherwise. */

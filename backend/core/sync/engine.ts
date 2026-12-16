@@ -31,6 +31,7 @@ import type {
 } from '../../../packages/sdk/core';
 import { SyncStore } from '../../../packages/sdk/sync';
 import { Hlc, hlcFromIso } from './hlc';
+import { foldText } from '../../../packages/sdk/core';
 
 /** What the engine needs of a SQLite connection (better-sqlite3, or the phone's adapter). */
 interface EngineDatabase {
@@ -184,8 +185,7 @@ const IDENT = /^[a-z][a-z0-9_]*$/;
 const BASE_COLUMNS = new Set(['id', 'created_at', 'updated_at', 'deleted_at']);
 const prefixOf = (scope: string) => `${scope.replace(/-/g, '_')}__`;
 /** Names compared like the modules do: no case, no accents, spaces trimmed. */
-const foldName = (s: string) =>
-  s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const foldName = (s: string) => foldText(s).replace(/\s+/g, ' ').trim();
 
 interface Clock {
   hlc: string;

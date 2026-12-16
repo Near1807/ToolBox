@@ -4,11 +4,9 @@
 import {
   extractName,
   extractNumber,
-  HttpError,
-  matchByName,
   type ModuleContext,
   normaliseUtterance,
-  NotFoundError,
+  pickByName,
 } from '@hub/sdk/backend';
 import type { Dataset } from './dataset';
 import type { LabResult } from './lab';
@@ -124,24 +122,17 @@ export function registerAssistantActions(
       const { data, lab } = analysis();
       if (empty(data)) return noData;
       const tracks = trackList(data, lab);
-      const match = matchByName(tracks, String(params.track), (t) => t.title);
-      if (match.kind === 'none')
-        throw new NotFoundError(
-          'track',
-          'de vidéo YouTube liée au morceau',
-          String(params.track),
-          match.suggestions.map((t) => t.title),
-        );
-      if (match.kind === 'ambiguous') {
-        throw new HttpError(
-          409,
-          `Plusieurs morceaux correspondent : ${match.items
+      const picked = pickByName(tracks, String(params.track), (t) => t.title, {
+        param: 'track',
+        what: 'de vidéo YouTube liée au morceau',
+        label: (t) => t.title,
+        ambiguous: (items) =>
+          `Plusieurs morceaux correspondent : ${items
             .slice(0, 4)
             .map((t) => t.title)
             .join(', ')}. Lequel ?`,
-        );
-      }
-      const t = match.item;
+      });
+      const t = picked;
       const detail = trackDetail(data, lab, t.trackId);
       const best = detail ? [...detail.elements].sort((a, b) => b.views - a.views)[0] : null;
       return {
