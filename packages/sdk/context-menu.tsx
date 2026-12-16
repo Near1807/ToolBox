@@ -53,12 +53,12 @@ export type MenuItem =
 
 const isSeparator = (i: MenuItem): i is { separator: true } => 'separator' in i;
 const isTitle = (i: MenuItem): i is { title: string } => 'title' in i;
-export const isSubmenu = (i: MenuItem): i is MenuSubmenu => 'submenu' in i;
+const isSubmenu = (i: MenuItem): i is MenuSubmenu => 'submenu' in i;
 /** Can it take the focus (an action or a submenu, disabled ones too: their reason is read)? */
-export const focusable = (i: MenuItem) => !isSeparator(i) && !isTitle(i);
+const focusable = (i: MenuItem) => !isSeparator(i) && !isTitle(i);
 const reasonOf = (i: MenuItem) =>
   'disabled' in i && typeof i.disabled === 'string' ? i.disabled : null;
-export const isDisabled = (i: MenuItem) => 'disabled' in i && Boolean(i.disabled);
+const isDisabled = (i: MenuItem) => 'disabled' in i && Boolean(i.disabled);
 
 /** Separators never twice, nor first, nor last; titles followed by nothing removed. */
 export function cleanItems(items: readonly (MenuItem | null | false | undefined)[]): MenuItem[] {
@@ -87,7 +87,7 @@ export function nextIndex(items: readonly MenuItem[], index: number, delta: 1 | 
   return index;
 }
 
-export type MenuKeyResult =
+type MenuKeyResult =
   | { kind: 'focus'; index: number }
   | { kind: 'select'; index: number }
   | { kind: 'open-sub'; index: number }
@@ -169,7 +169,7 @@ export const isMenuKey = (e: { key: string; shiftKey: boolean }) =>
 
 /** How long a finger stays still to open the menu (phone), and how far it may move. */
 export const LONG_PRESS_MS = 500;
-export const LONG_PRESS_MOVE_PX = 10;
+const LONG_PRESS_MOVE_PX = 10;
 
 /**
  * A long press: `start` on the finger down, `move` on each move (more than
@@ -340,7 +340,7 @@ function MenuList(props: {
 }
 
 /** A menu open at a point (`items` already built); closes by itself. */
-export function ContextMenu(props: {
+function ContextMenu(props: {
   items: MenuItem[];
   x: number;
   y: number;

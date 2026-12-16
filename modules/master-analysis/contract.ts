@@ -6,8 +6,6 @@ import type { QuickCheck } from './shared/types';
 
 export type { QuickCheck };
 
-export const MASTER_ANALYSIS_SERVICE = 'masterAnalysis';
-
 export interface MasterTrackStatus {
   versionId: number;
   versionName: string;

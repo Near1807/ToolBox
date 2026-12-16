@@ -106,7 +106,7 @@ export function MediaThumb(props: {
 // ---------------------------------------------------------------------------
 
 /** "2026-10-19T…" → "2026-10-19" (local day) for <input type="date">. */
-export function dateInputValue(iso: string): string {
+function dateInputValue(iso: string): string {
   const date = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -283,7 +283,7 @@ export function OutputCard(props: {
 // Excerpt selection on a waveform
 // ---------------------------------------------------------------------------
 
-export interface WaveRegion {
+interface WaveRegion {
   id: number;
   /** 1..4: colour (theme series) and number shown. */
   position: number;
@@ -551,7 +551,7 @@ export function ExcerptChip(props: {
 // Texts edited in place (title, description, caption, tags)
 // ---------------------------------------------------------------------------
 
-export interface TextFieldSpec {
+interface TextFieldSpec {
   key: string;
   label: string;
   multiline?: boolean;
@@ -709,7 +709,7 @@ export function TextFields(props: {
 // Track list
 // ---------------------------------------------------------------------------
 
-export interface TrackListEntry {
+interface TrackListEntry {
   id: number;
   title: string;
   artist: string;
@@ -855,7 +855,7 @@ export function UndoToast(props: {
 // ---------------------------------------------------------------------------
 
 /** What a generator's `GET …/precheck` answers (from the optional masterAnalysis service). */
-export interface PrecheckResult {
+interface PrecheckResult {
   ok: boolean;
   issues: { kind: string; text: string }[];
   /** Page of « Analyse du master » for the track (« Voir l'analyse »), null without the module. */

@@ -27,7 +27,7 @@ interface OutputRow {
 }
 
 /** Filter across modules (core routes); `moduleId` limits it to one module. */
-export interface CoreOutputFilter extends OutputFilter {
+interface CoreOutputFilter extends OutputFilter {
   moduleId?: string;
   subject?: string;
   missing?: boolean;

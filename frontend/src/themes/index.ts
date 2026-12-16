@@ -16,7 +16,7 @@ export interface ThemeInfo {
   experimental: boolean;
 }
 
-export const DEFAULT_THEME = 'nebula';
+const DEFAULT_THEME = 'nebula';
 
 function parseHeader(css: string): ThemeInfo | null {
   const match = /@theme\s+([^*]+)\*\//.exec(css);

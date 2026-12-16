@@ -39,7 +39,7 @@ export const placeOf = (i: Item): string | null =>
   i.source === 'own' ? (i.event.location?.trim() ?? '') || null : null;
 
 /** The places of an import (« 2F51;2E51;2E44 », or with commas), one by one. */
-export const places = (place: string): string[] =>
+const places = (place: string): string[] =>
   place
     .split(/[;,]/)
     .map((p) => p.trim())
@@ -194,11 +194,11 @@ export const categoryCss = (category: string) =>
   categoryInfo(category)?.css ?? categoryColor(category);
 
 /** Is « Deadline » the default type of this category (v0.42: its shape)? */
-export const isDeadline = (category: string) =>
+const isDeadline = (category: string) =>
   (categoryInfo(category)?.shape ?? defaultShape(category)) === 'deadline';
 
 /** Counted in the load (Réglages › Agenda › Catégories)? */
-export const isCounted = (category: string) => categoryInfo(category)?.counted ?? true;
+const isCounted = (category: string) => categoryInfo(category)?.counted ?? true;
 
 let inks: { theme: string; surface: Rgb; text: Rgb; other: Rgb } | null = null;
 /** The theme's surface and inks (read once per theme), for a free colour's text. */

@@ -19,7 +19,7 @@ function downsample(input: Float32Array, rate: number): Float32Array {
   return output;
 }
 
-export function encodeWav(samples: Float32Array, rate = TARGET_RATE): Uint8Array {
+function encodeWav(samples: Float32Array, rate = TARGET_RATE): Uint8Array {
   const buffer = new ArrayBuffer(44 + samples.length * 2);
   const view = new DataView(buffer);
   const text = (offset: number, value: string) => {
@@ -45,7 +45,7 @@ export function encodeWav(samples: Float32Array, rate = TARGET_RATE): Uint8Array
   return new Uint8Array(buffer);
 }
 
-export function toBase64(bytes: Uint8Array): string {
+function toBase64(bytes: Uint8Array): string {
   let binary = '';
   const step = 0x8000;
   for (let i = 0; i < bytes.length; i += step)

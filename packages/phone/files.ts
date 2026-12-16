@@ -36,7 +36,7 @@ export class MemoryFileStore implements FileStore {
 }
 
 /** `root` + segments, refusing any path that escapes it (same message as the PC). */
-export function safeJoin(root: string, ...segments: string[]): string {
+function safeJoin(root: string, ...segments: string[]): string {
   const parts = root.split('/').filter(Boolean);
   const base = parts.length;
   for (const segment of segments.join('/').split(/[\\/]+/)) {

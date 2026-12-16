@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { access } from 'node:fs/promises';
 import path from 'node:path';
 
-export interface EjectResult {
+interface EjectResult {
   ok: boolean;
   message: string;
 }
@@ -39,7 +39,7 @@ function powershell(command: string, timeoutMs: number): Promise<number | null> 
 }
 
 /** The drive (« E: ») of a folder on Windows, or null. */
-export function driveOf(folder: string): string | null {
+function driveOf(folder: string): string | null {
   const m = /^([a-zA-Z]):/.exec(path.resolve(folder));
   return m ? `${m[1]!.toUpperCase()}:` : null;
 }

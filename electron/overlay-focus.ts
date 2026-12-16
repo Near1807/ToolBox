@@ -21,7 +21,7 @@ export interface FocusWindow {
   webContents: { focus(): void };
 }
 
-export interface FocusMeans {
+interface FocusMeans {
   /** Whether simulated keys may be used (Windows, keyboard hook loaded). */
   canTapAlt: boolean;
   /** Presses Alt, runs `between`, releases Alt. */

@@ -69,7 +69,7 @@ export function verdictWord(index: number): string {
   return 'comme d’habitude';
 }
 
-export function videoPerf(ix: Indexed, video: StatVideo): VideoPerf {
+function videoPerf(ix: Indexed, video: StatVideo): VideoPerf {
   const series = ix.series(video);
   const views = sum(series);
   const viewsAt: Record<number, number | null> = {};
@@ -122,7 +122,7 @@ export interface VideoMusic {
   duration: number;
 }
 
-export function musicOf(data: Dataset, video: StatVideo): VideoMusic | null {
+function musicOf(data: Dataset, video: StatVideo): VideoMusic | null {
   const track = data.tracks.find((t) => t.id === video.origin.trackId);
   if (!track?.peaks || !track.durationSec) return null;
   let start = 0;
@@ -278,12 +278,7 @@ export interface LabResult {
   sectionTest: { better: SectionLabel; worse: SectionLabel; confidence: Confidence } | null;
 }
 
-export const HOUR_BUCKETS = [
-  'Nuit (0–6 h)',
-  'Matin (6–12 h)',
-  'Après-midi (12–18 h)',
-  'Soir (18–24 h)',
-];
+const HOUR_BUCKETS = ['Nuit (0–6 h)', 'Matin (6–12 h)', 'Après-midi (12–18 h)', 'Soir (18–24 h)'];
 const bucketOf = (hour: number) => Math.min(3, Math.floor(hour / 6));
 
 /** Compares a group to the rest of the videos, on the index at J+7. */

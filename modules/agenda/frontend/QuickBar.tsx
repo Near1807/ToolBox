@@ -6,7 +6,7 @@ import { Button, ErrorMessage, errorMessage, onPhone, useModule } from '@hub/sdk
 import { parseQuick, previewText } from '../shared/parse';
 import { CategorySelect, shapeOfChoice } from './Categories';
 
-export interface Added {
+interface Added {
   kind: 'event' | 'weekly' | 'task';
   id: string;
   title: string;

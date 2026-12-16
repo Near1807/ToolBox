@@ -16,7 +16,7 @@ export const IDENTITY_FILE = 'ToolBox-identite.json';
 /** Copies in progress (temporary names), inside « Sauvegarde ToolBox » (hidden on Windows). */
 export const TEMP_FOLDER = '.toolbox-en-cours';
 
-export interface DiskIdentity {
+interface DiskIdentity {
   format: 'toolbox-sauvegarde';
   version: 1;
   id: string;
@@ -25,7 +25,7 @@ export interface DiskIdentity {
 }
 
 /** An identity read from a file, or null when it is not one. */
-export function parseIdentity(text: string): DiskIdentity | null {
+function parseIdentity(text: string): DiskIdentity | null {
   try {
     const v = JSON.parse(text) as Partial<DiskIdentity>;
     if (v.format !== 'toolbox-sauvegarde' || typeof v.id !== 'string' || !v.id) return null;

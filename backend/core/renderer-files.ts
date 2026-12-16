@@ -11,7 +11,7 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 
 /** One file of the interface, ready to send. */
-export interface RendererFile {
+interface RendererFile {
   body: Buffer;
   type: string;
   /** index.html: never kept by the browser (a new version must show at once). */

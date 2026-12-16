@@ -11,7 +11,7 @@ export function foldName(name: string): string {
 }
 
 /** The namespace of the Agenda's categories (fixed, never change it). */
-export const CATEGORY_NAMESPACE = '6f1c2a4e-9b3d-4c57-8e21-0a5d7b9c3e14';
+const CATEGORY_NAMESPACE = '6f1c2a4e-9b3d-4c57-8e21-0a5d7b9c3e14';
 
 function utf8(text: string): number[] {
   const out: number[] = [];
@@ -30,7 +30,7 @@ function utf8(text: string): number[] {
 }
 
 /** SHA-1 of bytes (FIPS 180-4), 20 bytes. */
-export function sha1(bytes: readonly number[]): number[] {
+function sha1(bytes: readonly number[]): number[] {
   const ml = bytes.length * 8;
   const msg = [...bytes, 0x80];
   while (msg.length % 64 !== 56) msg.push(0);
@@ -86,7 +86,7 @@ export function sha1(bytes: readonly number[]): number[] {
 }
 
 /** UUID v5 (RFC 9562) of `name` in `namespace`. */
-export function uuidV5(name: string, namespace = CATEGORY_NAMESPACE): string {
+function uuidV5(name: string, namespace = CATEGORY_NAMESPACE): string {
   const ns = namespace
     .replace(/-/g, '')
     .match(/../g)!

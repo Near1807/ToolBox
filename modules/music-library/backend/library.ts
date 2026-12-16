@@ -4,8 +4,8 @@ import { HttpError, type ModuleContext } from '@hub/sdk/backend';
 import type { Track, TrackOutput } from '../contract';
 import { probeFile, type ProbeResult } from './probe';
 
-export const AUDIO_EXTENSIONS = ['wav', 'mp3', 'flac'];
-export const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png'];
+const AUDIO_EXTENSIONS = ['wav', 'mp3', 'flac'];
+const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png'];
 
 interface TrackRow {
   id: number;
@@ -39,7 +39,7 @@ interface OutputRow {
   created_at: string;
 }
 
-export interface TrackUpdate {
+interface TrackUpdate {
   title?: unknown;
   artist?: unknown;
   releaseDate?: unknown;

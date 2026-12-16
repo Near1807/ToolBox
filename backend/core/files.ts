@@ -5,7 +5,7 @@ import { isRunnable, mountsDisk } from '../../packages/sdk/core';
 import type { HostAdapter } from './host';
 
 /** Resolves `segments` inside `root`, refusing any path that escapes it. */
-export function safeJoin(root: string, ...segments: string[]): string {
+function safeJoin(root: string, ...segments: string[]): string {
   const resolvedRoot = path.resolve(root);
   const target = path.resolve(resolvedRoot, ...segments);
   if (target !== resolvedRoot && !target.startsWith(resolvedRoot + path.sep)) {

@@ -11,7 +11,7 @@ import { app } from 'electron';
 // (resources/build/installer.nsh, the SAME names). Windows only.
 
 /** The registry keys the earlier versions added (files and folders). */
-export const MENU_KEYS = [
+const MENU_KEYS = [
   'HKCU\\Software\\Classes\\*\\shell\\ToolBox.Ranger',
   'HKCU\\Software\\Classes\\Directory\\shell\\ToolBox.Ranger',
 ];

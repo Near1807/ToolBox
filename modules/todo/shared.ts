@@ -40,7 +40,7 @@ export interface TasksResponse {
 }
 
 /** Tags are lower case, without « # », spaces turned into dashes. */
-export function cleanTag(tag: string): string {
+function cleanTag(tag: string): string {
   return tag.trim().replace(/^#+/, '').toLowerCase().replace(/\s+/g, '-').slice(0, 40);
 }
 
@@ -77,7 +77,7 @@ export function taskPreview(
   };
 }
 
-export interface QuickTask {
+interface QuickTask {
   title: string;
   tags: string[];
   due: string | null;

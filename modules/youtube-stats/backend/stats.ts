@@ -26,7 +26,7 @@ export function mean(values: number[]): number {
   return values.length ? sum(values) / values.length : NaN;
 }
 
-export function quantile(values: number[], q: number): number {
+function quantile(values: number[], q: number): number {
   if (values.length === 0) return NaN;
   const sorted = [...values].sort((a, b) => a - b);
   const position = (sorted.length - 1) * q;
@@ -40,7 +40,7 @@ export function median(values: number[]): number {
 }
 
 /** Standard normal cumulative distribution (Abramowitz–Stegun 7.1.26). */
-export function normalCdf(z: number): number {
+function normalCdf(z: number): number {
   const t = 1 / (1 + (0.3275911 * Math.abs(z)) / Math.SQRT2);
   const erf =
     1 -
@@ -65,7 +65,7 @@ export function ranks(values: number[]): number[] {
   return result;
 }
 
-export interface MannWhitney {
+interface MannWhitney {
   u: number;
   /** Two-sided, normal approximation with tie and continuity corrections. */
   p: number;
@@ -95,7 +95,7 @@ export function mannWhitney(a: number[], b: number[]): MannWhitney {
   return { u: u1, p, r: (2 * u1) / (n1 * n2) - 1 };
 }
 
-export function pearson(x: number[], y: number[]): number {
+function pearson(x: number[], y: number[]): number {
   const n = Math.min(x.length, y.length);
   if (n < 3) return NaN;
   const mx = mean(x.slice(0, n));
@@ -113,7 +113,7 @@ export function pearson(x: number[], y: number[]): number {
   return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN;
 }
 
-export interface Correlation {
+interface Correlation {
   rho: number;
   /** Two-sided permutation p-value. */
   p: number;
@@ -154,7 +154,7 @@ export function spearman(x: number[], y: number[], seed = 7, iterations = 2000):
   };
 }
 
-export interface BootstrapDiff {
+interface BootstrapDiff {
   /** statistic(A) − statistic(B) (or ratio when `ratio`). */
   estimate: number;
   ci95: [number, number];
@@ -209,7 +209,7 @@ export function holm(pValues: number[]): number[] {
 // ---------------------------------------------------------------------------
 
 export const MIN_GROUP = 4;
-export const SOLID_GROUP = 8;
+const SOLID_GROUP = 8;
 
 const fmtP = (p: number) => (p < 0.001 ? 'p < 0,001' : `p = ${p.toFixed(3).replace('.', ',')}`);
 
@@ -337,7 +337,7 @@ export function evergreen(series: number[]): { evergreen: boolean; ratio: number
   return { evergreen: ratio >= 0.25, ratio };
 }
 
-export interface Anomaly {
+interface Anomaly {
   index: number;
   value: number;
   expected: number;

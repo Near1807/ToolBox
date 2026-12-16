@@ -103,7 +103,7 @@ export interface BrainResult {
   };
 }
 
-export interface BrainDeps {
+interface BrainDeps {
   model: () => ChatModel;
   modelName: () => string;
   /** false for models with the « thinking » capability (answer directly), undefined otherwise. */
@@ -132,7 +132,7 @@ export interface BrainDeps {
   learn?: (actionId: string, text: string) => Promise<{ saved: boolean; conflicts: string[] }>;
 }
 
-export const NOT_UNDERSTOOD = 'Je n’ai pas compris ta demande.';
+const NOT_UNDERSTOOD = 'Je n’ai pas compris ta demande.';
 
 function summarise(match: MatchResult): CommandSummary {
   return {
@@ -250,7 +250,7 @@ export function autoPromptLines(now: Date, tools: boolean): string[] {
   ];
 }
 
-export function systemPrompt(now: Date, tools: boolean, custom?: string | null): string {
+function systemPrompt(now: Date, tools: boolean, custom?: string | null): string {
   const instructions = custom?.trim() || DEFAULT_PROMPT;
   return [instructions, ...autoPromptLines(now, tools)].join('\n');
 }
@@ -287,10 +287,10 @@ function parseArguments(call: ToolCall): unknown {
 }
 
 /** Where Thomas turns the assistant's rights on (also in Réglages). */
-export const RIGHTS_ROUTE = '/m/assistant/commands';
+const RIGHTS_ROUTE = '/m/assistant/commands';
 
 /** One sentence, then the offer to open the rights (the pending « open » takes the « oui »). */
-export function forbiddenReply(label: string): string {
+function forbiddenReply(label: string): string {
   return `Je n’ai pas ce droit : « ${label} » est désactivé. J’ouvre les droits de l’assistant ?`;
 }
 

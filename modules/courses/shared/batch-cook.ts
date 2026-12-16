@@ -52,7 +52,7 @@ export const cookIngredients = (basis: CookBasis, portions: number, facts: Ingre
 
 // --- Temps 2: « Doubles doses » ------------------------------------------------------
 
-export interface DoubleCooking {
+interface DoubleCooking {
   /** The element (`prep:<id>` / `meal:<id>`) and the meal during which it is cooked. */
   key: string;
   opener: BatchMeal;

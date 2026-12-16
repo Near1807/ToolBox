@@ -13,7 +13,7 @@ import type {
 } from '../shared/types';
 
 /** Active seconds elapsed now (the backend's value plus the time since it was sent). */
-export function elapsedNow(session: SessionDto, now = Date.now()): number {
+function elapsedNow(session: SessionDto, now = Date.now()): number {
   return (
     session.elapsed +
     (session.status === 'running' ? Math.max(0, (now - Date.parse(session.at)) / 1000) : 0)

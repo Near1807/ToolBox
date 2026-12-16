@@ -14,7 +14,7 @@ import { SyncServer } from './core/sync/server';
 
 export type { SystemInfo } from './routes/core';
 
-export interface ServerOptions {
+interface ServerOptions {
   /** Root of all user data (Electron's userData folder). Never the install folder. */
   dataDir: string;
   /** Per-session API token, shared with the UI through the preload script. */
@@ -38,7 +38,7 @@ export interface ServerOptions {
   accountProviders?: HubOptions['accountProviders'];
 }
 
-export interface BuiltServer {
+interface BuiltServer {
   app: FastifyInstance;
   hub: Hub;
   setPort(port: number): void;

@@ -43,8 +43,6 @@ export function defaultNutritionPer(unit: string): '100g' | '100ml' {
   return baseOf(unit).base === 'ml' ? '100ml' : '100g';
 }
 
-/** A count unit: not a weight nor a volume (pièce, boîte, sachet, tranche…). */
-const isCount = (unit: string) => !['g', 'ml'].includes(baseOf(unit).base);
 /** Units that cannot be turned into a weight even with a piece weight. */
 const SPOONS = new Set(['c. à s.', 'c. à c.', 'pincée']);
 
@@ -169,6 +167,3 @@ export function sumFacts(list: Facts[]): Facts {
 export function formatEuros(euros: number): string {
   return `${euros.toFixed(2).replace('.', ',')} €`;
 }
-
-/** Counted as a count unit (to show « 2,5 pièces (≈ 300 g) » in the list). */
-export { isCount };

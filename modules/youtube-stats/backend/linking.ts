@@ -29,7 +29,7 @@ const STOP = new Set([
 ]);
 
 /** 0..1: share of the track title's words found in the video title (all of them for 1). */
-export function titleScore(videoTitle: string, trackTitle: string): number {
+function titleScore(videoTitle: string, trackTitle: string): number {
   const words = normalise(trackTitle)
     .split(' ')
     .filter((w) => w.length > 1 && !STOP.has(w));

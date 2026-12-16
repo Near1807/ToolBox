@@ -9,7 +9,7 @@
 // phone uses its known addresses or « Nouvelle adresse du PC ».
 import Bonjour from 'bonjour-service';
 
-export const SERVICE_TYPE = 'toolbox-sync';
+const SERVICE_TYPE = 'toolbox-sync';
 
 /** Starts the announcement; the function returned stops it. */
 export type Announcer = (o: {

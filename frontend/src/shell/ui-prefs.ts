@@ -3,7 +3,7 @@ import { applyTheme, cachedTheme } from '../themes';
 import { activeSlot, DEFAULT_PREFS, effectiveTheme, type ThemePrefs } from '../themes/automation';
 
 /** Interface preferences stored by the core (GET/PUT /api/core/ui). */
-export interface UiPrefs extends ThemePrefs {
+interface UiPrefs extends ThemePrefs {
   navigation: string;
   /** v0.36.0: shortcut of the « Ajouter » bar (« Ctrl+N »; empty: none). */
   quickAddShortcut: string;

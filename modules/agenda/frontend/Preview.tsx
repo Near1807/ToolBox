@@ -24,11 +24,11 @@ import type { ToPlaceDto } from '../shared/types';
 import { colorStyle, fullPlace, type Item, isOptional } from './common';
 
 /** What a card is about: a block of the week, or a task to fit in. */
-export type PreviewTarget =
+type PreviewTarget =
   | { kind: 'item'; item: Item; overlaps?: boolean; movable?: boolean }
   | { kind: 'task'; task: ToPlaceDto; draggable?: boolean };
 
-export interface PreviewContent {
+interface PreviewContent {
   title: string;
   when: string;
   place: string | null;

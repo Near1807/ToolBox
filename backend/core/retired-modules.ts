@@ -45,10 +45,10 @@ export const RETIRED_MODULES: readonly RetiredModule[] = [
 ];
 
 /** core__meta key of the note a retirement leaves (JSON: RetirementNote). */
-export const noteKey = (id: string) => `retired:${id}`;
+const noteKey = (id: string) => `retired:${id}`;
 
 /** What a retirement left behind (core__meta), read by the successor. */
-export interface RetirementNote {
+interface RetirementNote {
   id: string;
   since: string;
   successor: string | null;

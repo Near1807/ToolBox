@@ -51,14 +51,14 @@ const SCRIPT = [
 ].join('\n');
 
 /** The path given to .NET: long paths with the \\?\ prefix. */
-export function dotNetPath(dir: string): string {
+function dotNetPath(dir: string): string {
   const abs = path.win32.resolve(dir);
   if (abs.length < 240 || abs.startsWith('\\\\?\\')) return abs;
   return abs.startsWith('\\\\') ? `\\\\?\\UNC\\${abs.slice(2)}` : `\\\\?\\${abs}`;
 }
 
 /** Parses the answer for one folder (« E\tname\tattrs » lines, or « X\tmessage »). */
-export function parseListing(lines: readonly string[]): Map<string, number> {
+function parseListing(lines: readonly string[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const line of lines) {
     if (line.startsWith('X\t')) throw new Error(line.slice(2) || 'Lecture du dossier impossible');

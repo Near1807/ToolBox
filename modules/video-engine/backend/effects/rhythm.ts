@@ -7,7 +7,7 @@ import type { VideoEffect } from './types';
 
 /** Zoom at full bass, and flash opacity at full bass. */
 export const RHYTHM_ZOOM = 0.06;
-export const RHYTHM_FLASH = 0.12;
+const RHYTHM_FLASH = 0.12;
 
 export const rhythm: VideoEffect = {
   id: 'rhythm',

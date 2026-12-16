@@ -21,7 +21,7 @@ export interface GuideSection {
   blocks: Block[];
 }
 
-export interface GuideChapter {
+interface GuideChapter {
   id: string;
   title: string;
   sections: GuideSection[];
@@ -761,7 +761,7 @@ export function sectionById(id: string): GuideSection | null {
 export const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Plain text of a block, links and bold marks removed. */
-export function plainText(block: Block): string {
+function plainText(block: Block): string {
   const clean = (s: string) => s.replace(/\[\[[^|\]]+\|([^\]]+)\]\]/g, '$1').replace(/\*\*/g, '');
   if (typeof block === 'string') return clean(block);
   if ('list' in block) return block.list.map(clean).join(' ');

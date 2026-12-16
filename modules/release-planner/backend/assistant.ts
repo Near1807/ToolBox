@@ -13,7 +13,7 @@ import {
 import type { Track } from '../../music-library/contract';
 import type { ItemState } from './status';
 
-export type Period = 'today' | 'week' | 'next-week' | 'next7' | 'late';
+type Period = 'today' | 'week' | 'next-week' | 'next7' | 'late';
 
 /**
  * The period said (standardised command, MODULES.md §5.15): « cette semaine »
@@ -99,7 +99,7 @@ function addDays(day: string, days: number): string {
 }
 
 /** Monday of the calendar week of `day` (YYYY-MM-DD). */
-export function mondayOf(day: string): string {
+function mondayOf(day: string): string {
   const weekday = (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
   return addDays(day, -weekday);
 }

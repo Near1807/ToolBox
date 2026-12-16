@@ -24,7 +24,7 @@ const SHELL_PAGES: { route: string; label: string; words: string[] }[] = [
 ];
 
 /** Lower case, no accents, single spaces: for matching what was said. */
-export function normaliseWords(text: string): string {
+function normaliseWords(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')

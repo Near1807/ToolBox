@@ -8,11 +8,11 @@ import { answers } from './disk';
 import { msOf, type CopyRow } from './store';
 import type { WalkedFile } from './walk';
 
-export interface PlannedFile extends WalkedFile {
+interface PlannedFile extends WalkedFile {
   replace: boolean;
 }
 
-export interface ItemPlan {
+interface ItemPlan {
   todo: PlannedFile[];
   newFiles: number;
   changedFiles: number;

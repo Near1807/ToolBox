@@ -23,7 +23,7 @@ const STOP = new Set([
   'the',
 ]);
 
-export function normaliseName(text: string): string {
+function normaliseName(text: string): string {
   return text
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
@@ -127,7 +127,7 @@ export function soundScore(a: string, b: string): number {
   return similarity(ka, kb);
 }
 
-export type NameMatch<T> =
+type NameMatch<T> =
   | { kind: 'match'; item: T }
   | { kind: 'ambiguous'; items: T[] }
   /** Nothing close enough; `suggestions`: the elements that came near (« Tu voulais dire … ? »). */

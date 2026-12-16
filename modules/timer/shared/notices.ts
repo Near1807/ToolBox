@@ -5,7 +5,7 @@
 import { duration, PHASE_LABELS, phaseEnd, workCount, workSeconds, type Phase } from './plan';
 import type { SessionDto } from './types';
 
-export interface Notice {
+interface Notice {
   title: string;
   body: string;
 }

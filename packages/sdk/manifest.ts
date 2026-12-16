@@ -50,7 +50,6 @@ type SettingFieldBase =
   /** Days of the week, stored as ISO numbers "1,2,3,4,5" (1 = Monday … 7 = Sunday). */
   | { key: string; type: 'weekdays'; label: string; description?: string; default?: string };
 
-export type SettingType = SettingField['type'];
 export type SettingValue = string | number | boolean | null;
 
 export interface ModuleManifest {

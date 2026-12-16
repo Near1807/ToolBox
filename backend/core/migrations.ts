@@ -9,13 +9,11 @@ import { applyMigrations as applyWith } from './migrations-core';
 export {
   assertNotSchemaChange,
   ensureMigrationsTable,
-  findForeignSchemaChanges,
   getAppliedVersion,
   getPendingMigrations,
   MigrationError,
   prefixedTable,
   tablePrefix,
-  validateMigrationList,
 } from './migrations-core';
 
 /** The PC's runtime: Node's random UUID and the sha256-based legacy ids. */

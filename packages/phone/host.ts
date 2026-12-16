@@ -46,14 +46,14 @@ import { phoneFiles, type FileStore } from './files';
 import { SyncEngine } from '../../backend/core/sync/engine';
 import { partly, unavailable, UnavailableOnPhoneError } from './unavailable';
 
-export { partly, unavailable, UnavailableOnPhoneError } from './unavailable';
+export { UnavailableOnPhoneError } from './unavailable';
 
 /**
  * What the phone provides through the PAGE (Android, via the Capacitor
  * plugins): given by the app's Worker, which forwards to the page. Absent in
  * the tests that do not need it (the members then stay unavailable).
  */
-export interface PhoneHostServices {
+interface PhoneHostServices {
   /**
    * ctx.files.saveAs: the file goes to Android's share sheet, the user
    * chooses where it goes. The file's name, or null when the user cancelled.
@@ -89,7 +89,7 @@ export interface PhoneModule {
   backend?: BackendModule;
 }
 
-export interface PhoneModuleState {
+interface PhoneModuleState {
   id: string;
   status: 'loaded' | 'failed' | 'missing-dependencies';
   error?: string;
@@ -220,7 +220,7 @@ class PhoneSettings {
   }
 }
 
-export interface PhoneHubOptions {
+interface PhoneHubOptions {
   db: SqlDatabase;
   modules: PhoneModule[];
   /** What the page provides (share sheet…); absent: those parts stay unavailable. */

@@ -46,7 +46,7 @@ export function cleanTags(tags: readonly string[]): string[] {
 }
 
 /** Lower case, accents removed: « Élan » and « elan » are the same word. */
-export function fold(text: string): string {
+function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
@@ -79,12 +79,12 @@ export type Inline =
   | { kind: 'italic'; text: string }
   | { kind: 'link'; text: string; url: string };
 
-export type Block = { kind: 'paragraph'; parts: Inline[] } | { kind: 'list'; items: Inline[][] };
+type Block = { kind: 'paragraph'; parts: Inline[] } | { kind: 'list'; items: Inline[][] };
 
 const INLINE =
   /\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)]+[^\s).,;:!?])/g;
 
-export function parseInline(text: string): Inline[] {
+function parseInline(text: string): Inline[] {
   const parts: Inline[] = [];
   let last = 0;
   for (const m of text.matchAll(INLINE)) {

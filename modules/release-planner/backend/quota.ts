@@ -67,7 +67,7 @@ export function canUpload(usage: QuotaUsage, limits: QuotaLimits): boolean {
   );
 }
 
-export interface UploadSlot {
+interface UploadSlot {
   itemId: number;
   /** Quota day of the upload. */
   day: string;

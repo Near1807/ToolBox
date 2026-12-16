@@ -3,7 +3,7 @@ import type { BrowserWindow } from 'electron';
 import { TOKEN_HEADER } from '../backend/core/security';
 import type { SystemInfo } from '../backend/server';
 
-export interface SmokeTestResult {
+interface SmokeTestResult {
   ok: boolean;
   checks: Record<string, { ok: boolean; detail?: string }>;
   system?: SystemInfo;

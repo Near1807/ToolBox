@@ -34,10 +34,10 @@ export interface PlanConfig {
   maxMin?: number;
 }
 
-export const LIMITS = { minMin: 1, maxMin: 600, maxCycles: 50, maxTotalMin: 12 * 60 } as const;
+const LIMITS = { minMin: 1, maxMin: 600, maxCycles: 50, maxTotalMin: 12 * 60 } as const;
 
 /** The shortest last work period worth keeping when a total duration cuts it (minutes). */
-export const MIN_LAST_WORK_MIN = 5;
+const MIN_LAST_WORK_MIN = 5;
 
 const clampInt = (value: unknown, min: number, max: number): number | null => {
   const n = Number(value);

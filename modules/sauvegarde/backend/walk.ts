@@ -9,7 +9,7 @@ import { isOnlineOnly, type AttributeReader } from './attributes';
 import { isInside } from './places';
 
 /** A folder that does not answer within this time is skipped and reported (30 s). */
-export const DIR_TIMEOUT_MS = 30_000;
+const DIR_TIMEOUT_MS = 30_000;
 
 /** A file of an element: `rel` with « / » from the element ('' for a file element). */
 export interface WalkedFile {
@@ -19,7 +19,7 @@ export interface WalkedFile {
   mtimeMs: number;
 }
 
-export interface Walked {
+interface Walked {
   files: WalkedFile[];
   /** What cannot be taken, with why (reported). */
   skipped: { rel: string; reason: string }[];
@@ -28,9 +28,9 @@ export interface Walked {
 }
 
 /** Folder names never copied: dependencies that `npm install` recreates. */
-export const IGNORED_DIR = 'node_modules';
+const IGNORED_DIR = 'node_modules';
 
-export const ONLINE_ONLY =
+const ONLINE_ONLY =
   'Seulement sur OneDrive (« en ligne uniquement ») : non copié, pour ne rien télécharger';
 
 export interface WalkContext {

@@ -25,7 +25,7 @@ export const DICTIONARY_MIGRATIONS: Migration[] = [
   },
 ];
 
-export interface UserPhrase {
+interface UserPhrase {
   id: number;
   actionId: string;
   text: string;
@@ -33,7 +33,7 @@ export interface UserPhrase {
 }
 
 /** The file of « Exporter le dictionnaire ». */
-export interface DictionaryFile {
+interface DictionaryFile {
   format: 'toolbox-assistant-commands';
   /** 2: with the words (corrections, expected words, nicknames). */
   version: 1 | 2;

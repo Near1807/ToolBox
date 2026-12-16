@@ -155,6 +155,6 @@ export class SettingsStore {
 }
 
 /** Returns the normalized value, or null to reset to the default. Throws if invalid. */
-export function validateSettingValue(field: SettingField, value: SettingValue): SettingValue {
+function validateSettingValue(field: SettingField, value: SettingValue): SettingValue {
   return validate(field, value, path.isAbsolute);
 }

@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import type { ModuleManifest } from '../../../packages/sdk/manifest';
 
-export const MODULE_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const MODULE_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 /** Ids the hub keeps for itself (API scopes, event sources, table prefixes). */
-export const RESERVED_IDS = new Set([
+const RESERVED_IDS = new Set([
   'core',
   'hub',
   'api',

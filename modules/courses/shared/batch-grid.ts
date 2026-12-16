@@ -5,13 +5,13 @@
 import type { BatchSlot } from './batch';
 
 /** Weekday (« 1 » = Monday … « 7 » = Sunday) → moment ids where cooking is possible. */
-export type GridModel = Record<string, string[]>;
+type GridModel = Record<string, string[]>;
 
 const DAY_MS = 86_400_000;
 export const addDaysTo = (date: string, days: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 /** 1 = Monday … 7 = Sunday. */
-export const isoWeekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+const isoWeekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
 
 /** The dates of the grid: from N days before the period to its last day. */
 export function gridDates(from: string, to: string, daysBefore: number): string[] {

@@ -150,7 +150,7 @@ export interface Confidence {
 // Metrics: what they measure (shown on hover everywhere)
 // ---------------------------------------------------------------------------
 
-export interface MetricInfo {
+interface MetricInfo {
   label: string;
   help: string;
   unit?: string;

@@ -3,9 +3,9 @@
 import { spawn } from 'node:child_process';
 
 /** Mono, 8 kHz is plenty for loudness and a waveform. */
-export const ANALYSIS_RATE = 8000;
+const ANALYSIS_RATE = 8000;
 /** Analysis window: 0.1 s. */
-export const WINDOW_SECONDS = 0.1;
+const WINDOW_SECONDS = 0.1;
 
 export interface AudioAnalysis {
   durationSec: number;
@@ -62,7 +62,7 @@ export function introOutroSkip(durationSec: number): number {
   return Math.min(15, Math.max(5, durationSec * 0.08));
 }
 
-export interface ExcerptPick {
+interface ExcerptPick {
   /** Start times in seconds, most energetic first (Reel 1 = strongest passage). */
   starts: number[];
 }

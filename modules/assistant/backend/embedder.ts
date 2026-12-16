@@ -79,7 +79,7 @@ export class OnnxEmbedder implements Embedder {
   }
 }
 
-export function normalise(vector: Float32Array): Float32Array {
+function normalise(vector: Float32Array): Float32Array {
   let norm = 0;
   for (const x of vector) norm += x * x;
   norm = Math.sqrt(norm) || 1;

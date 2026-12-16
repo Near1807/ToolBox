@@ -5,14 +5,7 @@
 // computed). Stored as « p:<id> » or « #rrggbb »; null = the category's own default.
 // Pure (PC, phone, tests).
 
-export {
-  colorLabel,
-  colorValue,
-  isColorValue,
-  isFreeColor,
-  PALETTE,
-  type PaletteId,
-} from '@hub/sdk/palette';
+export { colorLabel, colorValue, isColorValue, isFreeColor, PALETTE } from '@hub/sdk/palette';
 
 // --- Contrast (WCAG 2.1), pure: the tests and the free colour's text ---------------
 
@@ -39,17 +32,17 @@ const channel = (v: number) => {
   const c = v / 255;
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 };
-export const luminance = (c: Rgb) =>
+const luminance = (c: Rgb) =>
   0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
 
 /** Contrast ratio between two colours (1 … 21). */
-export function contrast(a: Rgb, b: Rgb): number {
+function contrast(a: Rgb, b: Rgb): number {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p) as [number, number];
   return (x + 0.05) / (y + 0.05);
 }
 
 /** The share of the category's colour in a block's background (agenda.css). */
-export const BLOCK_MIX = 0.3;
+const BLOCK_MIX = 0.3;
 
 /**
  * The text of a block of colour `color` on `surface`: the theme's text, or

@@ -23,8 +23,6 @@ export const PALETTE = [
   { id: 'ardoise', label: 'Ardoise' },
 ] as const;
 
-export type PaletteId = (typeof PALETTE)[number]['id'];
-
 const FREE = /^#[0-9a-f]{6}$/i;
 
 /** Is this a colour a category may store (« p:<id> » of the palette, or « #rrggbb »)? */

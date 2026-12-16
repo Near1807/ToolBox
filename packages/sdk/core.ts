@@ -7,14 +7,7 @@
 import type { ModuleManifest, SettingValue } from './manifest';
 
 export type * from './manifest';
-export {
-  matchByName,
-  nameScore,
-  normaliseName,
-  phoneticKey,
-  soundScore,
-  type NameMatch,
-} from './match';
+export { matchByName, nameScore, phoneticKey, soundScore } from './match';
 export { ELEMENT_STATES, listPhrase } from './assistant-texts';
 export {
   changesTableSql,
@@ -23,7 +16,6 @@ export {
   SyncStore,
   syncStamp,
   syncJournalSql,
-  type SyncOp,
   type SyncRow,
 } from './sync';
 export {
@@ -283,7 +275,7 @@ export interface SyncClock {
  * transforms, Office add-ins, and disk images (opening one MOUNTS it as a
  * drive, whose autorun or shortcuts may then run).
  */
-export const RUNNABLE_EXTENSIONS: readonly string[] = [
+const RUNNABLE_EXTENSIONS: readonly string[] = [
   // Programs and installers.
   'exe',
   'com',
@@ -413,7 +405,7 @@ export const RUNNABLE_EXTENSIONS: readonly string[] = [
 ];
 
 /** v0.47.1: the disk images (opening one mounts a drive): named so by the confirmation. */
-export const MOUNTING_EXTENSIONS: readonly string[] = ['iso', 'img', 'vhd', 'vhdx'];
+const MOUNTING_EXTENSIONS: readonly string[] = ['iso', 'img', 'vhd', 'vhdx'];
 
 const extOfName = (name: string) => /\.([^./\\]+)$/.exec(name.trim().toLowerCase())?.[1];
 
@@ -985,7 +977,7 @@ export interface AccountStatus {
   connecting: boolean;
 }
 
-export type AccountErrorCode =
+type AccountErrorCode =
   | 'not-configured'
   | 'not-connected'
   | 'reauth-required'

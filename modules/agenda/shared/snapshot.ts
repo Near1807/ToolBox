@@ -801,7 +801,3 @@ export function snapshotFileName(view: SnapshotView, from: string, month?: strin
   const m = month ?? from.slice(0, 7);
   return `Agenda ${MONTHS[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}.png`;
 }
-
-/** What the image is of, in words (the button's tooltip and the message): « cette semaine », « ce mois », « ce jour ». */
-export const snapshotWhat = (view: SnapshotView) =>
-  view === 'week' ? 'cette semaine' : view === 'month' ? 'ce mois' : 'ce jour';

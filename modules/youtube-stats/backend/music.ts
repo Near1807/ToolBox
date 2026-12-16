@@ -92,7 +92,7 @@ export function sections(energy: number[]): Section[] {
   return merged;
 }
 
-export function sectionAt(list: Section[], ratio: number): Section | null {
+function sectionAt(list: Section[], ratio: number): Section | null {
   return list.find((s) => ratio >= s.from && ratio < s.to) ?? list[list.length - 1] ?? null;
 }
 

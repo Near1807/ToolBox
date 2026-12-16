@@ -47,7 +47,7 @@ export const titleOf = (item: Pick<ImportItem, 'title' | 'code'>, style: TitleSt
   style === 'code' && item.code ? `${item.code} · ${item.title}` : item.title;
 
 /** Texts are kept to this length in the event (the original is kept whole). */
-export const MAX_FIELD = 200;
+const MAX_FIELD = 200;
 
 export const clip = (text: string, max = MAX_FIELD) => {
   const t = text.replace(/\s+/g, ' ').trim();

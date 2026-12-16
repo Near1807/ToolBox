@@ -86,7 +86,7 @@ type Marker = ReturnType<typeof markers>[number];
  * Markers of a kind merged into zones (less than 2 s apart): a long list of
  * true-peak overs stays readable; the full list is in the appendix / the JSON.
  */
-export function zones(list: Marker[]) {
+function zones(list: Marker[]) {
   const out: {
     kind: Marker['kind'];
     start: number;
@@ -603,7 +603,7 @@ const fixed = (v: number | null | undefined, digits = 3) =>
   v === null || v === undefined || !Number.isFinite(v) ? '' : v.toFixed(digits);
 
 /** How the CSV writes its numbers. */
-export interface CsvOptions {
+interface CsvOptions {
   /** « 1,5 » instead of « 1.5 » (Excel in French reads the numbers); the separator stays « ; ». */
   decimalComma?: boolean;
 }
@@ -613,7 +613,7 @@ export interface CsvOptions {
  * decimal comma « , » with `decimalComma` (the « ; » separator is what
  * makes it possible).
  */
-export function curvesCsv(a: Analysis, options: CsvOptions = {}): string {
+function curvesCsv(a: Analysis, options: CsvOptions = {}): string {
   const num = (v: number | null | undefined, digits = 3) => {
     const text = fixed(v, digits);
     return options.decimalComma ? text.replace('.', ',') : text;
@@ -661,7 +661,7 @@ export function curvesCsv(a: Analysis, options: CsvOptions = {}): string {
 }
 
 /** Everything the report shows, as numbers (no rounding beyond the measure itself). */
-export function exportJson(input: ExportInput) {
+function exportJson(input: ExportInput) {
   const { a, m, list, sections } = facts(input);
   return {
     generator: 'ToolBox — Analyse du master',

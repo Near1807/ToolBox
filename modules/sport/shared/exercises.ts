@@ -37,7 +37,7 @@ export interface ExerciseLineInput extends Partial<ExerciseLine> {
   name?: string;
 }
 
-export const MAX_LINES = 40;
+const MAX_LINES = 40;
 
 /** Text without accents nor case, to find an exercise however it is typed. */
 export function fold(text: string): string {

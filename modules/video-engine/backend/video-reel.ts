@@ -33,7 +33,7 @@ import { REEL_LAYOUT } from './reel-frames';
 import { RenderCancelled, runFfmpeg } from './runner';
 
 /** Full-size layout of the video Reels (1080×1920, same safe zones as the cover Reels). */
-export const VIDEO_REEL_LAYOUT = {
+const VIDEO_REEL_LAYOUT = {
   width: REEL_LAYOUT.width,
   height: REEL_LAYOUT.height,
   safe: REEL_LAYOUT.safe,
@@ -48,7 +48,7 @@ export const VIDEO_REEL_LAYOUT = {
   fadeSeconds: REEL_LAYOUT.fadeSeconds,
 } as const;
 
-export interface TimelinePiece {
+interface TimelinePiece {
   source: string;
   /** « Morceau synchronisé »: track time = video time + this offset (s). */
   syncOffset?: number;
@@ -488,7 +488,7 @@ async function renderPiecesSoundtrack(
   }
 }
 
-export interface VideoReelOptions extends VideoReelRequest {
+interface VideoReelOptions extends VideoReelRequest {
   outputPath: string;
   scale?: number;
   quality?: 'final' | 'preview';

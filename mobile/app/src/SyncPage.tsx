@@ -23,7 +23,7 @@ import { phoneSync } from './phone-sync';
 import { readQrFromPhoto } from './qr-photo';
 import { NetworksPage } from './NetworksPage';
 
-export const MODULE_NAMES: Record<string, string> = {
+const MODULE_NAMES: Record<string, string> = {
   todo: 'To-do',
   ideas: 'Boîte à idées',
   sport: 'Sport',
@@ -35,7 +35,7 @@ export const MODULE_NAMES: Record<string, string> = {
 const plural = (x: number, one: string, many: string) => `${x} ${x === 1 ? one : many}`;
 
 /** « 1 photo reçue · 1 en attente (prochaine synchro) », or '' when no picture moved. */
-export function filesText(f: FilesResult | undefined): string {
+function filesText(f: FilesResult | undefined): string {
   if (!f) return '';
   const parts = [
     f.received ? plural(f.received, 'photo reçue', 'photos reçues') : '',
@@ -47,7 +47,7 @@ export function filesText(f: FilesResult | undefined): string {
   return parts.length ? ` · ${parts.join(', ')}` : '';
 }
 
-export function resultText(r: ExchangeResult & { files?: FilesResult }): string {
+function resultText(r: ExchangeResult & { files?: FilesResult }): string {
   return `${plural(r.received, 'reçu', 'reçus')}, ${plural(r.sent, 'envoyé', 'envoyés')}, ${plural(r.conflicts, 'conflit', 'conflits')}${filesText(r.files)}`;
 }
 
@@ -542,7 +542,7 @@ const shown = (json: string | null) => {
 };
 
 /** « Conflits »: what was kept, what was set aside, from which device, when. */
-export function ConflictList(props: {
+function ConflictList(props: {
   load: () => Promise<ConflictView[]>;
   dismiss: (id: string) => Promise<unknown>;
   merge: (id: string) => Promise<unknown>;

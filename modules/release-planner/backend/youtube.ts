@@ -8,8 +8,8 @@ import { open } from 'node:fs/promises';
 export type AuthorizedFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /** Chunks must be multiples of 256 KiB (except the last one). */
-export const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
-export const MUSIC_CATEGORY_ID = '10';
+const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
+const MUSIC_CATEGORY_ID = '10';
 
 export interface VideoMetadata {
   title: string;
@@ -21,7 +21,7 @@ export interface VideoMetadata {
   publishAt?: string;
 }
 
-export interface VideoResource {
+interface VideoResource {
   id: string;
   status?: {
     privacyStatus?: string;
@@ -65,7 +65,7 @@ const FRENCH_REASONS: Record<string, string> = {
   youtubeSignupRequired: 'ce compte Google n’a pas de chaîne YouTube',
 };
 
-export async function apiError(response: Response, what: string): Promise<YouTubeApiError> {
+async function apiError(response: Response, what: string): Promise<YouTubeApiError> {
   let reason: string | null = null;
   let message = `HTTP ${response.status}`;
   try {
@@ -89,7 +89,7 @@ export async function apiError(response: Response, what: string): Promise<YouTub
 }
 
 /** Body of videos.insert / videos.update. */
-export function videoResource(metadata: VideoMetadata, id?: string) {
+function videoResource(metadata: VideoMetadata, id?: string) {
   return {
     ...(id ? { id } : {}),
     snippet: {
@@ -105,7 +105,7 @@ export function videoResource(metadata: VideoMetadata, id?: string) {
 }
 
 /** The whole status part: videos.update resets what is left out. */
-export function statusPart(privacyStatus: VideoMetadata['privacyStatus'], publishAt?: string) {
+function statusPart(privacyStatus: VideoMetadata['privacyStatus'], publishAt?: string) {
   return {
     privacyStatus,
     ...(publishAt ? { publishAt } : {}),
@@ -118,7 +118,7 @@ export function statusPart(privacyStatus: VideoMetadata['privacyStatus'], publis
 }
 
 /** Opens a resumable upload session; returns its URL. */
-export async function startUpload(
+async function startUpload(
   fetch: AuthorizedFetch,
   metadata: VideoMetadata,
   size: number,
@@ -165,7 +165,7 @@ async function readAnswer(response: Response): Promise<UploadAnswer> {
 }
 
 /** Where an interrupted upload stands: bytes received, or the finished video. */
-export async function queryUpload(
+async function queryUpload(
   fetch: AuthorizedFetch,
   sessionUrl: string,
   size: number,
@@ -181,7 +181,7 @@ export async function queryUpload(
   );
 }
 
-export interface UploadOptions {
+interface UploadOptions {
   file: string;
   size: number;
   metadata: VideoMetadata;
@@ -212,7 +212,7 @@ const sleep = (ms: number, signal?: AbortSignal) =>
   });
 
 /** Network error, 5xx, 429: worth another try. */
-export function isRetryable(error: unknown): boolean {
+function isRetryable(error: unknown): boolean {
   if (error instanceof YouTubeApiError) return error.retryable;
   // fetch() failures (connection reset, DNS, cut cable) are TypeErrors.
   return error instanceof TypeError;

@@ -25,7 +25,7 @@ import type {
   VocabularyDto,
 } from '../shared';
 
-export const RISK_LABELS: Record<CommandDto['risk'], string> = {
+const RISK_LABELS: Record<CommandDto['risk'], string> = {
   read: 'lecture',
   change: 'modification',
   destructive: 'suppression (avec « oui »)',
@@ -36,7 +36,7 @@ const percent = (score: number | null | undefined) =>
   score === null || score === undefined ? '—' : `${Math.round(score * 100)} %`;
 
 /** « Enregistrer quand même ? » naming both commands. */
-export function confirmConflict(target: string, conflicts: ConflictDto[]): boolean {
+function confirmConflict(target: string, conflicts: ConflictDto[]): boolean {
   const list = conflicts
     .map((c) => `• ${c.moduleName} — ${c.description} (${percent(c.score)}, « ${c.phrase} »)`)
     .join('\n');

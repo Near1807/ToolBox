@@ -35,7 +35,7 @@ const FIXED: Record<string, number> = {
 };
 
 /** 1 … 8: the token « --series-N » of a category. */
-export function categoryIndex(category: string): number {
+function categoryIndex(category: string): number {
   const key = category.trim().toLowerCase();
   if (FIXED[key]) return FIXED[key]!;
   let hash = 0;
@@ -108,10 +108,10 @@ export type CategoryShape = 'normal' | 'deadline';
 export const DEADLINE_CATEGORY = 'Deadline';
 
 /** The fixed ones (offered, never renamed nor deleted): the Agenda's own, and « Deadline ». */
-export const FIXED_CATEGORIES: readonly string[] = [...OWN_CATEGORIES, DEADLINE_CATEGORY];
+const FIXED_CATEGORIES: readonly string[] = [...OWN_CATEGORIES, DEADLINE_CATEGORY];
 
 /** The categories the other tools give (their colour can change, nothing else is theirs to lose). */
-export const TOOL_CATEGORIES: readonly string[] = [
+const TOOL_CATEGORIES: readonly string[] = [
   'Tâches',
   'Sport',
   'Repas',
@@ -127,7 +127,7 @@ export const defaultShape = (name: string): CategoryShape =>
   categoryKey(name) === 'deadline' ? 'deadline' : 'normal';
 
 /** Its colour before any choice: a theme token (« Deadline »: the theme's danger red). */
-export const defaultColor = (name: string) =>
+const defaultColor = (name: string) =>
   categoryKey(name) === 'deadline' ? 'var(--danger)' : categoryColor(name);
 
 /**
@@ -194,7 +194,7 @@ const FOLD_FIXED = new Map(FIXED_CATEGORIES.map((c) => [foldName(c), c]));
 const FOLD_TOOL = new Map(TOOL_CATEGORIES.map((c) => [foldName(c), c]));
 
 /** Where a name comes from. */
-export const originOf = (name: string): CategoryOrigin =>
+const originOf = (name: string): CategoryOrigin =>
   FOLD_FIXED.has(foldName(name)) ? 'fixed' : FOLD_TOOL.has(foldName(name)) ? 'tool' : 'mine';
 
 /**

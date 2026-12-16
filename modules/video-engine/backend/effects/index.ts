@@ -6,13 +6,7 @@ import { raw } from './raw';
 import { rhythm } from './rhythm';
 import type { VideoEffect, VideoEffectId } from './types';
 
-export type {
-  EffectFrame,
-  EffectFrameInput,
-  EffectIntensity,
-  VideoEffect,
-  VideoEffectId,
-} from './types';
+export type { EffectFrame, VideoEffect } from './types';
 export { INTENSITY_FACTOR } from './types';
 
 /** The effects bank (docs/DIRECTION-ARTISTIQUE.md, « Reels depuis mes vidéos »). */

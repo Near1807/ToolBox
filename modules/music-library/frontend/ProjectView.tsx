@@ -16,7 +16,7 @@ import {
   type StateTone,
 } from '@hub/sdk/frontend';
 
-export interface ProjectElement extends OutputRecord {
+interface ProjectElement extends OutputRecord {
   status: 'generated' | 'planned' | 'scheduled' | 'published' | 'missing';
   statusDetail: string | null;
   included: boolean;

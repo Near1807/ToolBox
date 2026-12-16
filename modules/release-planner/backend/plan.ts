@@ -4,7 +4,7 @@
 import { addDays, weekday } from './time';
 
 export type ItemKind = 'youtube' | 'short' | 'insta-post' | 'insta-reel';
-export type Platform = 'youtube' | 'instagram';
+type Platform = 'youtube' | 'instagram';
 
 export const PLATFORM: Record<ItemKind, Platform> = {
   youtube: 'youtube',
@@ -24,7 +24,7 @@ export const DEFAULT_TEMPLATE = [
 /** Positions above this are the user's own Reels (custom-reels): 100 + their position. */
 export const CUSTOM_OFFSET = 100;
 
-export interface PlanEntry {
+interface PlanEntry {
   kind: ItemKind;
   /** 0 for the video and the post, 1..4 for Reels and Shorts. */
   position: number;
@@ -105,7 +105,7 @@ export function parseTemplate(template: string): { entries: PlanEntry[]; errors:
 }
 
 /** What can be published for a track (generated files chosen by the user). */
-export interface Availability {
+interface Availability {
   video: boolean;
   post: boolean;
   /** Positions of the Reels of the pack (a Short n is the Reel n). */
@@ -163,12 +163,12 @@ export function releaseDay(date: string, onMonday: boolean): string {
   return day === 0 ? date : addDays(date, 7 - day);
 }
 
-export interface Occupied {
+interface Occupied {
   platform: Platform;
   date: string;
 }
 
-export interface Shift {
+interface Shift {
   kind: ItemKind;
   position: number;
   from: string;

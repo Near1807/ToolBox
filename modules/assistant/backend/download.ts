@@ -20,7 +20,7 @@ import yauzl from 'yauzl';
 
 const run = promisify(execFile);
 
-export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /**
  * Downloads `url` to `target` (through `target.part`, resumed when possible).
@@ -81,7 +81,7 @@ export async function download(options: {
   renameSync(part, options.target);
 }
 
-export async function sha1Of(file: string): Promise<string> {
+async function sha1Of(file: string): Promise<string> {
   const hash = createHash('sha1');
   await pipeline(createReadStream(file), hash);
   return hash.digest('hex');

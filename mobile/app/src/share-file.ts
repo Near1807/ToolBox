@@ -24,7 +24,7 @@ export interface ShareDeps {
 }
 
 /** A file name Android accepts (no folder separators, nothing invisible). */
-export function safeFileName(name: string): string {
+function safeFileName(name: string): string {
   const clean = [...name]
     .map((c) => (c.charCodeAt(0) < 32 ? '-' : c))
     .join('')

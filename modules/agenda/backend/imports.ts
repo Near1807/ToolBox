@@ -47,7 +47,7 @@ import { addDays } from '../shared/time';
 import type { AgendaSourceDto } from '../shared/types';
 import type { CategoryLookup } from './categories';
 
-export interface SourceRow {
+interface SourceRow {
   id: string;
   name: string;
   format: string;
@@ -78,7 +78,7 @@ const FORMATS = ['ics', 'csv', 'xlsx'] as const;
 type Format = (typeof FORMATS)[number];
 
 /** A file of a few thousand events; the routes refuse more. */
-export const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
+const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
 const MAX_ITEMS = 20_000;
 /** How long « Annuler l'import » stays possible. */
 const UNDO_MS = 10 * 60_000;
@@ -88,7 +88,7 @@ type Op =
   | { kind: 'updated'; table: string; id: string; before: Record<string, string | number | null> };
 
 /** v0.43.0: what the import needs of the categories (backend/categories.ts). */
-export interface ImportCategories {
+interface ImportCategories {
   lookup(): CategoryLookup;
   resolve(
     input: { categoryId?: unknown; category?: unknown },

@@ -9,7 +9,7 @@ import { useNavigation } from './NavigationContext';
 import { filterNavigation } from './navigation';
 
 /** Any part of the shell (the sidebar's field…) opens the search with this event. */
-export const SEARCH_EVENT = 'toolbox:search';
+const SEARCH_EVENT = 'toolbox:search';
 
 interface Row {
   key: string;

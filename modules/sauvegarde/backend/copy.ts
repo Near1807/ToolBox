@@ -12,7 +12,7 @@ import path from 'node:path';
 /** Bytes read or written at once. */
 const CHUNK = 1024 * 1024;
 /** A read or a write that does not answer within this time: the file is given up (60 s). */
-export const STALL_MS = 60_000;
+const STALL_MS = 60_000;
 
 /** Cancelled (« Annuler », ToolBox closing). */
 export class Cancelled extends Error {
@@ -34,7 +34,7 @@ export class Skip extends Error {
   }
 }
 
-export interface CopyOptions {
+interface CopyOptions {
   signal?: AbortSignal;
   /** Bytes copied since the last call. */
   onBytes?: (bytes: number) => void;

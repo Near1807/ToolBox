@@ -34,7 +34,7 @@ export interface Canvas2D {
 }
 
 /** The theme's colours, read before painting (the app's theme, or « Clair »). */
-export interface SnapshotColors {
+interface SnapshotColors {
   /** The image's background (the theme's solid surface). */
   surface: Rgb;
   /** The theme's background (the other ink of a block on a free colour). */

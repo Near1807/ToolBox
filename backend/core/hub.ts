@@ -116,9 +116,9 @@ interface ModuleRecord {
   startHandlers: (() => void | Promise<void>)[];
 }
 
-export const CORE_SCOPE = 'core';
+const CORE_SCOPE = 'core';
 /** Settings section of the assistant's rights (one boolean per right). */
-export const ASSISTANT_RIGHTS_SCOPE = 'assistant-rights';
+const ASSISTANT_RIGHTS_SCOPE = 'assistant-rights';
 
 /** Interface preferences (theme, sidebar layout): a hidden settings section, see /api/core/ui. */
 export const UI_SCOPE = 'ui';

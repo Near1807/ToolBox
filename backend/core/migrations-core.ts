@@ -72,7 +72,7 @@ export function getAppliedVersion(db: SqliteDatabase, scope: string): number {
 }
 
 /** Versions must be 1, 2, 3… in order. */
-export function validateMigrationList(scope: string, migrations: Migration[]): void {
+function validateMigrationList(scope: string, migrations: Migration[]): void {
   migrations.forEach((migration, index) => {
     if (migration.version !== index + 1) {
       throw new MigrationError(
@@ -115,7 +115,7 @@ function snapshotSchema(db: SqliteDatabase): SchemaSnapshot {
 }
 
 /** Lists schema objects a migration created, changed or dropped outside its prefix. */
-export function findForeignSchemaChanges(
+function findForeignSchemaChanges(
   before: SchemaSnapshot,
   after: SchemaSnapshot,
   prefix: string,

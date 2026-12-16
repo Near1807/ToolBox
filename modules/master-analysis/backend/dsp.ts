@@ -3,7 +3,7 @@
 // Annex 2), a radix-2 FFT. Pure functions and small classes, no I/O.
 
 /** One biquad section (direct form I), coefficients normalised by a0. */
-export class Biquad {
+class Biquad {
   private x1 = 0;
   private x2 = 0;
   private y1 = 0;

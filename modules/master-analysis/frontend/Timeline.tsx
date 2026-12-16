@@ -19,7 +19,7 @@ import { Help } from './guide/Help';
 import { Choice, useStoredChoice } from './layout';
 import { BAND_TOKENS, channelsOf, useColors, type Colors } from './theme';
 
-export interface View {
+interface View {
   start: number;
   end: number;
 }

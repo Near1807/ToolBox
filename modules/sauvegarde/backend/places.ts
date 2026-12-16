@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 
 /** Same path on Windows whatever the case (C:\Users = c:\users). */
-export const norm = (p: string) => {
+const norm = (p: string) => {
   const r = path.resolve(p).replace(/[\\/]+$/, '') || path.resolve(p);
   return process.platform === 'win32' ? r.toLowerCase() : r;
 };

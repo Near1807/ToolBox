@@ -42,7 +42,7 @@ export interface AutoResult {
   scopes: string[];
 }
 
-export interface AutoDeps {
+interface AutoDeps {
   /** One synchronisation (the manual one's code); throws a SyncFailure. */
   run(): Promise<AutoResult>;
   /** Where the live channel goes (the PC's current address, its pin, the token). */
@@ -61,7 +61,7 @@ export const CHANGE_DELAY = 3000;
 /** A « changed » of the PC: almost at once (a few grouped). */
 export const PUSH_DELAY = 200;
 /** The live channel closed: tried again after 5 s, then 15 s, then every 30 s. */
-export const RECONNECT = [5000, 15000, 30000];
+const RECONNECT = [5000, 15000, 30000];
 
 /** States that stop the automatic synchronisation until Thomas acts. */
 const STOPS: AutoState[] = ['version', 'first', 'auth'];

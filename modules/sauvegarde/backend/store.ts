@@ -16,7 +16,7 @@ export interface ItemRow {
   kind: 'file' | 'folder';
 }
 
-export interface DiskRow {
+interface DiskRow {
   id: string;
   name: string;
   last_root: string | null;

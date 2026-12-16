@@ -44,11 +44,11 @@ export interface Session {
 
 // --- Dates (local calendar days, « YYYY-MM-DD », no time zone involved) -------
 
-export function parseDay(day: string): Date {
+function parseDay(day: string): Date {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(Date.UTC(y!, m! - 1, d!));
 }
-export function formatDay(date: Date): string {
+function formatDay(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 export function addDays(day: string, n: number): string {
@@ -67,7 +67,7 @@ export function mondayOf(day: string): string {
 export function weekDays(monday: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 }
-export function sameWeek(a: string, b: string): boolean {
+function sameWeek(a: string, b: string): boolean {
   return mondayOf(a) === mondayOf(b);
 }
 /** Last day of a month (« YYYY-MM »). */
@@ -94,7 +94,7 @@ export function localToday(now = new Date()): string {
 
 // --- The weekly template -------------------------------------------------------
 
-export interface PlannedSession {
+interface PlannedSession {
   templateId: string;
   date: string;
   name: string;

@@ -95,7 +95,7 @@ interface Basis {
   composition?: string;
 }
 
-export interface BatchDeps {
+interface BatchDeps {
   ctx: ModuleContext;
   store: SyncStore;
   live: <R>(table: string, where?: string, ...args: unknown[]) => R[];

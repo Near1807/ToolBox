@@ -8,7 +8,7 @@ import { stat } from 'node:fs/promises';
 import type { ModuleLogger } from '@hub/sdk/core';
 
 /** A stat() of `dir` slower than this means the pool is full of stuck calls. */
-export const POOL_STUCK_MS = 5000;
+const POOL_STUCK_MS = 5000;
 const EVERY_MS = 30_000;
 
 /**

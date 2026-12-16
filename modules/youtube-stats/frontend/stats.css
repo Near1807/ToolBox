@@ -622,10 +622,6 @@
   font-size: 0.62rem;
 }
 
-.ys-spark {
-  margin-top: 4px;
-}
-
 .ys-info {
   display: grid;
   grid-template-columns: max-content 1fr;

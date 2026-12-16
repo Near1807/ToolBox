@@ -16,7 +16,7 @@ const CHANNEL = 'timer';
 const FIRST_ID = 7000;
 const MAX = 200;
 
-export interface Planned {
+interface Planned {
   id: number;
   title: string;
   body: string;
@@ -24,7 +24,7 @@ export interface Planned {
 }
 
 /** What to schedule now (pure, tested): nothing when notifications are off. */
-export function planNotifications(live: LiveDto | null, now: number, enabled: boolean): Planned[] {
+function planNotifications(live: LiveDto | null, now: number, enabled: boolean): Planned[] {
   if (!enabled) return [];
   return upcomingNotices(live?.session ?? null, now)
     .slice(0, MAX)

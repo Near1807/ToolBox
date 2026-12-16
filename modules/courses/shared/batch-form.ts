@@ -8,7 +8,7 @@
 import type { BatchEntryDto, BatchPartDto } from './types';
 
 export const coupleKey = (entryId: string, prepId: string | null) => `${entryId}|${prepId ?? '*'}`;
-export const elementKey = (p: Pick<BatchPartDto, 'prepId' | 'mealId'>) =>
+const elementKey = (p: Pick<BatchPartDto, 'prepId' | 'mealId'>) =>
   p.prepId ? `prep:${p.prepId}` : `meal:${p.mealId}`;
 
 export interface ElementMeal {

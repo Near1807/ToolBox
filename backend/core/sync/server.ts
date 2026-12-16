@@ -51,7 +51,7 @@ import {
   type FirstRequest,
 } from './protocol';
 
-export const DEFAULT_SYNC_PORT = 47400;
+const DEFAULT_SYNC_PORT = 47400;
 /** v0.41.0: emitted on the hub's bus when the witness may have changed (the page and the witness read it again). */
 export const SYNC_CHANGED_EVENT = 'core:sync.changed';
 /** How often the PC looks whether its network changed, while it listens (local, no traffic). */
@@ -78,7 +78,7 @@ const localOf = (address: string | undefined) => (address ?? '').replace(/^::fff
 const PAIRING_MINUTES = 10;
 const PAIRING_TRIES = 5;
 
-export interface PeerInfo {
+interface PeerInfo {
   device_id: string;
   name: string;
   created_at: string;
@@ -86,7 +86,7 @@ export interface PeerInfo {
   last_sync_at: string | null;
 }
 
-export interface SyncStatus {
+interface SyncStatus {
   enabled: boolean;
   listening: boolean;
   port: number;
@@ -109,7 +109,7 @@ export interface SyncStatus {
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
 /** The PC's IPv4 addresses on a local network (private ranges), best first. */
-export function localAddresses(): string[] {
+function localAddresses(): string[] {
   const out: string[] = [];
   for (const list of Object.values(networkInterfaces()))
     for (const a of list ?? [])

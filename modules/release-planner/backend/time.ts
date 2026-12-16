@@ -5,7 +5,7 @@
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export const QUOTA_TIME_ZONE = 'America/Los_Angeles';
+const QUOTA_TIME_ZONE = 'America/Los_Angeles';
 
 export function isDate(value: unknown): value is string {
   if (typeof value !== 'string' || !DATE.test(value)) return false;
@@ -47,7 +47,7 @@ function formatter(timeZone: string): Intl.DateTimeFormat {
 }
 
 /** Wall clock of an instant in a time zone. */
-export function zonedParts(instant: Date, timeZone: string) {
+function zonedParts(instant: Date, timeZone: string) {
   const parts = Object.fromEntries(
     formatter(timeZone)
       .formatToParts(instant)
