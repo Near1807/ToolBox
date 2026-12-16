@@ -1,0 +1,34 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "electron/main.ts",
+    "electron/preload.ts",
+    "modules/*/backend/index.ts",
+    "modules/*/backend/*.worker.ts",
+    "modules/*/frontend/index.tsx",
+    "modules/*/tests/**/*.{ts,mjs}",
+    "tests/**/*.{ts,tsx}",
+    "backend/**/*.test.ts",
+    "packages/**/*.test.ts",
+    "scripts/*.mjs",
+    "mobile/app/src/main.tsx",
+    "mobile/app/src/worker.ts",
+    "mobile/app/vite.config.mjs",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "eslint.config.js"
+  ],
+  "project": [
+    "electron/**/*.ts",
+    "backend/**/*.ts",
+    "frontend/src/**/*.{ts,tsx}",
+    "packages/**/*.{ts,tsx}",
+    "modules/**/*.{ts,tsx,mjs}",
+    "mobile/app/src/**/*.{ts,tsx}",
+    "scripts/*.mjs",
+    "tests/**/*.{ts,tsx}"
+  ],
+  "ignore": ["mobile/app/dist/**", "mobile/app/android/**"],
+  "ignoreDependencies": ["uiohook-napi"],
+  "ignoreBinaries": ["cap"]
+}
