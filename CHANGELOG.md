@@ -4,6 +4,26 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.55.0] — 2026-12-16
+
+**Nettoyage complet du code**, sans changement de ce que fait l'application, sauf un point de Sauvegarde.
+
+### Modifié
+
+- **Sauvegarde** : les dossiers `node_modules` ne sont plus copiés (recréables avec `npm install`, très lourds) ; le résumé avant la sauvegarde dit combien ont été ignorés.
+- Ctrl+K : le pied de la palette n'affiche plus le temps de recherche (« · N ms »), qui mesurait la recherche des modules retirée.
+
+### Retiré (code sans utilisateur depuis le retrait de Fichiers)
+
+- Socle : `ctx.files.allowMediaRoot` et son contrôle, `ctx.db.snapshotTo`, `libraryDir` (fichiers et migrations), `legacyFolders`, l'option `runnable` de `ctx.files.open`, `ctx.ui.openWindow` et les fenêtres de lecture, `ctx.search` et `/api/core/search`, la construction des workers.
+- SDK : composants « atelier » (`Gauge`, `Counter`, `ReliefCard`, `FilterPill`, `ContextTile`), `MarkedText`, types de la recherche des modules ; 372 exports inutiles, quelques fonctions mortes.
+
+### Interne
+
+- Doublons remontés dans le SDK : `foldText`, `pickByName` (11 actions de l'assistant), `cleanTag` / `cleanTags`, `LibraryTrackList` (3 générateurs).
+- Gros fichiers découpés : page Courses (par onglet), page Sport, page de l'Assistant, styles du shell (un fichier par zone, CSS construite identique).
+- `knip.json` pour l'inventaire du code mort ; CLAUDE.md réécrit court.
+
 ## [0.54.0] — 2026-12-15
 
 **« Sauvegarde » remplace « Fichiers »** (décision de Thomas, ADR 0076). Aucun de tes fichiers n'est supprimé, ni sur le PC ni sur un disque.
