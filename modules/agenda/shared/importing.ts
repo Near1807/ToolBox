@@ -44,7 +44,7 @@ export const VALUE_FIELDS = [
   'category',
 ] as const satisfies readonly (keyof ImportedValues)[];
 
-export const FIELD_LABELS: Record<keyof ImportedValues, string> = {
+const FIELD_LABELS: Record<keyof ImportedValues, string> = {
   title: 'Titre',
   start_at: 'Début',
   end_at: 'Fin',
@@ -107,7 +107,7 @@ const sameValues = (a: ImportedValues, b: ImportedValues) =>
   VALUE_FIELDS.every((f) => a[f] === b[f]);
 
 /** Why an item cannot become an Agenda event (same limits as an event typed by hand), or null. */
-export function itemProblem(item: ImportItem): string | null {
+function itemProblem(item: ImportItem): string | null {
   if (!item.title.trim()) return 'titre vide';
   if (item.allDay) {
     if (item.end < item.start) return 'la fin est avant le début';

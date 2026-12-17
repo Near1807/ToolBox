@@ -1,6 +1,6 @@
 import type { ModuleManifest } from '../../../packages/sdk/manifest';
 
-export interface DependencyPlan {
+interface DependencyPlan {
   /** Modules that can be loaded, in an order where providers come first. */
   order: string[];
   /** Modules that cannot be loaded, with a French explanation. */

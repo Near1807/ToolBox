@@ -4,8 +4,7 @@
 // rows in the core's tables; anything failing brings the backup back,
 // identical. Its folders (userData/<id>, userData/modules/<id>), which may
 // hold the user's files, are NEVER deleted: renamed « <id>-ancien-<date> »
-// (instantaneous), and its successor module shows them (ModuleFiles.legacyFolders),
-// where only Thomas can send them to the Recycle Bin. Generic: the core knows
+// (instantaneous); only Thomas deletes them, by hand. Generic: the core knows
 // a retired module only by this list (MODULES.md §6).
 import { existsSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -21,7 +20,7 @@ export interface RetiredModule {
   /**
    * The module that replaces it, if any: the retirement waits until that
    * module's first migration ran (it may read the old tables once, documented
-   * in its ADR), and that module is shown the old folders.
+   * in its ADR).
    */
   successor?: string;
   /** Why, in French (logs). */
@@ -36,13 +35,20 @@ export const RETIRED_MODULES: readonly RetiredModule[] = [
     successor: 'fichiers',
     reason: 'remplacé par « Fichiers » (ADR 0069)',
   },
+  {
+    // v0.54.0: abandoned by Thomas; « Sauvegarde » covers the one need kept (ADR 0076).
+    // No successor: its tables never move to Sauvegarde; its folders are renamed only.
+    id: 'fichiers',
+    since: '0.54.0',
+    reason: 'abandonné, remplacé par « Sauvegarde » (décision de Thomas, ADR 0076)',
+  },
 ];
 
 /** core__meta key of the note a retirement leaves (JSON: RetirementNote). */
-export const noteKey = (id: string) => `retired:${id}`;
+const noteKey = (id: string) => `retired:${id}`;
 
 /** What a retirement left behind (core__meta), read by the successor. */
-export interface RetirementNote {
+interface RetirementNote {
   id: string;
   since: string;
   successor: string | null;
@@ -198,19 +204,4 @@ export function writeNote(db: SqliteDatabase, note: RetirementNote): void {
   db.prepare(
     'INSERT INTO core__meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
   ).run(noteKey(note.id), JSON.stringify(note));
-}
-
-/**
- * The folders retired modules left to `successor` that still exist (its
- * page shows them; ModuleFiles.trash accepts exactly these).
- */
-export function legacyFoldersOf(
-  db: SqliteDatabase,
-  successor: string,
-  list: readonly RetiredModule[] = RETIRED_MODULES,
-): string[] {
-  return list
-    .filter((r) => r.successor === successor)
-    .flatMap((r) => readNote(db, r.id)?.folders ?? [])
-    .filter((f) => existsSync(f));
 }

@@ -121,7 +121,7 @@ function checkDefinition(definition: AssistantActionDefinition): void {
 }
 
 /** Where the switches are stored (the hub's settings, section « Droits de l'assistant vocal »). */
-export interface RightsStore {
+interface RightsStore {
   get(id: string): boolean;
   set(id: string, granted: boolean): void;
 }

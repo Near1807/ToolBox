@@ -22,7 +22,6 @@ import {
   type StoredImage,
 } from '../sdk/core';
 import { CalendarRegistry } from '../../backend/core/calendar';
-import { SearchRegistry } from '../../backend/core/search';
 import { coreMigrations } from '../../backend/core/core-migrations';
 import {
   applyMigrations,
@@ -47,14 +46,14 @@ import { phoneFiles, type FileStore } from './files';
 import { SyncEngine } from '../../backend/core/sync/engine';
 import { partly, unavailable, UnavailableOnPhoneError } from './unavailable';
 
-export { partly, unavailable, UnavailableOnPhoneError } from './unavailable';
+export { UnavailableOnPhoneError } from './unavailable';
 
 /**
  * What the phone provides through the PAGE (Android, via the Capacitor
  * plugins): given by the app's Worker, which forwards to the page. Absent in
  * the tests that do not need it (the members then stay unavailable).
  */
-export interface PhoneHostServices {
+interface PhoneHostServices {
   /**
    * ctx.files.saveAs: the file goes to Android's share sheet, the user
    * chooses where it goes. The file's name, or null when the user cancelled.
@@ -90,7 +89,7 @@ export interface PhoneModule {
   backend?: BackendModule;
 }
 
-export interface PhoneModuleState {
+interface PhoneModuleState {
   id: string;
   status: 'loaded' | 'failed' | 'missing-dependencies';
   error?: string;
@@ -221,7 +220,7 @@ class PhoneSettings {
   }
 }
 
-export interface PhoneHubOptions {
+interface PhoneHubOptions {
   db: SqlDatabase;
   modules: PhoneModule[];
   /** What the page provides (share sheet…); absent: those parts stay unavailable. */
@@ -241,10 +240,6 @@ export class PhoneHub {
   sync!: SyncEngine;
   readonly services = new ServiceRegistry();
   readonly calendar = new CalendarRegistry(
-    (id) => this.options.modules.find((m) => m.manifest.id === id)?.manifest.name ?? id,
-  );
-  /** v0.47.0: the modules' search providers (no search page on the phone yet). */
-  readonly search = new SearchRegistry(
     (id) => this.options.modules.find((m) => m.manifest.id === id)?.manifest.name ?? id,
   );
   readonly settings: PhoneSettings;
@@ -469,18 +464,20 @@ export class PhoneHub {
       hotkeys: unavailable('hotkeys'),
       ui: partly<ModuleContext['ui']>('ui', {
         setOverlay: (visible) => this.setOverlay(id, visible),
-        openWindow: () => false,
-        receiveFiles: () => undefined,
       }),
       images: partly<ModuleContext['images']>(
         'images',
         this.options.host?.normaliseImage ? { normalise: this.options.host.normaliseImage } : {},
       ),
       calendar: this.calendar.forModule(id, (off) => disposers.push(off)),
-      search: this.search.forModule(id, (off) => disposers.push(off)),
       binaries: unavailable('binaries'),
       logger,
       onShutdown: (handler) => shutdown.push(handler),
+      // v0.53.2: no server to wait for on the phone: right after the loading.
+      onStarted: (handler) =>
+        void Promise.resolve()
+          .then(handler)
+          .catch((error: unknown) => logger.error('Échec du démarrage en tâche de fond', error)),
     };
     try {
       await module.backend?.register(ctx);

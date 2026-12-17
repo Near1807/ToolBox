@@ -26,7 +26,7 @@ export function canTransition(from: ItemState, to: ItemState): boolean {
   return from === to || TRANSITIONS[from].includes(to);
 }
 
-export class TransitionError extends Error {}
+class TransitionError extends Error {}
 
 export function assertTransition(from: ItemState, to: ItemState): void {
   if (!canTransition(from, to)) {

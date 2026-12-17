@@ -10,7 +10,7 @@
 const WALL = 18;
 const COUNT = 5;
 
-export interface HlcParts {
+interface HlcParts {
   wall: number;
   count: number;
   device: string;

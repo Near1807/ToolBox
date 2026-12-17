@@ -9,7 +9,7 @@ import { GoogleApiError, type GoogleClient, parseIsoDuration, type ReportRow } f
 import type { StatsStore, VideoRow } from './store';
 import { addDay, dayDiff } from './stats';
 
-export interface SyncOptions {
+interface SyncOptions {
   /** Last day with (nearly) complete Analytics data. */
   lastDay: string;
   /** Days of history always fetched again (YouTube revises them). */

@@ -12,7 +12,7 @@ import {
   listPhrase,
   matchByName,
   type ModuleContext,
-  NotFoundError,
+  pickByName,
   openEventStream,
   type MigrationDatabase,
   requestBody,
@@ -826,20 +826,14 @@ export default defineBackendModule({
       const service = todo();
       if (!service)
         throw new HttpError(409, 'La To-do n’est pas disponible : je ne peux pas lier de tâche.');
-      const match = matchByName(service.listOpenTasks(), name, (t) => t.title);
-      if (match.kind === 'none')
-        throw new NotFoundError(
-          'task',
-          'de tâche à faire qui ressemble à',
-          name,
-          match.suggestions.map((t) => t.title),
-        );
-      if (match.kind === 'ambiguous')
-        throw new HttpError(
-          409,
-          `Plusieurs tâches correspondent : ${listPhrase(match.items.slice(0, 4).map((t) => `« ${t.title} »`))}. Laquelle ?`,
-        );
-      return { id: match.item.id, title: match.item.title };
+      const picked = pickByName(service.listOpenTasks(), name, (t) => t.title, {
+        param: 'task',
+        what: 'de tâche à faire qui ressemble à',
+        label: (t) => t.title,
+        ambiguous: (items) =>
+          `Plusieurs tâches correspondent : ${listPhrase(items.slice(0, 4).map((t) => `« ${t.title} »`))}. Laquelle ?`,
+      });
+      return { id: picked.id, title: picked.title };
     };
 
     /** « Annuler » of a start by the assistant: the session goes (a tombstone). */
@@ -920,23 +914,17 @@ export default defineBackendModule({
       required: ['preset'],
       risk: 'change',
       run: (params) => {
-        const match = matchByName(presetList(), String(params.preset), (p) => p.name);
-        if (match.kind === 'none')
-          throw new NotFoundError(
-            'preset',
-            'le préréglage',
-            String(params.preset),
-            match.suggestions.map((p) => p.name),
-          );
-        if (match.kind === 'ambiguous')
-          throw new HttpError(
-            409,
-            `Plusieurs préréglages correspondent : ${listPhrase(match.items.map((p) => `« ${p.name} »`))}. Lequel ?`,
-          );
-        const row = start(match.item.config, match.item.name, null);
+        const picked = pickByName(presetList(), String(params.preset), (p) => p.name, {
+          param: 'preset',
+          what: 'le préréglage',
+          label: (p) => p.name,
+          ambiguous: (items) =>
+            `Plusieurs préréglages correspondent : ${listPhrase(items.map((p) => `« ${p.name} »`))}. Lequel ?`,
+        });
+        const row = start(picked.config, picked.name, null);
         const phases = phasesOf(row);
         return {
-          message: `C’est parti : « ${match.item.name} », ${workCount(phases)} période${workCount(phases) > 1 ? 's' : ''} de travail, ${duration(phases.reduce((s, p) => s + p.seconds, 0))} en tout.`,
+          message: `C’est parti : « ${picked.name} », ${workCount(phases)} période${workCount(phases) > 1 ? 's' : ''} de travail, ${duration(phases.reduce((s, p) => s + p.seconds, 0))} en tout.`,
           data: { id: row.id },
           undo: () => removeSession(row.id),
         };

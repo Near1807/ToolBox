@@ -15,11 +15,11 @@ import {
 } from './frontend';
 import { Icon } from './icons';
 
-export interface QuickAddDone extends QuickAddResult {
+interface QuickAddDone extends QuickAddResult {
   label: string;
 }
 
-export function QuickAddDialog(props: {
+function QuickAddDialog(props: {
   onClose: () => void;
   /** After an addition: the shell shows it (« Annuler », « Ouvrir »). */
   onAdded: (done: QuickAddDone) => void;

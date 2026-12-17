@@ -139,7 +139,7 @@ export function IngredientRow(props: {
   );
 }
 
-export interface KeepState {
+interface KeepState {
   fridgeDays: string;
   freezable: boolean;
   freezerDays: string;

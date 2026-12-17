@@ -17,7 +17,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import type { ModuleContext } from '@hub/sdk/backend';
 import { Hub, type HubOptions } from '../backend/core/hub';
 import { createNullHost } from '../backend/core/host';
 import {
@@ -201,7 +200,7 @@ describe('modules retirés (socle, ADR 0069)', () => {
     expect(existsSync(path.join(dataDir, 'coffre'))).toBe(false);
   });
 
-  it('le successeur lit une fois les anciennes tables (sa migration d’abord), voit les dossiers et seul lui peut les envoyer à la Corbeille', async () => {
+  it('le successeur lit une fois les anciennes tables (sa migration d’abord), les dossiers sont renommés', async () => {
     const dataDir = mkdtempSync(path.join(tmpdir(), 'toolbox-retired-'));
     const db = new Database(path.join(dataDir, 'hub.db'));
     db.exec(
@@ -210,11 +209,7 @@ describe('modules retirés (socle, ADR 0069)', () => {
     db.close();
     mkdirSync(path.join(dataDir, 'old'));
     writeFileSync(path.join(dataDir, 'old', 'a.txt'), 'a');
-    const trashed: string[] = [];
-    let files: ModuleContext['files'] | null = null;
-    let otherFiles: ModuleContext['files'] | null = null;
     const hub = await start(dataDir, {
-      host: createNullHost({ trashItem: async (p) => void trashed.push(p) }),
       retiredModules: [{ id: 'old', since: '0.52.0', successor: 'succ', reason: 'test' }],
       modules: [
         fakeModule('succ', {
@@ -231,19 +226,13 @@ describe('modules retirés (socle, ADR 0069)', () => {
                 },
               },
             ],
-            register: (ctx) => void (files = ctx.files),
+            register: () => {},
           },
         }),
-        fakeModule('other', { backend: { register: (ctx) => void (otherFiles = ctx.files) } }),
       ],
     });
     const kept = path.join(dataDir, `old-ancien-${dayStamp()}`);
-    expect(files!.legacyFolders()).toEqual([kept]);
-    expect(otherFiles!.legacyFolders()).toEqual([]);
-    await expect(otherFiles!.trash(kept)).rejects.toThrow();
-    await expect(files!.trash(path.join(dataDir, 'hub.db'))).rejects.toThrow();
-    await files!.trash(kept);
-    expect(trashed).toEqual([kept]);
+    expect(readFileSync(path.join(kept, 'a.txt'), 'utf8')).toBe('a');
     await hub.stop();
     const after = new Database(path.join(dataDir, 'hub.db'), { readonly: true });
     expect(after.prepare('SELECT * FROM succ__kept').all()).toEqual([{ id: '1', name: 'gardé' }]);
@@ -278,5 +267,78 @@ describe('modules retirés (socle, ADR 0069)', () => {
     const after = new Database(path.join(dataDir, 'hub.db'), { readonly: true });
     expect(leftoverTables(after, 'old')).toEqual(['old__things']);
     after.close();
+  });
+});
+
+// v0.54.0 (ADR 0076): « Fichiers » abandoned by Thomas, retired by the same
+// mechanism, with the real list (no successor). The base: its REAL v0.53.5
+// schema (tests/fixtures/fichiers-v0.53.5-schema.sql, full-text index included).
+describe('retrait de « Fichiers » (v0.54.0, ADR 0076)', () => {
+  const SCHEMA = path.resolve(import.meta.dirname, 'fixtures/fichiers-v0.53.5-schema.sql');
+
+  it('est dans la liste, sans successeur', () => {
+    const entry = RETIRED_MODULES.find((r) => r.id === 'fichiers');
+    expect(entry).toMatchObject({ since: '0.54.0' });
+    expect(entry?.successor).toBeUndefined();
+  });
+
+  it('base v0.53.5 : sauvegarde, tables et lignes parties, dossiers renommés intacts, ancien Coffre et autres données intacts', async () => {
+    const dataDir = mkdtempSync(path.join(tmpdir(), 'toolbox-retired-fichiers-'));
+    const first = await start(dataDir, { modules: [fakeModule('todo')] });
+    await first.stop();
+
+    const file = path.join(dataDir, 'hub.db');
+    const db = new Database(file);
+    db.exec(readFileSync(SCHEMA, 'utf8'));
+    const now = new Date().toISOString();
+    const migration = db.prepare(
+      "INSERT INTO core__migrations (scope, version, description, applied_at) VALUES ('fichiers', ?, 'x', ?)",
+    );
+    for (let v = 1; v <= 7; v++) migration.run(v, now);
+    db.prepare(
+      "INSERT INTO core__settings (scope, key, value, encrypted, updated_at) VALUES ('fichiers', 'actionsEnabled', 'true', 0, ?), ('todo', 'keep', '1', 0, ?)",
+    ).run(now, now);
+    db.prepare("INSERT INTO fichiers__text (entry_id, part, body) VALUES ('e1', '1', 'mot')").run();
+    expect(leftoverTables(db, 'fichiers').length).toBeGreaterThan(15);
+    db.close();
+    // Its folders (and the Coffre's, renamed in v0.52.0): Thomas's files inside.
+    mkdirSync(path.join(dataDir, 'fichiers'), { recursive: true });
+    writeFileSync(path.join(dataDir, 'fichiers', 'note.txt'), 'garde-moi');
+    mkdirSync(path.join(dataDir, 'modules', 'fichiers'), { recursive: true });
+    writeFileSync(path.join(dataDir, 'modules', 'fichiers', 'state.json'), '{}');
+    const coffre = path.join(dataDir, 'coffre-ancien-2026-11-20', 'Cours', 'cours.txt');
+    mkdirSync(path.dirname(coffre), { recursive: true });
+    writeFileSync(coffre, 'garde-moi aussi');
+
+    const hub = await start(dataDir, { modules: [fakeModule('todo')] });
+    await hub.stop();
+
+    const after = new Database(file, { readonly: true });
+    expect(leftoverTables(after, 'fichiers')).toEqual([]);
+    expect(leftoverRows(after, 'fichiers')).toBe(0);
+    expect(
+      after.prepare("SELECT value FROM core__settings WHERE scope = 'todo' AND key = 'keep'").get(),
+    ).toEqual({ value: '1' });
+    const note = readNote(after, 'fichiers');
+    after.close();
+    expect(note).toMatchObject({ id: 'fichiers', successor: null, retiredAt: expect.any(String) });
+
+    const saved = readdirSync(path.join(dataDir, 'backups')).filter((f) =>
+      f.includes('avant-retrait-fichiers'),
+    );
+    expect(saved).toHaveLength(1);
+    const backup = new Database(path.join(dataDir, 'backups', saved[0]!), { readonly: true });
+    expect(leftoverTables(backup, 'fichiers').length).toBeGreaterThan(15);
+    backup.close();
+
+    const day = dayStamp();
+    expect(existsSync(path.join(dataDir, 'fichiers'))).toBe(false);
+    expect(readFileSync(path.join(dataDir, `fichiers-ancien-${day}`, 'note.txt'), 'utf8')).toBe(
+      'garde-moi',
+    );
+    expect(existsSync(path.join(dataDir, 'modules', `fichiers-ancien-${day}`, 'state.json'))).toBe(
+      true,
+    );
+    expect(readFileSync(coffre, 'utf8')).toBe('garde-moi aussi');
   });
 });

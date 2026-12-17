@@ -6,6 +6,7 @@ import {
   formatPlanned,
   splitQuickAdd,
 } from '@hub/sdk/dates';
+import { cleanTags } from '@hub/sdk/core';
 
 export interface TaskDto {
   id: string;
@@ -39,14 +40,8 @@ export interface TasksResponse {
   timer: boolean;
 }
 
-/** Tags are lower case, without « # », spaces turned into dashes. */
-export function cleanTag(tag: string): string {
-  return tag.trim().replace(/^#+/, '').toLowerCase().replace(/\s+/g, '-').slice(0, 40);
-}
-
-export function cleanTags(tags: readonly string[]): string[] {
-  return [...new Set(tags.map(cleanTag).filter(Boolean))];
-}
+/** Tags are cleaned as in the Boîte à idées (one function, in the SDK). */
+export { cleanTags };
 
 /**
  * v0.36.0, the « Ajouter » bar (« Tâche »): what will be added, with the
@@ -77,7 +72,7 @@ export function taskPreview(
   };
 }
 
-export interface QuickTask {
+interface QuickTask {
   title: string;
   tags: string[];
   due: string | null;

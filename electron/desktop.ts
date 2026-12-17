@@ -55,7 +55,7 @@ function updateTray(): void {
   }
 }
 
-export function quitApp(): void {
+function quitApp(): void {
   // v0.49.0: « Quitter » from the tray asks too while tasks run.
   if (window && !confirmBusy(window)) return;
   quitting = true;

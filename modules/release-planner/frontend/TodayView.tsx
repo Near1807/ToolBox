@@ -6,7 +6,7 @@ import { longDate, shortDate } from './dates';
 import { CopyCaption, DragPreview, PlatformIcon, StatusBadge, trackColor } from './ItemParts';
 import type { PlannerItem } from './types';
 
-export function TodayRow(props: {
+function TodayRow(props: {
   item: PlannerItem;
   onOpen?: () => void;
   onChanged: () => void;

@@ -23,11 +23,13 @@ const STOP = new Set([
   'the',
 ]);
 
-export function normaliseName(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+/** Lower case, accents removed: « Élan » and « elan » are the same word. */
+export function foldText(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+function normaliseName(text: string): string {
+  return foldText(text)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -127,7 +129,7 @@ export function soundScore(a: string, b: string): number {
   return similarity(ka, kb);
 }
 
-export type NameMatch<T> =
+type NameMatch<T> =
   | { kind: 'match'; item: T }
   | { kind: 'ambiguous'; items: T[] }
   /** Nothing close enough; `suggestions`: the elements that came near (« Tu voulais dire … ? »). */

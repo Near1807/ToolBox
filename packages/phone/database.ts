@@ -24,14 +24,14 @@ interface WasmStatement {
   finalize(): unknown;
 }
 /** The part of the sqlite3 namespace the adapter uses. */
-export interface WasmSqlite {
+interface WasmSqlite {
   capi: {
     sqlite3_last_insert_rowid(db: WasmDb): number | bigint;
     sqlite3_stmt_readonly(stmt: unknown): number;
   };
 }
 
-export interface RunResult {
+interface RunResult {
   changes: number;
   lastInsertRowid: number;
 }

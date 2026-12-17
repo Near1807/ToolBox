@@ -40,7 +40,7 @@ export interface PrepLike {
   items: PrepItem[];
 }
 
-export interface ExpandedLine extends Line {
+interface ExpandedLine extends Line {
   /** Unique within the recipe (the line's id, or line:item for a preparation). */
   id: string;
   /** The preparation line it comes from (null: a direct line). */
@@ -100,7 +100,7 @@ export function prepPortions(lines: readonly RecipeLine[]): Map<string, number> 
 
 // --- « Extraire en préparation » and « Remplacer par ses ingrédients » --------------
 
-export interface Extraction {
+interface Extraction {
   /** Composition for one portion (new preparation), or null when an existing one is used. */
   items: { ingredientId: string; qty: number; unit: string }[];
   /** The line that replaces the lines taken (portions for the whole recipe). */

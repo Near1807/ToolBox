@@ -48,7 +48,7 @@ export function newCategoryId(): string {
 }
 
 /** Id of the category holding the tools of a manifest section by default. */
-export const sectionCategoryId = (section: string) => `s:${section}`;
+const sectionCategoryId = (section: string) => `s:${section}`;
 
 /** Reads the stored JSON; anything invalid gives the default layout. */
 export function parseLayout(json: string | null | undefined): NavLayout {
@@ -137,7 +137,7 @@ export function buildNavigation<T extends NavTool>(
 }
 
 /** The displayed navigation, written back as an explicit layout (keeps unknown tools). */
-export function materialize(nav: NavCategory[], previous: NavLayout): NavLayout {
+function materialize(nav: NavCategory[], previous: NavLayout): NavLayout {
   const shown = new Set(nav.flatMap((c) => c.tools.map((t) => t.id)));
   return {
     ...(previous.hidden?.length ? { hidden: previous.hidden } : {}),

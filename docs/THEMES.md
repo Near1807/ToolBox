@@ -5,7 +5,7 @@
 ## Principe
 
 - Toute couleur, tout arrondi, toute ombre et toute police de l'interface est une **variable CSS** (« token »). Un thème est un fichier qui donne une valeur à chacun de ces tokens, rien d'autre.
-- Le shell (`frontend/src/styles.css`), les composants partagés du SDK et les modules n'utilisent **que** ces variables : aucune couleur écrite en dur (`#hex`, `rgb()`, `hsl()`). `npm run lint` le vérifie (`scripts/check-ui-colors.mjs`) ; un test vérifie que chaque thème définit tous les tokens.
+- Le shell (`frontend/src/styles/`, un fichier par zone, importés dans l'ordre par `styles.css`), les composants partagés du SDK et les modules n'utilisent **que** ces variables : aucune couleur écrite en dur (`#hex`, `rgb()`, `hsl()`). `npm run lint` le vérifie (`scripts/check-ui-colors.mjs`) ; un test vérifie que chaque thème définit tous les tokens.
 - Le choix se fait dans **Réglages › Apparence** : une **galerie de miniatures**, chacune dessinée avec les vrais tokens de son thème (`data-theme-preview`, voir plus bas) ; un clic applique le thème tout de suite. Il est retenu par le socle (réglage caché `ui.theme`, routes `GET/PUT /api/core/ui`) et recopié dans le navigateur pour s'afficher dès le démarrage, sans clignotement ; la fenêtre flottante suit le changement (événement `storage`). La barre de titre Windows suit le mode clair ou sombre du thème affiché.
 - **Thème du soir** (désactivé par défaut) : un thème le jour, un autre de l'heure choisie jusqu'au matin (réglages cachés `ui.themeEvening`, `ui.themeNight`, `ui.themeEveningFrom`, `ui.themeEveningTo`, vérifié toutes les 30 s ; pendant le soir, un clic dans la galerie change le thème du soir).
 - **Raccourci « thème suivant »** (aucun par défaut, `ui.themeShortcut`) : une lettre ou un chiffre avec Ctrl ou Alt, ou une touche F1–F12 sauf F11 ; actif quand la fenêtre de ToolBox a le focus. Logique pure : `frontend/src/themes/automation.ts`.
@@ -46,7 +46,7 @@ Polices embarquées (aucun accès réseau, toutes sous licence libre OFL) : Inte
 
 ### Tokens facultatifs (relief, texture, lueur, graphes, focus)
 
-Valeurs par défaut dans `frontend/src/styles.css` (bloc « Optional theme tokens ») : un thème qui ne les donne pas garde **exactement** l'aspect d'avant (vérifié par captures avant / après sur les 5 premiers thèmes). Un thème peut en redéfinir une partie ; le test refuse un token inconnu (faute de frappe).
+Valeurs par défaut dans `frontend/src/styles/base.css` (bloc « Optional theme tokens ») : un thème qui ne les donne pas garde **exactement** l'aspect d'avant (vérifié par captures avant / après sur les 5 premiers thèmes). Un thème peut en redéfinir une partie ; le test refuse un token inconnu (faute de frappe).
 
 | Groupe    | Tokens (défaut)                                                                                                                                 | Usage                                                                                                                                                    |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -67,7 +67,7 @@ Règles :
 - Les graphes SVG prennent leurs dégradés avec `useChartGradient(couleur, 'area' | 'bar')` du SDK ; les canevas (Analyse du master) lisent les tokens par `getComputedStyle`.
 - Les séries des graphes (`--series-1` … `--series-8`) sont propres à chaque thème : Stats YouTube, Analyse du master, Courses, Planning de sortie les utilisent.
 
-Noms historiques, encore acceptés et redirigés par `styles.css` : `--bg-elevated` (= `--surface-solid`), `--bg-hover` (= `--surface-hover`), `--text-muted` (= `--text-2`), `--accent-strong` (= `--accent-2`), `--font` (= `--font-sans`). Dans du nouveau code, utiliser les noms ci-dessus.
+Noms historiques, encore acceptés et redirigés par `styles/base.css` : `--bg-elevated` (= `--surface-solid`), `--bg-hover` (= `--surface-hover`), `--text-muted` (= `--text-2`), `--accent-strong` (= `--accent-2`), `--font` (= `--font-sans`). Dans du nouveau code, utiliser les noms ci-dessus.
 
 Pour une teinte dérivée, mélanger des tokens plutôt qu'écrire une couleur : `color-mix(in srgb, var(--danger) 16%, transparent)`.
 

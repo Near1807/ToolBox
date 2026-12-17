@@ -2,7 +2,7 @@
 // installed models, capabilities, download with progress, chat with tools
 // (streamed, so the voice can start on the first sentence).
 
-export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface ToolSchema {
   type: 'function';
@@ -57,7 +57,7 @@ export interface ChatModel {
 }
 
 /** A spoken answer is one or two short sentences: the model is cut beyond (never rambles for minutes). */
-export const MAX_ANSWER_TOKENS = 120;
+const MAX_ANSWER_TOKENS = 120;
 
 export class OllamaError extends Error {
   constructor(
@@ -69,7 +69,7 @@ export class OllamaError extends Error {
 }
 
 /** Ollama's errors are in English: the usual ones said in French, the original kept. */
-export function explain(message: string): string {
+function explain(message: string): string {
   if (/does not support tools/i.test(message)) {
     return 'Ce modèle ne sait pas utiliser d’outils : choisis-en un autre (Ministral 3, Qwen 3.5…) pour agir sur ToolBox.';
   }

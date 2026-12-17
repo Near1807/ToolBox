@@ -31,7 +31,7 @@ export interface BackupCopy {
 }
 
 /** What a copy card counts, module by module (only tables that exist are read). */
-export const COUNTED: readonly {
+const COUNTED: readonly {
   key: string;
   module: string;
   table: string;

@@ -21,10 +21,10 @@ export function hasStatsScopes(scopes: string[]): { analytics: boolean; data: bo
 }
 
 /** Analytics API endpoint (overridable for the tests' fake Google). */
-export const analyticsBase = () =>
+const analyticsBase = () =>
   process.env.TOOLBOX_YT_ANALYTICS_URL ?? 'https://youtubeanalytics.googleapis.com/v2/reports';
 
-export type GoogleErrorKind = 'quota' | 'scope' | 'disabled' | 'unsupported' | 'other';
+type GoogleErrorKind = 'quota' | 'scope' | 'disabled' | 'unsupported' | 'other';
 
 export class GoogleApiError extends Error {
   constructor(
@@ -76,7 +76,7 @@ async function readError(response: Response): Promise<GoogleApiError> {
   return new GoogleApiError(response.status, kind, french[kind], reason);
 }
 
-export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
 /**
  * The YouTube Data API quota is shared with the uploads of the Planning (same
@@ -84,7 +84,7 @@ export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
  * here: `before` may refuse it (reserve kept for the uploads), `after` counts
  * it, `exhausted` tells that Google answered « quota exceeded ».
  */
-export interface DataQuotaHooks {
+interface DataQuotaHooks {
   before?: () => void;
   after?: (units: number) => void;
   exhausted?: () => void;
@@ -98,7 +98,7 @@ export class QuotaReserveError extends Error {
   }
 }
 
-export interface AnalyticsQuery {
+interface AnalyticsQuery {
   startDate: string;
   endDate: string;
   metrics: string[];

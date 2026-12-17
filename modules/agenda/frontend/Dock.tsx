@@ -9,7 +9,7 @@ import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } fro
 import { Button, Icon, onPhone } from '@hub/sdk/frontend';
 
 /** Under this width, no side panel: the sheet stays in the page. */
-export const DOCK_MIN_WIDTH = 900;
+const DOCK_MIN_WIDTH = 900;
 
 const wideQuery = `(min-width: ${DOCK_MIN_WIDTH}px)`;
 const subscribe = (change: () => void) => {

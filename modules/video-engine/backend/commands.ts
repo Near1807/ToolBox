@@ -31,7 +31,7 @@ export interface Layout {
   blur: number;
 }
 
-export interface FormatSpec {
+interface FormatSpec {
   label: string;
   width: number;
   height: number;
@@ -277,7 +277,7 @@ export function buildFontsConfig(fontsDir: string, cacheDir: string): string {
   );
 }
 
-export interface RenderPlan {
+interface RenderPlan {
   width: number;
   height: number;
   layout: Layout;

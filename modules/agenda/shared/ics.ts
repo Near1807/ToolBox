@@ -371,7 +371,7 @@ function parseRule(value: string, tzid: string | undefined): Rule {
 }
 
 /** Occurrences at most per event (a rule without end stops at the horizon). */
-export const MAX_OCCURRENCES = 2000;
+const MAX_OCCURRENCES = 2000;
 
 /**
  * The days of a rule from its first day (counted as the first occurrence,
@@ -421,7 +421,7 @@ const text = (c: Component, name: string) => {
   return p ? unescapeText(p.value) : '';
 };
 
-export interface IcsOptions {
+interface IcsOptions {
   /** Last day a rule without end is unfolded to (an import is about the year ahead). */
   horizon: string;
 }

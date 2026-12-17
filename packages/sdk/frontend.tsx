@@ -84,7 +84,7 @@ export interface FrontendModule {
 }
 
 /** What the « Ajouter » bar shows before validating: one line, or why not. */
-export type QuickAddPreview = { ok: true; text: string } | { ok: false; text: string };
+type QuickAddPreview = { ok: true; text: string } | { ok: false; text: string };
 
 /** What an added thing gives back: the confirmation, and how to open or undo it. */
 export interface QuickAddResult {
@@ -175,7 +175,7 @@ export interface FloatingPosition {
 }
 
 /** What the floating window needs, from the panels shown. */
-export interface FloatingLayout {
+interface FloatingLayout {
   width: number;
   height: number;
   /** A panel has buttons: the window takes the mouse (else clicks go through). */
@@ -345,7 +345,7 @@ export function onPhone(): boolean {
  * JSON bodies must be passed already stringified. Throws ApiError with the
  * server's French message on failure.
  */
-export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (typeof init.body === 'string') headers.set('content-type', 'application/json');
 
@@ -495,7 +495,7 @@ export function formatBytes(bytes: number | null | undefined): string {
 // Hooks
 // ---------------------------------------------------------------------------
 
-export interface ApiState<T> {
+interface ApiState<T> {
   data: T | null;
   error: string | null;
   loading: boolean;
@@ -643,7 +643,7 @@ export function useJobs(moduleId?: string): {
 // Module context (provided by the shell around every module page and widget)
 // ---------------------------------------------------------------------------
 
-export interface ModuleContextValue {
+interface ModuleContextValue {
   id: string;
   manifest: ModuleManifest;
   /** Calls this module's own routes: moduleApi.get('/notes') → GET /api/modules/<id>/notes. */
@@ -789,7 +789,7 @@ export function quickAddDestinationsOf(
 }
 
 // ---------------------------------------------------------------------------
-// UI components (styles: frontend/src/styles.css)
+// UI components (styles: frontend/src/styles/)
 // ---------------------------------------------------------------------------
 
 export function Page(props: {
@@ -1158,8 +1158,7 @@ export function OutputList(props: {
 }
 
 export * from './components';
-export * from './atelier';
 export * from './icons';
 export * from './context-menu';
 export * from './jobs-ui';
-export { fillTemplate, toTemplate, parseTags, formatTags } from './texts';
+export { formatTags } from './texts';

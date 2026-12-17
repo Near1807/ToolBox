@@ -3,7 +3,7 @@
 import type { VideoEffect } from './types';
 
 /** Zoom reached at the end of the Reel. */
-export const CALM_ZOOM = 0.04;
+const CALM_ZOOM = 0.04;
 
 export const calm: VideoEffect = {
   id: 'calm',

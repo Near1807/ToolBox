@@ -1,7 +1,7 @@
 // Shared components for generated elements (videos, Reels, posts…). Every
 // module shows its generated files with these, so they look and behave the
 // same everywhere (docs/MODULES.md §8). Styles: `ui-*` classes of
-// frontend/src/styles.css, colours from the theme tokens only.
+// frontend/src/styles/, colours from the theme tokens only.
 import {
   useEffect,
   useId,
@@ -11,7 +11,15 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react';
-import { Button, copyText, MissingFile, ProgressBar, startFileDrag } from './frontend';
+import {
+  Button,
+  copyText,
+  EmptyState,
+  ErrorMessage,
+  MissingFile,
+  ProgressBar,
+  startFileDrag,
+} from './frontend';
 import { Icon } from './icons';
 
 // ---------------------------------------------------------------------------
@@ -106,7 +114,7 @@ export function MediaThumb(props: {
 // ---------------------------------------------------------------------------
 
 /** "2026-10-19T…" → "2026-10-19" (local day) for <input type="date">. */
-export function dateInputValue(iso: string): string {
+function dateInputValue(iso: string): string {
   const date = new Date(iso);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -283,7 +291,7 @@ export function OutputCard(props: {
 // Excerpt selection on a waveform
 // ---------------------------------------------------------------------------
 
-export interface WaveRegion {
+interface WaveRegion {
   id: number;
   /** 1..4: colour (theme series) and number shown. */
   position: number;
@@ -551,7 +559,7 @@ export function ExcerptChip(props: {
 // Texts edited in place (title, description, caption, tags)
 // ---------------------------------------------------------------------------
 
-export interface TextFieldSpec {
+interface TextFieldSpec {
   key: string;
   label: string;
   multiline?: boolean;
@@ -709,7 +717,7 @@ export function TextFields(props: {
 // Track list
 // ---------------------------------------------------------------------------
 
-export interface TrackListEntry {
+interface TrackListEntry {
   id: number;
   title: string;
   artist: string;
@@ -768,6 +776,42 @@ export function TrackList<T extends TrackListEntry>(props: {
       </aside>
       <div className="ui-tracks-layout__main">{props.children}</div>
     </div>
+  );
+}
+
+/**
+ * The Bibliothèque's tracks of a generator's page (YouTube, Pack Insta, Reels
+ * perso): its error, « Aucun morceau dans la Bibliothèque. » when there is
+ * none, else the TrackList. `tracks` is the state of `useApi` on the module's
+ * own « /tracks » route.
+ */
+export function LibraryTrackList<T extends TrackListEntry>(props: {
+  tracks: { data: T[] | null; error: string | null };
+  selected: number | null;
+  onSelect: (id: number) => void;
+  detail: (track: T) => ReactNode;
+  children: ReactNode;
+}) {
+  const { data, error } = props.tracks;
+  return (
+    <>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      {data?.length === 0 && (
+        <EmptyState title="Aucun morceau dans la Bibliothèque.">
+          Ajoute d’abord un son et sa cover dans la Bibliothèque.
+        </EmptyState>
+      )}
+      {data && data.length > 0 && (
+        <TrackList
+          tracks={data}
+          selected={props.selected}
+          onSelect={props.onSelect}
+          detail={props.detail}
+        >
+          {props.children}
+        </TrackList>
+      )}
+    </>
   );
 }
 
@@ -855,7 +899,7 @@ export function UndoToast(props: {
 // ---------------------------------------------------------------------------
 
 /** What a generator's `GET …/precheck` answers (from the optional masterAnalysis service). */
-export interface PrecheckResult {
+interface PrecheckResult {
   ok: boolean;
   issues: { kind: string; text: string }[];
   /** Page of « Analyse du master » for the track (« Voir l'analyse »), null without the module. */
@@ -963,28 +1007,4 @@ export function useChartGradient(
       </defs>
     ),
   };
-}
-
-/**
- * v0.47.0: an extract of the search (Ctrl+K): the found words,
- * between U+0001 and U+0002 (SEARCH_MARK_OPEN / SEARCH_MARK_CLOSE of the
- * contract), are shown in <mark>. Plain text otherwise (never HTML).
- */
-export function MarkedText(props: { text: string; className?: string }) {
-  const parts: ReactNode[] = [];
-  let on = false;
-  let key = 0;
-  let piece = '';
-  const flush = () => {
-    if (piece) parts.push(on ? <mark key={key++}>{piece}</mark> : piece);
-    piece = '';
-  };
-  for (const c of props.text) {
-    if (c === '\u0001' || c === '\u0002') {
-      flush();
-      on = c === '\u0001';
-    } else piece += c;
-  }
-  flush();
-  return <span className={props.className}>{parts}</span>;
 }

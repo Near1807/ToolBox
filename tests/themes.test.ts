@@ -9,8 +9,8 @@ const themes = readdirSync(dir).filter(
 );
 const tokens = (css: string) =>
   new Set([...css.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map((m) => m[1]));
-/** Optional tokens: defaults in styles.css (docs/THEMES.md), a theme may set them. */
-const styles = readFileSync(path.resolve(__dirname, '../frontend/src/styles.css'), 'utf8');
+/** Optional tokens: defaults in styles/base.css (docs/THEMES.md), a theme may set them. */
+const styles = readFileSync(path.resolve(__dirname, '../frontend/src/styles/base.css'), 'utf8');
 const optionalBlock = styles.slice(
   styles.indexOf('Optional theme tokens'),
   styles.indexOf('}', styles.indexOf('Optional theme tokens')),

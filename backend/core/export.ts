@@ -5,7 +5,7 @@ import yazl from 'yazl';
 import { snapshotDatabase } from './backups';
 import type { SqliteDatabase } from './database';
 
-export interface ExportResult {
+interface ExportResult {
   file: string;
   size: number;
   fileCount: number;

@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Help } from './guide/Help';
 import { Icon } from '@hub/sdk/frontend';
 
-export interface Figure {
+interface Figure {
   label: string;
   value: string;
   unit?: string;
@@ -62,7 +62,7 @@ export function Group(props: {
 }
 
 /** « Voir le détail » / « Masquer le détail », folded by default. */
-export function Details(props: { label?: string; children: ReactNode }) {
+function Details(props: { label?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const label = props.label ?? 'le détail';
   return (

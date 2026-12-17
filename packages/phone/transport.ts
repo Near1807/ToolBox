@@ -18,7 +18,7 @@ export type WorkerCall =
   | { kind: 'sync'; call: SyncWorkerCall };
 
 /** Worker → page: an event of an open stream (the Timer's phases…). */
-export interface StreamEnvelope {
+interface StreamEnvelope {
   stream: { id: number; event: string; data: unknown };
 }
 
@@ -42,11 +42,11 @@ export type HostCall = {
 };
 
 /** Worker → page: a host call. */
-export interface HostEnvelope {
+interface HostEnvelope {
   host: { id: number; call: HostCall };
 }
 /** Page → Worker: its answer. */
-export interface HostReply {
+interface HostReply {
   hostReply: { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string };
 }
 
@@ -81,7 +81,7 @@ export class PageLink {
 }
 
 /** Something that carries messages both ways (a Worker, or a test double). */
-export interface MessagePort {
+interface MessagePort {
   postMessage(message: unknown, transfer?: Transferable[]): void;
   addEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
 }

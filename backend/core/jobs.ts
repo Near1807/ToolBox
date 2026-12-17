@@ -25,6 +25,7 @@ interface Definition {
   logger: ModuleLogger;
   resumable: boolean;
   retry: JobDefinitionOptions['retry'] | null;
+  keepAwake: boolean;
 }
 
 interface Row {
@@ -98,6 +99,12 @@ export class JobManager {
   constructor(
     private readonly handle: DatabaseHandle,
     private readonly bus: EventBus,
+    /**
+     * v0.54.0: keeps the computer from sleeping (the desktop app: Electron's
+     * powerSaveBlocker) while a job of a type declared `keepAwake` runs;
+     * returns the release. Absent: nothing (tests, standalone backend).
+     */
+    private readonly keepAwake?: () => () => void,
   ) {}
 
   /** Marks jobs left over by a previous run and trims the history. */
@@ -138,6 +145,7 @@ export class JobManager {
           logger,
           resumable: options?.resumable === true,
           retry: options?.retry ?? null,
+          keepAwake: options?.keepAwake === true,
         });
       },
       enqueue: (type, input, options) => this.enqueue(moduleId, type, input, options.title),
@@ -317,6 +325,14 @@ export class JobManager {
 
   private async run(id: string, definition: Definition): Promise<void> {
     const controller = new AbortController();
+    let release: (() => void) | undefined;
+    if (definition.keepAwake) {
+      try {
+        release = this.keepAwake?.();
+      } catch (error) {
+        definition.logger.warn(`Mise en veille non bloquée : ${String(error)}`);
+      }
+    }
     this.controllers.set(id, controller);
     this.update(id, { status: 'running', started_at: new Date().toISOString(), progress: 0 });
     const row = this.handle.db
@@ -419,6 +435,7 @@ export class JobManager {
       this.controllers.delete(id);
       this.lastProgressEmit.delete(id);
       this.live.delete(id);
+      release?.();
     }
   }
 

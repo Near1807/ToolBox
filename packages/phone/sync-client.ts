@@ -376,7 +376,7 @@ const PROBE_TIMEOUT = 2500;
 const hostOf = (url: string) => url.replace(/^https:\/\//, '').replace(/:\d+$/, '');
 
 /** Nothing answered: why it may be, and what Thomas can do. */
-export function offlineMessage(tried: string[], wrongCertificate: string[]): string {
+function offlineMessage(tried: string[], wrongCertificate: string[]): string {
   const where = tried.length ? ` (essayé : ${tried.map(hostOf).join(', ')})` : '';
   const wrong = wrongCertificate.length
     ? ` À ${wrongCertificate.map(hostOf).join(', ')}, un autre appareil répond, pas ton PC : rien ne lui a été envoyé.`

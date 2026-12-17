@@ -20,9 +20,9 @@ import { useNavigation } from '../NavigationContext';
 import { showTool } from '../navigation';
 import { AppearanceCard } from './AppearanceCard';
 import { SyncSection } from './SyncCard';
-import { WindowsCard } from './WindowsCard';
 import { RestoreCard } from './RestoreCard';
 import { SettingsForm, type SettingsSectionData } from './SettingsForm';
+import { foldText } from '@hub/sdk/core';
 
 const STATUS_LABELS = {
   loaded: 'Actif',
@@ -497,7 +497,7 @@ interface Section {
 const GENERAL_GROUP = 'Général';
 const LAST_SECTION = 'toolbox.settings.section';
 
-const fold = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const fold = (text: string) => foldText(text);
 
 function lastSection(): string | null {
   try {
@@ -729,7 +729,6 @@ export function SettingsPage() {
               <SettingsForm section={general} onSaved={settings.reload} />
             </Card>
           )}
-          {current.id === 'general' && <WindowsCard />}
           {current.id === 'appearance' && <AppearanceCard />}
           {current.id === 'floating' && <FloatingCard />}
           {current.id === 'rights' && <RightsCard />}

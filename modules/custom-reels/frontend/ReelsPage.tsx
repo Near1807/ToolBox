@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router';
 import {
   Button,
   Card,
-  EmptyState,
   ErrorMessage,
   errorMessage,
   ExcerptChip,
@@ -16,7 +15,7 @@ import {
   useApi,
   useJobs,
   useModule,
-  TrackList,
+  LibraryTrackList,
   usePrecheck,
 } from '@hub/sdk/frontend';
 import { ReelEditor } from './ReelEditor';
@@ -477,33 +476,25 @@ export function ReelsPage() {
       title="Reels depuis mes vidéos"
       subtitle="Tes vidéos, sur un extrait du morceau, en 9:16 avec un effet au choix. Seul le son du morceau est gardé."
     >
-      {tracks.error && <ErrorMessage>{tracks.error}</ErrorMessage>}
-      {tracks.data?.length === 0 && (
-        <EmptyState title="Aucun morceau dans la Bibliothèque.">
-          Ajoute d’abord un son et sa cover dans la Bibliothèque.
-        </EmptyState>
-      )}
-      {tracks.data && tracks.data.length > 0 && (
-        <TrackList
-          tracks={tracks.data}
-          selected={selected}
-          onSelect={(id) => setParams({ track: String(id) })}
-          detail={(track) =>
-            track.reels
-              ? `Reels : ${track.reels.published}/${track.reels.total} publiés`
-              : formatDuration(track.durationSec)
-          }
-        >
-          {selected && (
-            <TrackPanel
-              key={selected}
-              trackId={selected}
-              effects={effects.data ?? []}
-              onChange={tracks.reload}
-            />
-          )}
-        </TrackList>
-      )}
+      <LibraryTrackList
+        tracks={tracks}
+        selected={selected}
+        onSelect={(id) => setParams({ track: String(id) })}
+        detail={(track) =>
+          track.reels
+            ? `Reels : ${track.reels.published}/${track.reels.total} publiés`
+            : formatDuration(track.durationSec)
+        }
+      >
+        {selected && (
+          <TrackPanel
+            key={selected}
+            trackId={selected}
+            effects={effects.data ?? []}
+            onChange={tracks.reload}
+          />
+        )}
+      </LibraryTrackList>
     </Page>
   );
 }

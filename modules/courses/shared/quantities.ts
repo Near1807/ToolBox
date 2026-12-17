@@ -2,6 +2,7 @@
 // units and their conversions (g ↔ kg, ml ↔ cl ↔ l), quantities scaled to
 // the portions planned, added up per ingredient, grouped by aisle; pieces
 // and weight added together when the ingredient has a piece weight.
+import { foldText } from '@hub/sdk/core';
 
 export const UNITS = [
   'g',
@@ -34,13 +35,13 @@ export function baseOf(unit: Unit): { base: string; factor: number } {
 }
 
 /** The unit a total reads best in: 1 500 g → 1,5 kg ; 250 ml → 25 cl stays ml. */
-export function display(baseQty: number, base: string): { qty: number; unit: string } {
+function display(baseQty: number, base: string): { qty: number; unit: string } {
   if (base === 'g' && baseQty >= 1000) return { qty: round(baseQty / 1000), unit: 'kg' };
   if (base === 'ml' && baseQty >= 1000) return { qty: round(baseQty / 1000), unit: 'l' };
   return { qty: round(baseQty), unit: base };
 }
 
-export function round(n: number): number {
+function round(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
@@ -56,13 +57,13 @@ export interface Line {
   unit: Unit;
 }
 
-export interface Amount {
+interface Amount {
   qty: number;
   unit: string;
   /** The same in weight, for pieces counted from a weight (« ≈ 300 g »). */
   approx?: { qty: number; unit: string };
 }
-export interface Total {
+interface Total {
   ingredientId: string;
   /** One amount per family of units (« 1,2 kg » and « 2 pièce » stay apart without a piece weight). */
   amounts: Amount[];
@@ -107,7 +108,7 @@ export function addUp(lines: Line[], pieces?: PieceWeights): Total[] {
   });
 }
 
-export interface PlannedMeal {
+interface PlannedMeal {
   mealId: string;
   servings: number;
 }
@@ -138,11 +139,5 @@ export function formatAmount(a: Amount): string {
 
 /** Lower case, accents removed (search, duplicates). */
 export function fold(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/œ/g, 'oe')
-    .replace(/æ/g, 'ae')
-    .trim();
+  return foldText(text).replace(/œ/g, 'oe').replace(/æ/g, 'ae').trim();
 }

@@ -9,7 +9,7 @@
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const PREFIX = 'TBX1';
 
-export interface PairingInfo {
+interface PairingInfo {
   /** IPv4 address of the PC on the local network. */
   host: string;
   port: number;
@@ -108,7 +108,7 @@ export function pinOf(fingerprint256: string): string {
 //   TBXA-ABCD-…
 const ADDRESS_PREFIX = 'TBXA';
 
-export interface AddressInfo {
+interface AddressInfo {
   host: string;
   port: number;
   pin: string;

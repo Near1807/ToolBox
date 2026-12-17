@@ -21,7 +21,7 @@ import {
   extractName,
   HttpError,
   matchByName,
-  NotFoundError,
+  pickByName,
   requestBody,
   type ModuleContext,
   type OutputRecord,
@@ -59,6 +59,7 @@ import {
   quickIssues,
   summaryOf,
 } from './summary';
+import { foldText } from '@hub/sdk/core';
 
 export const AUDIO_EXTENSIONS = ['.wav', '.flac', '.aif', '.aiff', '.mp3'];
 
@@ -77,11 +78,7 @@ export async function hashFile(file: string): Promise<string> {
 
 /** « Obsidian v3 (master final).wav » → « obsidian »: the name a watched file is grouped by. */
 export function baseName(file: string): string {
-  return path
-    .basename(file, path.extname(file))
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  return foldText(path.basename(file, path.extname(file)))
     .replace(/[_.]+/g, ' ')
     .replace(/[([].*?[)\]]/g, ' ')
     .replace(/\b(?:v|version|mix|master|final|bounce|export|take)\s*\d*\b/g, ' ')
@@ -1018,16 +1015,12 @@ export default defineBackendModule({
         const track = trackOf(g.track_id);
         return track ? [track.title, ...(track.nicknames ?? []), g.name] : [g.name];
       };
-      const found = matchByName(groups, name, names);
-      if (found.kind === 'match') return found.item;
-      if (found.kind === 'ambiguous')
-        throw new HttpError(409, `Plusieurs projets ressemblent à « ${name} ».`);
-      throw new NotFoundError(
-        'track',
-        'de master analysé pour',
-        name,
-        found.suggestions.map((g) => names(g)[0]!),
-      );
+      return pickByName(groups, name, names, {
+        param: 'track',
+        what: 'de master analysé pour',
+        label: (g) => names(g)[0]!,
+        ambiguous: () => `Plusieurs projets ressemblent à « ${name} ».`,
+      });
     };
     const titleOf = (g: GroupRow) => trackOf(g.track_id)?.title ?? g.name;
     const PREFIXES = {

@@ -32,7 +32,7 @@ import {
 import { categoryIdOf, foldName } from '../shared/category-id';
 import { isColorValue } from '../shared/palette';
 
-export interface CategoryRow extends CategoryRowLike {
+interface CategoryRow extends CategoryRowLike {
   key: string;
   created_at: string;
   updated_at: string;
@@ -49,7 +49,7 @@ type Op =
   | { kind: 'updated'; table: string; id: string; before: Record<string, string | number | null> };
 
 /** A name: trimmed, single spaces, at most 40 characters. */
-export function cleanName(value: unknown): string {
+function cleanName(value: unknown): string {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME) : '';
 }
 

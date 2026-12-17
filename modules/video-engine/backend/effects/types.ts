@@ -7,7 +7,7 @@ import type { SKRSContext2D } from '@napi-rs/canvas';
 export type VideoEffectId = 'raw' | 'calm' | 'rhythm' | 'cine' | 'camera';
 
 /** « Intensité » of the energetic effects (Rythme, Caméra embarquée). */
-export type EffectIntensity = 'light' | 'medium' | 'max';
+type EffectIntensity = 'light' | 'medium' | 'max';
 export const INTENSITY_FACTOR: Record<EffectIntensity, number> = {
   light: 0.55,
   medium: 1,

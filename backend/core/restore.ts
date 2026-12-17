@@ -30,7 +30,7 @@ import type { SqliteDatabase } from './database';
 const DIR = 'restore';
 const SIDE_FILES = ['', '-wal', '-shm'];
 
-export interface RestoreModuleInfo {
+interface RestoreModuleInfo {
   scope: string;
   name: string;
   /** Its last migration in the copy. */
@@ -39,7 +39,7 @@ export interface RestoreModuleInfo {
   items: number;
 }
 
-export interface RestorePreview {
+interface RestorePreview {
   file: string;
   size: number;
   /** The file's date (when it was written). */
@@ -61,7 +61,7 @@ export interface PendingRestore {
   seqFloors: Record<string, number>;
 }
 
-export interface RestoreResult {
+interface RestoreResult {
   ok: boolean;
   at: string;
   source: string;
@@ -76,7 +76,7 @@ const beforeDb = (dataDir: string) => path.join(dirOf(dataDir), 'before.db');
 const resultJson = (dataDir: string) => path.join(dirOf(dataDir), 'result.json');
 
 /** « 0.46.0 » < « 0.47.0 »: -1, 0, 1. */
-export function compareAppVersions(a: string, b: string): number {
+function compareAppVersions(a: string, b: string): number {
   const pa = a.split(/[.-]/).map((x) => Number.parseInt(x, 10) || 0);
   const pb = b.split(/[.-]/).map((x) => Number.parseInt(x, 10) || 0);
   for (let i = 0; i < 3; i++)
@@ -181,7 +181,7 @@ export function inspectBackup(
 }
 
 /** Each journal's highest number (the synchronisation's floor after a restore). */
-export function journalFloors(db: SqliteDatabase): Record<string, number> {
+function journalFloors(db: SqliteDatabase): Record<string, number> {
   const out: Record<string, number> = {};
   const journals = db
     .prepare(

@@ -28,7 +28,7 @@ export function buildHashtags(tags: string[], defaults: string): string[] {
 }
 
 /** "Sortie le 3 novembre 2026", or "" without a release date. */
-export function releaseLine(releaseDate: string | null): string {
+function releaseLine(releaseDate: string | null): string {
   if (!releaseDate) return '';
   const date = new Date(`${releaseDate}T12:00:00`);
   return `Sortie le ${date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}`;

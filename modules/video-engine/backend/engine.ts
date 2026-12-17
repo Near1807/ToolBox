@@ -48,7 +48,7 @@ export interface EngineEnvironment {
   workRoot: string;
 }
 
-export interface RenderOptions extends RenderRequest {
+interface RenderOptions extends RenderRequest {
   outputPath: string;
   /** Frame size factor: 1 = full size (tests render smaller). */
   scale?: number;
@@ -71,7 +71,7 @@ export async function probeDuration(ffprobe: string, audioPath: string): Promise
   }
 }
 
-export type Run = (args: string[], onTime?: (seconds: number) => void) => Promise<string>;
+type Run = (args: string[], onTime?: (seconds: number) => void) => Promise<string>;
 
 /**
  * Soundtrack (soundtrack.m4a in the work folder): encode, measure the true peak
@@ -321,7 +321,7 @@ export async function decodeExcerpt(
  * still parts (blurred background, title, artist, cover with its shadow) are
  * prepared once. docs/decisions/0017-rendu-image-par-image.md.
  */
-export async function renderReel(
+async function renderReel(
   env: EngineEnvironment,
   options: RenderOptions,
   handlers: RenderHandlers = {},

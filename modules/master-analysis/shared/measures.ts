@@ -15,8 +15,8 @@ import {
 } from './types';
 
 export const lufsOf = (power: number) => (power > 0 ? -0.691 + 10 * Math.log10(power) : null);
-export const dbOf = (power: number) => (power > 0 ? 10 * Math.log10(power) : null);
-export const dbAmpOf = (amplitude: number) => (amplitude > 0 ? 20 * Math.log10(amplitude) : null);
+const dbOf = (power: number) => (power > 0 ? 10 * Math.log10(power) : null);
+const dbAmpOf = (amplitude: number) => (amplitude > 0 ? 20 * Math.log10(amplitude) : null);
 
 const clampRange = (a: Analysis, from: number, to: number): [number, number] => [
   Math.max(0, Math.min(a.blocks, Math.floor(from))),
@@ -46,7 +46,7 @@ export function integrated(a: Analysis, from = 0, to = a.blocks): number | null 
 }
 
 /** Loudness range (EBU Tech 3342): short-term 3 s, gates −70 LUFS and −20 LU, P95 − P10. */
-export function loudnessRange(a: Analysis, from = 0, to = a.blocks): number | null {
+function loudnessRange(a: Analysis, from = 0, to = a.blocks): number | null {
   const [f, t] = clampRange(a, from, to);
   const shortTerm = windows(a.power, f, t, 30).filter((z) => (lufsOf(z) ?? -Infinity) > -70);
   if (shortTerm.length < 2) return null;
@@ -138,7 +138,7 @@ export function measures(a: Analysis, from = 0, to = a.blocks): Measures {
 }
 
 /** Blocks of a time range (seconds). */
-export const blocksOf = (start: number, end: number): [number, number] => [
+const blocksOf = (start: number, end: number): [number, number] => [
   Math.round(start / BLOCK),
   Math.round(end / BLOCK),
 ];
@@ -341,7 +341,7 @@ export function sectionMeasures(a: Analysis, sections: Section[]) {
 }
 
 /** b − a for every number of the measures (null when either is missing). */
-export function difference(a: Measures, b: Measures) {
+function difference(a: Measures, b: Measures) {
   const d = (x: number | null, y: number | null) => (x === null || y === null ? null : y - x);
   return {
     integrated: d(a.integrated, b.integrated),
@@ -438,7 +438,7 @@ export function align(
  * Differences over time between two versions (b − a, b shifted by `offset`):
  * per second, the loudness and each band (dB). Null where either is silent.
  */
-export function differenceMap(a: Analysis, b: Analysis, offset: number) {
+function differenceMap(a: Analysis, b: Analysis, offset: number) {
   const seconds = Math.floor(a.blocks * BLOCK);
   const shift = Math.round(offset / BLOCK);
   const level = (x: Analysis, f: number, t: number, band: number | null) => {

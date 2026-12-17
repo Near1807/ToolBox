@@ -31,9 +31,10 @@ import type {
 } from '../../../packages/sdk/core';
 import { SyncStore } from '../../../packages/sdk/sync';
 import { Hlc, hlcFromIso } from './hlc';
+import { foldText } from '../../../packages/sdk/core';
 
 /** What the engine needs of a SQLite connection (better-sqlite3, or the phone's adapter). */
-export interface EngineDatabase {
+interface EngineDatabase {
   exec(sql: string): unknown;
   prepare(sql: string): {
     run(...params: unknown[]): unknown;
@@ -43,10 +44,10 @@ export interface EngineDatabase {
   transaction(fn: () => void): () => void;
 }
 
-export type Role = 'pc' | 'phone';
+type Role = 'pc' | 'phone';
 
 /** A module whose data is synchronised. */
-export interface SyncedModule {
+interface SyncedModule {
   id: string;
   sync: ModuleSync;
   /** Its ctx.db (prefixed, with the clock): for onDuplicate's tools. */
@@ -69,7 +70,7 @@ export interface FileTable {
 }
 
 /** The settings that are synchronised (`sync: true` in the manifest). */
-export interface SyncedSettings {
+interface SyncedSettings {
   /** The synchronised keys of each scope. */
   keys(): Record<string, string[]>;
   read(scope: string, key: string): SettingValue;
@@ -77,7 +78,7 @@ export interface SyncedSettings {
   write(scope: string, key: string, value: SettingValue): void;
 }
 
-export interface EngineOptions {
+interface EngineOptions {
   db: EngineDatabase;
   role: Role;
   /** The synchronised modules (more are added as they register: addModule). */
@@ -130,7 +131,7 @@ export interface ConflictRow {
   resolution: string | null;
 }
 
-export interface ApplySummary {
+interface ApplySummary {
   /** Changes applied (new to this device). */
   applied: number;
   /** Already known (a batch played twice). */
@@ -184,8 +185,7 @@ const IDENT = /^[a-z][a-z0-9_]*$/;
 const BASE_COLUMNS = new Set(['id', 'created_at', 'updated_at', 'deleted_at']);
 const prefixOf = (scope: string) => `${scope.replace(/-/g, '_')}__`;
 /** Names compared like the modules do: no case, no accents, spaces trimmed. */
-export const foldName = (s: string) =>
-  s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const foldName = (s: string) => foldText(s).replace(/\s+/g, ' ').trim();
 
 interface Clock {
   hlc: string;

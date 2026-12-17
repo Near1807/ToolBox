@@ -1,5 +1,6 @@
 // Types and pure functions shared by the backend and the page of the
 // Boîte à idées: tags, search without accents, the simple formatting of the text.
+import { foldText, cleanTag, cleanTags } from '@hub/sdk/core';
 
 export interface IdeaDto {
   id: string;
@@ -37,17 +38,12 @@ export interface IdeasResponse {
   todo: boolean;
 }
 
-/** Tags are lower case, without « # », spaces turned into dashes (as in the To-do). */
-export function cleanTag(tag: string): string {
-  return tag.trim().replace(/^#+/, '').toLowerCase().replace(/\s+/g, '-').slice(0, 40);
-}
-export function cleanTags(tags: readonly string[]): string[] {
-  return [...new Set(tags.map(cleanTag).filter(Boolean))];
-}
+/** Tags are cleaned as in the To-do (one function, in the SDK). */
+export { cleanTag, cleanTags };
 
 /** Lower case, accents removed: « Élan » and « elan » are the same word. */
-export function fold(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+function fold(text: string): string {
+  return foldText(text);
 }
 
 /** Every word of the search is in the title, the text or the tags (accents ignored). */
@@ -79,12 +75,12 @@ export type Inline =
   | { kind: 'italic'; text: string }
   | { kind: 'link'; text: string; url: string };
 
-export type Block = { kind: 'paragraph'; parts: Inline[] } | { kind: 'list'; items: Inline[][] };
+type Block = { kind: 'paragraph'; parts: Inline[] } | { kind: 'list'; items: Inline[][] };
 
 const INLINE =
   /\*\*([^*]+)\*\*|\*([^*\s][^*]*)\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)]+[^\s).,;:!?])/g;
 
-export function parseInline(text: string): Inline[] {
+function parseInline(text: string): Inline[] {
   const parts: Inline[] = [];
   let last = 0;
   for (const m of text.matchAll(INLINE)) {

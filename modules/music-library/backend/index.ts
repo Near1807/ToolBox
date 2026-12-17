@@ -5,9 +5,8 @@ import {
   extractName,
   HttpError,
   idParam,
-  matchByName,
   type ModuleContext,
-  NotFoundError,
+  pickByName,
 } from '@hub/sdk/backend';
 import {
   MUSIC_LIBRARY_SERVICE,
@@ -199,24 +198,17 @@ export default defineBackendModule({
 
     // Assistant actions (MODULES.md §5.15): read only, plus opening a track page.
     const findTrack = (name: string) => {
-      const match = matchByName(library.list(), name, (t) => [t.title, ...(t.nicknames ?? [])]);
-      if (match.kind === 'none')
-        throw new NotFoundError(
-          'track',
-          'le morceau',
-          name,
-          match.suggestions.map((t) => t.title),
-        );
-      if (match.kind === 'ambiguous') {
-        throw new HttpError(
-          409,
-          `Plusieurs morceaux correspondent : ${match.items
+      const picked = pickByName(library.list(), name, (t) => [t.title, ...(t.nicknames ?? [])], {
+        param: 'track',
+        what: 'le morceau',
+        label: (t) => t.title,
+        ambiguous: (items) =>
+          `Plusieurs morceaux correspondent : ${items
             .slice(0, 4)
             .map((t) => t.title)
             .join(', ')}. Lequel ?`,
-        );
-      }
-      return match.item;
+      });
+      return picked;
     };
     const STATUS_WORDS: Record<string, string> = {
       published: 'publié',

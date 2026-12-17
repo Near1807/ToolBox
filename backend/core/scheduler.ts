@@ -18,7 +18,7 @@ interface Task {
   running: boolean;
 }
 
-export interface TaskState {
+interface TaskState {
   lastSuccessAt: Date | null;
   lastAttemptAt: Date | null;
 }

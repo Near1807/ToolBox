@@ -1,0 +1,118 @@
+/* ------------------------------------------------------------------ jobs */
+.job-row {
+  display: grid;
+  grid-template-columns: 1fr 200px auto;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.job-row__meta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.progress {
+  position: relative;
+  height: 6px;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: var(--inset);
+}
+
+.progress__bar {
+  height: 100%;
+  background: var(--accent-grad);
+  border-radius: inherit;
+  box-shadow: var(--glow-2);
+  transition: width 0.25s ease;
+}
+
+.progress--indeterminate .progress__bar {
+  width: 30%;
+  animation: progress-slide 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* ------------------------------------------------------------------ logs */
+.log-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88em;
+}
+
+.log-table td {
+  padding: 6px 10px 6px 0;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.log-table td:first-child {
+  font-family: var(--font-mono);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+.log-table__row--warn td:nth-child(2) {
+  color: var(--warning);
+}
+
+.log-table__row--error td:nth-child(2) {
+  color: var(--danger);
+}
+
+.log-table pre {
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--text-2);
+}
+
+/* ------------------------------------------------------------------ generated files (SDK) */
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 10px;
+}
+
+.selection-bar__all {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  cursor: pointer;
+}
+
+.missing-file {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.output-list__item {
+  justify-content: flex-start;
+}
+
+.output-list__text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.output-list__item .inline-form {
+  margin-bottom: 0;
+}

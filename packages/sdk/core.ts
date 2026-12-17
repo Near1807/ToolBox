@@ -7,14 +7,9 @@
 import type { ModuleManifest, SettingValue } from './manifest';
 
 export type * from './manifest';
-export {
-  matchByName,
-  nameScore,
-  normaliseName,
-  phoneticKey,
-  soundScore,
-  type NameMatch,
-} from './match';
+import { matchByName } from './match';
+export { foldText, matchByName, nameScore, phoneticKey, soundScore } from './match';
+export { cleanTag, cleanTags } from './texts';
 export { ELEMENT_STATES, listPhrase } from './assistant-texts';
 export {
   changesTableSql,
@@ -23,7 +18,6 @@ export {
   SyncStore,
   syncStamp,
   syncJournalSql,
-  type SyncOp,
   type SyncRow,
 } from './sync';
 export {
@@ -141,11 +135,6 @@ export class MigrationRefusal extends Error {
 }
 
 export interface MigrationDatabase {
-  /**
-   * v0.50.0: the folder of the user's files this module keeps (ModuleFiles.libraryDir,
-   * PC only; undefined on the phone). Read only: a migration never writes files.
-   */
-  readonly libraryDir?: string;
   exec(sql: string): void;
   prepare(sql: string): Statement;
   /** Full table name for this module, e.g. table('tracks') → "music_library__tracks". */
@@ -189,12 +178,18 @@ export interface ModuleContext {
   readonly images: ModuleImages;
   /** « Prêt pour le calendrier »: the module's dated items, for the general calendar (§5.17). */
   readonly calendar: ModuleCalendar;
-  /** v0.47.0: what the module offers to the hub's search (Ctrl+K anywhere, §5.18). */
-  readonly search: ModuleSearch;
   readonly binaries: ModuleBinaries;
   readonly logger: ModuleLogger;
   /** Called when the hub shuts down (close watchers, kill processes…). */
   onShutdown(handler: () => void | Promise<void>): void;
+  /**
+   * v0.53.2: called once, after ToolBox's server answers (the window can load
+   * its page). Put here everything a start may do that can take time or wait
+   * on the system — scans, file watchers, PowerShell, fingerprints — never in
+   * register(): nothing a module does at start may delay the page. On the
+   * phone: right after every module is loaded.
+   */
+  onStarted(handler: () => void | Promise<void>): void;
 }
 
 /** How `ctx.images.normalise` re-encodes an image. */
@@ -249,13 +244,6 @@ export interface ModuleDatabase {
    */
   backup(reason: string): string;
   /**
-   * v0.46.0 (PC, absent on the phone): writes a consistent copy of the WHOLE
-   * database (SQLite's own copy, never a copy of the open file) to `file`,
-   * an absolute path the module chose (an external disk: write it under a
-   * temporary name, then rename it). Replaces `file` if it exists.
-   */
-  snapshotTo?(file: string): void;
-  /**
    * The synchronisation's clock (ADR 0044), given by the hub to the modules
    * that declare `sync` (SyncStore writes it in the journal). Absent elsewhere.
    */
@@ -278,16 +266,6 @@ export interface SyncClock {
   onReceived?(handler: (tools: SyncTools & { master: boolean }) => void): () => void;
 }
 
-/** v0.45.0: Windows' « Mark of the Web » of a downloaded file. */
-export interface FileProvenance {
-  /** 3 = Internet, 2 = trusted sites, 1 = intranet… (null when not written). */
-  zone: number | null;
-  /** The address of the file itself. */
-  hostUrl: string | null;
-  /** The page it was downloaded from. */
-  referrerUrl: string | null;
-}
-
 /**
  * v0.45.0: the extensions of files that RUN something when opened (programs,
  * installers, scripts, shortcuts). ctx.files.open refuses them without a
@@ -299,7 +277,7 @@ export interface FileProvenance {
  * transforms, Office add-ins, and disk images (opening one MOUNTS it as a
  * drive, whose autorun or shortcuts may then run).
  */
-export const RUNNABLE_EXTENSIONS: readonly string[] = [
+const RUNNABLE_EXTENSIONS: readonly string[] = [
   // Programs and installers.
   'exe',
   'com',
@@ -429,7 +407,7 @@ export const RUNNABLE_EXTENSIONS: readonly string[] = [
 ];
 
 /** v0.47.1: the disk images (opening one mounts a drive): named so by the confirmation. */
-export const MOUNTING_EXTENSIONS: readonly string[] = ['iso', 'img', 'vhd', 'vhdx'];
+const MOUNTING_EXTENSIONS: readonly string[] = ['iso', 'img', 'vhd', 'vhdx'];
 
 const extOfName = (name: string) => /\.([^./\\]+)$/.exec(name.trim().toLowerCase())?.[1];
 
@@ -445,39 +423,6 @@ export function mountsDisk(name: string): boolean {
   return ext !== undefined && MOUNTING_EXTENSIONS.includes(ext);
 }
 
-/**
- * v0.47.1: the question asked before opening a runnable file — it names the
- * file and what opening it does (runs it, or mounts a disk image).
- */
-export function runnableQuestion(name: string): string {
-  return mountsDisk(name)
-    ? `« ${name} » est une image de disque : l’ouvrir la MONTE comme un lecteur sur ce PC (ses programmes seront alors à un clic).\n\nL’ouvrir quand même ?`
-    : `« ${name} » est un programme ou un script : l’ouvrir le LANCE sur ce PC.\n\nLe lancer quand même ?`;
-}
-
-/**
- * v0.45.0: the « Mark of the Web » text (a :Zone.Identifier stream, INI) →
- * its zone and addresses; null when it holds none of them.
- */
-export function parseZoneIdentifier(text: string): FileProvenance | null {
-  const value = (key: string) => {
-    const m = new RegExp(`^\\s*${key}\\s*=\\s*(.*?)\\s*$`, 'im').exec(text);
-    return m?.[1] ? m[1] : null;
-  };
-  const zoneText = value('ZoneId');
-  const zone = zoneText !== null && /^\d+$/.test(zoneText) ? Number(zoneText) : null;
-  const hostUrl = value('HostUrl');
-  const referrerUrl = value('ReferrerUrl');
-  if (zone === null && !hostUrl && !referrerUrl) return null;
-  return { zone, hostUrl, referrerUrl };
-}
-
-/** v0.52.2: options of `ctx.files.allowMediaRoot` (ADR 0071). */
-export interface MediaRootOptions {
-  /** May this file be served now? Called on every request, before the file is opened. */
-  check?: (file: string) => boolean | Promise<boolean>;
-}
-
 export interface ModuleFiles {
   /** Private data folder: <userData>/modules/<id>/ (created when the module loads). */
   readonly dataDir: string;
@@ -488,12 +433,11 @@ export interface ModuleFiles {
   /** Path inside outputDir() (for a generated file); throws if it escapes the folder. */
   outputPath(...segments: string[]): string;
   /**
-   * Opens a file or folder with the OS (Explorer, default app). v0.45.0: a
-   * file that RUNS something (an executable, a script, a shortcut: see
-   * isRunnable) is refused unless `runnable: true` says the user confirmed,
-   * in a question that named it.
+   * Opens a file or folder with the OS (Explorer, default app). A file that
+   * RUNS something (an executable, a script, a shortcut, a disk image: see
+   * isRunnable) is always refused.
    */
-  open(path: string, options?: { runnable?: boolean }): Promise<void>;
+  open(path: string): Promise<void>;
   /** Shows a file selected in the OS file explorer. */
   reveal(path: string): void;
   /**
@@ -523,26 +467,10 @@ export interface ModuleFiles {
   /**
    * Sends a file of the module's data folder (dataDir) to the Recycle Bin,
    * after a deletion the user asked for (e.g. a recipe image replaced or
-   * removed). v0.49.0: also a file or folder of libraryDir (the user's files
-   * the module keeps). Refuses any other path and these folders themselves;
-   * a missing file is no error. v0.52.0: also exactly one of legacyFolders()
-   * (sent whole to the Recycle Bin, after the user confirmed).
+   * removed). Refuses any other path and the folder itself; a missing file
+   * is no error.
    */
   trash(path: string): Promise<void>;
-  /**
-   * v0.52.0 (PC, ADR 0069): the folders a RETIRED module left to this one (its
-   * successor): renamed « <id>-ancien-<date> » by the core, never deleted;
-   * those that still exist. The module shows them; only the user sends one to
-   * the Recycle Bin (trash). Empty for any other module.
-   */
-  legacyFolders(): string[];
-  /**
-   * v0.52.0 (PC): a folder Windows knows for the user — `documents`,
-   * `desktop`, `downloads` — where Windows says it is (redirected to OneDrive
-   * included); outside the desktop app, under the user's home folder. Null
-   * when Windows gives none.
-   */
-  knownFolder(name: 'documents' | 'desktop' | 'downloads'): string | null;
   /**
    * The whole content of a file: one of the module's data, or one the user
    * picked (a path from the file dialog). Throws when it cannot be read.
@@ -561,36 +489,6 @@ export interface ModuleFiles {
    * save that failed). A deletion the user asked for goes through trash().
    */
   removeFile(path: string): void;
-  /**
-   * v0.45.0 (PC): the folder of the USER's files the module keeps for them
-   * (not generated files, not its internal data): <userData>/<id>/, beside
-   * the modules' data — the whole of ToolBox in one folder, never removed by
-   * the uninstaller. Created on first use; served by mediaUrl. The module
-   * keeps its files readable without ToolBox (clear names and folders).
-   */
-  readonly libraryDir: string;
-  /** Path inside libraryDir; throws if it escapes the folder. */
-  libraryPath(...segments: string[]): string;
-  /**
-   * v0.45.0 (PC): where a file was downloaded from, as Windows marked it
-   * (« Mark of the Web », its :Zone.Identifier stream): read on the file
-   * itself (an original the user dropped). Null when there is no mark.
-   */
-  provenance(path: string): FileProvenance | null;
-  /**
-   * v0.46.0 (PC, absent on the phone): lets mediaUrl serve the files of a
-   * folder OUTSIDE ToolBox's own folders — an external disk the user chose
-   * (an external disk). Returns the function that withdraws it. The module
-   * registers only a folder the user chose, and withdraws it when the folder
-   * goes away (disk unplugged).
-   *
-   * v0.52.2 (ADR 0071): `check`, when given, is called on EVERY request of a
-   * signed URL under this folder (a video's partial « Range » requests
-   * included), before anything is opened: false → refused (409), the file is
-   * not served. For a file whose readability may change after its URL was
-   * signed (a OneDrive file that became « en ligne uniquement »).
-   */
-  allowMediaRoot?(dir: string, options?: MediaRootOptions): () => void;
   /** Read-only files shipped with the module: modules/<id>/assets/ (fonts, images…). */
   readonly assetsDir: string;
   /** Path inside assetsDir; throws if it escapes the folder. */
@@ -776,6 +674,29 @@ export class NotFoundError extends HttpError {
   }
 }
 
+/**
+ * The element whose name best matches `query` (matchByName), for an action of
+ * the assistant: none → NotFoundError(`param`, `what`, `query`, the closest
+ * names by `label`); several about as good → 409 with the text `ambiguous`
+ * builds from them (« Plusieurs morceaux correspondent : … Lequel ? »).
+ */
+export function pickByName<T>(
+  items: T[],
+  query: string,
+  nameOf: (item: T) => string | string[],
+  options: {
+    param: string;
+    what: string;
+    label: (item: T) => string;
+    ambiguous: (items: T[]) => string;
+  },
+): T {
+  const match = matchByName(items, query, nameOf);
+  if (match.kind === 'match') return match.item;
+  if (match.kind === 'ambiguous') throw new HttpError(409, options.ambiguous(match.items));
+  throw new NotFoundError(options.param, options.what, query, match.suggestions.map(options.label));
+}
+
 /** The `:id` of a route (a positive integer); answers 400 otherwise. */
 export function idParam(params: unknown): number {
   const id = Number((params as { id?: string }).id);
@@ -913,6 +834,11 @@ export interface JobDefinitionOptions {
    * that failed (null: nothing to retry).
    */
   retry?: (input: unknown, errors: { item: string; reason: string }[], result: unknown) => unknown;
+  /**
+   * v0.54.0: the computer does not go to sleep while a job of this type runs
+   * (a copy to an external disk). Released at the end, whatever the end.
+   */
+  keepAwake?: boolean;
 }
 
 export interface ModuleJobs {
@@ -1046,42 +972,6 @@ export interface ModuleCalendar {
   query(from: string, to: string): Promise<CalendarView>;
 }
 
-/** v0.47.0: the marks around a found word in `SearchResult.snippet` (U+0001 … U+0002). */
-export const SEARCH_MARK_OPEN = '\u0001';
-export const SEARCH_MARK_CLOSE = '\u0002';
-
-/** v0.47.0: one result of the hub's search (Ctrl+K anywhere, MODULES.md §5.18). */
-export interface SearchResult {
-  /** Stable id inside the module. */
-  id: string;
-  title: string;
-  /** An extract, the found words between SEARCH_MARK_OPEN and SEARCH_MARK_CLOSE. */
-  snippet?: string;
-  /** A short line under the title (« Cours › Thermo · page 3 »). */
-  hint?: string;
-  /** An icon of the SDK (« file », « folder »…); the module's own by default. */
-  icon?: string;
-  /** UI route that opens the result (« /m/fichiers/voir/<id>?page=3&q=mot »). */
-  open: string;
-}
-
-export interface SearchProvider {
-  /** The group's title (the module's name by default). */
-  label?: string;
-  /**
-   * The results for a query (at most `limit`), most relevant first. Read
-   * only: never changes anything; fast (it runs while Thomas types).
-   */
-  search(query: string, limit: number): SearchResult[] | Promise<SearchResult[]>;
-  /** Optional: the module's own page with every result (« Tous les résultats »). */
-  more?(query: string): string;
-}
-
-export interface ModuleSearch {
-  /** Registers the module's provider (one per module; replaces the previous one). */
-  provide(provider: SearchProvider): void;
-}
-
 export interface ModuleServices {
   /** Registers a service declared in manifest.provides.services. */
   provide<T extends object>(name: string, implementation: T): void;
@@ -1112,7 +1002,7 @@ export interface AccountStatus {
   connecting: boolean;
 }
 
-export type AccountErrorCode =
+type AccountErrorCode =
   | 'not-configured'
   | 'not-connected'
   | 'reauth-required'
@@ -1355,21 +1245,6 @@ export interface ModuleUi {
    * module's `Overlay` component (always on top, shared by all modules: MODULES.md §5.16).
    */
   setOverlay(visible: boolean): void;
-  /**
-   * v0.47.0: opens one of the module's routes (« /m/fichiers/lire/<id> ») in a
-   * window of its own, without the ToolBox interface (Alt+Tab, several at
-   * once, F11; ADR 0058). Returns false where there is no such window (the
-   * phone, the tests without a desktop host).
-   */
-  openWindow(route: string, options: { title: string }): boolean;
-  /**
-   * v0.47.0: the module receives the files Windows sends to ToolBox (the
-   * Explorer's « Ranger dans ToolBox », « Envoyer vers », ADR 0059): one batch
-   * (several files sent together) at a time; the handler answers with the
-   * route that shows them (the window comes to the front there), or null.
-   * One module only (the first to ask); read only until Thomas acts.
-   */
-  receiveFiles(handler: (paths: string[]) => string | null | Promise<string | null>): void;
 }
 
 export interface ModuleLogger {

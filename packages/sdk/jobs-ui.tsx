@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, Button, subscribeJobs, ProgressBar, type JobInfo, type JobStatus } from './frontend';
 import { Icon } from './icons';
 
-export const JOB_STATUS_TEXT: Record<JobStatus, string> = {
+const JOB_STATUS_TEXT: Record<JobStatus, string> = {
   queued: 'En attente',
   running: 'En cours',
   succeeded: 'Terminée',
@@ -26,7 +26,7 @@ export function formatDuration(seconds: number): string {
 }
 
 /** « 1 234 / 5 000 fichiers » (the numbers in French). */
-export function jobCountText(job: JobInfo): string | null {
+function jobCountText(job: JobInfo): string | null {
   const d = job.details;
   if (!d || d.done === null) return null;
   const n = (x: number) => x.toLocaleString('fr-FR');
@@ -39,7 +39,7 @@ export const isActiveJob = (job: JobInfo) => job.status === 'queued' || job.stat
 export const JOBS_CHANGED_EVENT = 'toolbox:jobs-changed';
 
 /** The task list changed (a task started here): the panels read it again now, not at the next event. */
-export function announceJobs(): void {
+function announceJobs(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(JOBS_CHANGED_EVENT));
 }
 
@@ -116,7 +116,7 @@ export async function runJob<T>(
   );
 }
 
-export interface TaskFollow {
+interface TaskFollow {
   /**
    * idle: nothing started; starting: asked, the task not seen yet (« Démarrage… »);
    * active: queued or running (the gauge); ended: its final state in `job`;

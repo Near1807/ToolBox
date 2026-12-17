@@ -7,6 +7,7 @@
 import { addMinutes, minutesBetween } from './time';
 import { clip, type ImportError, type ImportItem, type ParsedFile } from './import-item';
 import { ImportFileError } from './ics';
+import { foldText } from '@hub/sdk/core';
 
 /** The Agenda's fields a column can give. */
 export const TABLE_FIELDS = [
@@ -41,10 +42,7 @@ export const TABLE_LABELS: Record<TableField, string> = {
 export type ColumnMap = Partial<Record<TableField, number>>;
 
 const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  foldText(s)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 

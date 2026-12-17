@@ -26,7 +26,7 @@ export interface Synthesizer {
   speak(text: string): Promise<string>;
 }
 
-export function freePort(): Promise<number> {
+function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer();
     server.unref();

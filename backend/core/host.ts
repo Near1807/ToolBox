@@ -2,9 +2,6 @@ import { rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-/** v0.52.0: the user's folders Windows knows (HostAdapter.knownFolder). */
-export type KnownFolder = 'documents' | 'desktop' | 'downloads';
-
 /** A key going down or up, from the system-wide keyboard hook. */
 export interface HostKeyEvent {
   type: 'down' | 'up';
@@ -41,11 +38,11 @@ export interface HostAdapter {
   /** Default root for generated files (e.g. the user's Videos folder). */
   getDefaultOutputRoot(): string;
   /**
-   * v0.52.0: a folder Windows knows for the user (Documents, Bureau,
-   * Téléchargements), as Windows gives it — redirected (OneDrive) included.
-   * Absent outside the desktop app (the user's home folder is used then).
+   * v0.54.0: keeps the computer from going to sleep (a job declared
+   * `keepAwake`: a copy to an external disk); returns the release. Absent
+   * outside the desktop app.
    */
-  knownFolder?(name: KnownFolder): string | null;
+  keepAwake?(): () => void;
   /** Restarts the whole application. */
   relaunch(): void;
   /** Opens a web page in the user's default browser (OAuth consent, YouTube Studio…). */
@@ -61,19 +58,6 @@ export interface HostAdapter {
   showWindow(target?: string): void;
   /** Shows or hides the floating indicator window (always on top, never takes the focus). */
   setOverlayVisible(visible: boolean): void;
-  /**
-   * v0.47.0: opens a UI route in a reading window of its own, without the
-   * ToolBox interface (ADR 0058). Absent outside the desktop app.
-   */
-  openWindow?(route: string, options: { title: string }): void;
-  /**
-   * v0.47.0: Windows' right click « Ranger dans ToolBox » and « Envoyer vers »
-   * (HKCU, no administrator; ADR 0059). Absent outside Windows' desktop app.
-   */
-  shellIntegration?: {
-    get(): Promise<{ menu: boolean; sendTo: boolean }>;
-    set(enabled: boolean): Promise<{ menu: boolean; sendTo: boolean }>;
-  };
   /**
    * System-wide keyboard hook (push-to-talk), absent outside the desktop app.
    * start() throws when the hook cannot run.

@@ -13,7 +13,7 @@ export function startOfWeek(date: string): string {
   return addDays(date, -day);
 }
 
-export function startOfMonth(date: string): string {
+function startOfMonth(date: string): string {
   return `${date.slice(0, 7)}-01`;
 }
 

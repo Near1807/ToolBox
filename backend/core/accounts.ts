@@ -30,7 +30,7 @@ export interface OAuthProvider {
 }
 
 /** Providers known to the core. Endpoints can be overridden (tests, mock servers). */
-export const OAUTH_PROVIDERS: Record<string, OAuthProvider> = {
+const OAUTH_PROVIDERS: Record<string, OAuthProvider> = {
   google: {
     id: 'google',
     label: 'Google',

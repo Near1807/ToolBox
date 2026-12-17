@@ -44,13 +44,13 @@ export interface BatchInput {
   momentOrder: string[];
   freezer: boolean;
 }
-export interface BatchUse {
+interface BatchUse {
   entryId: string;
   date: string;
   momentId: string;
   servings: number;
 }
-export interface BatchCook {
+interface BatchCook {
   recipeId: string;
   recipeName: string;
   /** Portions to cook (all its meals' portions). */
@@ -59,10 +59,10 @@ export interface BatchCook {
   /** Portions frozen: eaten from the day after the cooking at the earliest (thawed the evening before). */
   frozen: BatchUse[];
 }
-export interface BatchSession extends BatchSlot {
+interface BatchSession extends BatchSlot {
   cooks: BatchCook[];
 }
-export interface BatchResult {
+interface BatchResult {
   sessions: BatchSession[];
   /** Chosen couples no slot can cover: to cook on the day, with the reason. */
   uncovered: { meal: BatchMeal; reason: string }[];

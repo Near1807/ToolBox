@@ -1,6 +1,6 @@
 # 0057 — Socle : la recherche partout (Ctrl+K), contrat `ctx.search`
 
-- Statut : acceptée (v0.47.0, marqué « Expérimental »)
+- Statut : acceptée (v0.47.0, marqué « Expérimental ») — v0.55.0 : `ctx.search` retiré (aucun module ne fournissait de recherche) ; Ctrl+K ne cherche plus que les outils.
 - Date : 23/11/2026
 - Référence : `docs/MODULES.md` §5.18, ADR 0056
 

@@ -24,8 +24,9 @@ import type {
   TestDto,
   VocabularyDto,
 } from '../shared';
+import { foldText } from '@hub/sdk/core';
 
-export const RISK_LABELS: Record<CommandDto['risk'], string> = {
+const RISK_LABELS: Record<CommandDto['risk'], string> = {
   read: 'lecture',
   change: 'modification',
   destructive: 'suppression (avec « oui »)',
@@ -36,7 +37,7 @@ const percent = (score: number | null | undefined) =>
   score === null || score === undefined ? '—' : `${Math.round(score * 100)} %`;
 
 /** « Enregistrer quand même ? » naming both commands. */
-export function confirmConflict(target: string, conflicts: ConflictDto[]): boolean {
+function confirmConflict(target: string, conflicts: ConflictDto[]): boolean {
   const list = conflicts
     .map((c) => `• ${c.moduleName} — ${c.description} (${percent(c.score)}, « ${c.phrase} »)`)
     .join('\n');
@@ -452,18 +453,16 @@ function CommandCard(props: { command: CommandDto; onChange: () => void }) {
 }
 
 const matches = (command: CommandDto, query: string) => {
-  const q = query.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  const q = foldText(query).trim();
   if (!q) return true;
-  const hay = [
-    command.moduleName,
-    command.description,
-    command.id,
-    ...command.phrases.map((p) => p.text),
-  ]
-    .join(' ')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+  const hay = foldText(
+    [
+      command.moduleName,
+      command.description,
+      command.id,
+      ...command.phrases.map((p) => p.text),
+    ].join(' '),
+  );
   return q.split(/\s+/).every((word) => hay.includes(word));
 };
 

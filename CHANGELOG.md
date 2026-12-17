@@ -4,6 +4,165 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.55.0] — 2026-12-16
+
+**Nettoyage complet du code**, sans changement de ce que fait l'application, sauf un point de Sauvegarde.
+
+### Modifié
+
+- **Sauvegarde** : les dossiers `node_modules` ne sont plus copiés (recréables avec `npm install`, très lourds) ; le résumé avant la sauvegarde dit combien ont été ignorés.
+- Ctrl+K : le pied de la palette n'affiche plus le temps de recherche (« · N ms »), qui mesurait la recherche des modules retirée.
+
+### Retiré (code sans utilisateur depuis le retrait de Fichiers)
+
+- Socle : `ctx.files.allowMediaRoot` et son contrôle, `ctx.db.snapshotTo`, `libraryDir` (fichiers et migrations), `legacyFolders`, l'option `runnable` de `ctx.files.open`, `ctx.ui.openWindow` et les fenêtres de lecture, `ctx.search` et `/api/core/search`, la construction des workers.
+- SDK : composants « atelier » (`Gauge`, `Counter`, `ReliefCard`, `FilterPill`, `ContextTile`), `MarkedText`, types de la recherche des modules ; 372 exports inutiles, quelques fonctions mortes.
+
+### Interne
+
+- Doublons remontés dans le SDK : `foldText`, `pickByName` (11 actions de l'assistant), `cleanTag` / `cleanTags`, `LibraryTrackList` (3 générateurs).
+- Gros fichiers découpés : page Courses (par onglet), page Sport, page de l'Assistant, styles du shell (un fichier par zone, CSS construite identique).
+- `knip.json` pour l'inventaire du code mort ; CLAUDE.md réécrit court.
+
+## [0.54.0] — 2026-12-15
+
+**« Sauvegarde » remplace « Fichiers »** (décision de Thomas, ADR 0076). Aucun de tes fichiers n'est supprimé, ni sur le PC ni sur un disque.
+
+### Ajouté
+
+- **Module « Sauvegarde »** (Outils, PC, Expérimental) : ta liste de fichiers et dossiers importants, l'état de chacun (à jour, modifié depuis, jamais sauvegardé) et la date de sa dernière sauvegarde ; le disque externe choisi une fois, reconnu ensuite quelle que soit sa lettre ; « Sauvegarder » montre d'abord le résumé (nouveaux, remplacés, taille), demande ta confirmation, puis copie avec la progression et un rapport ; « Éjecter ».
+- Tout va dans un seul dossier à la racine du disque, « Sauvegarde ToolBox », lisible dans l'explorateur ; rien d'autre du disque n'est touché et rien n'y est jamais supprimé.
+- Copie sûre : un fichier à la fois, sous un nom temporaire, relu et comparé avant d'être mis à sa place ; seuls les fichiers nouveaux ou changés ; reprise sans recopier après une annulation, un débranchement ou un plantage ; pas de mise en veille pendant la copie ; fichiers verrouillés, « en ligne uniquement » ou illisibles signalés, jamais forcés.
+- Tâches de fond : option `keepAwake` (pas de mise en veille pendant qu'une tâche tourne).
+
+### Retiré
+
+- **Module « Fichiers »** (scan, recherche, étiquettes, carte, actions, « À ranger », Favoris), par le mécanisme des modules retirés : sauvegarde de la base d'abord (`avant-retrait-fichiers`), ses tables retirées, ses dossiers de ToolBox renommés `fichiers-ancien-<date>` (jamais supprimés). Les anciens dossiers du Coffre restent tels quels.
+- **Clic droit « Ranger dans ToolBox » et « Envoyer vers »** : les entrées déjà installées sont retirées par l'installateur et au démarrage de ToolBox ; la carte « Clic droit de Windows » des Réglages disparaît.
+- Socle : `ctx.ui.receiveFiles`, `ctx.files.trashUnderMediaRoot`, `knownFolder`, `provenance` ; dépendances pdfjs-dist, highlight.js, markdown-it, ignore.
+
+## [0.53.5] — 2026-12-07
+
+**Fichiers : Favoris et « Discret ».** Rien n'est écrit dans tes dossiers : ces marques vivent dans la base de ToolBox. Migration 7 de Fichiers (une table ajoutée, aucune donnée touchée).
+
+### Ajouté
+
+- **Favoris** (dossier ou fichier) : étoile sur la ligne de la liste, clic droit « Mettre en favori » / « Retirer des favoris » (liste, arbre, arcs de la carte), « Annuler ». Rangée « Favoris » en haut de la page : un clic ouvre le dossier, ou le fichier dans son dossier avec son aperçu ; la rangée défile de côté quand elle est trop longue, jamais de « +N ». Réglages › Fichiers › Favoris : Monter, Descendre, Retirer (l'ordre de la rangée).
+- Un favori suit son élément : renommé ou déplacé par ToolBox (même ligne), déplacé hors de ToolBox (la même ancre que les étiquettes le retrouve). Perdu : grisé « Introuvable » avec « Retirer », jamais retiré sans clic.
+- **Carte** : un dossier favori n'est jamais regroupé dans « +N autres », ni le chemin qui y mène (ni un projet qui en contient un). Arc minimal de 12° (« Nombre de fichiers », « Taille ») ou de 32 px (« Équilibré »), marqué d'une étoile.
+- **« Discret »** (clic droit, « Annuler », Réglages › Fichiers › Discrets) : toujours scanné, trouvé par la recherche et compté dans les totaux, mais grisé et placé après les autres dans l'arbre et la liste, et sans arc sur la carte (ni dans « +N autres »). « Afficher les dossiers cachés » le remet sur la carte. Un élément ne peut pas être favori et discret : mettre l'un retire l'autre, et le message le dit.
+
+### Corrigé
+
+- **Carte « Équilibré » lente sur un grand dossier** (v0.53.3) : la route envoyait à la page l'arborescence entière des niveaux affichés (10 Mo et 4,5 s pour Documents avec 51 645 dossiers). Elle n'envoie plus les sous-dossiers qui ne peuvent jamais être dessinés : même dessin, 60 Ko, 0,65 s.
+
+## [0.53.4] — 2026-12-06
+
+**Fichiers : page allégée et fluide.** Aucune migration, rien ne change dans ce que Fichiers lit ou écrit.
+
+### Corrigé
+
+- **Lenteur de la page Fichiers** (plusieurs secondes par clic sur une grande arborescence). L'arbre des dossiers était chargé en entier (tous les dossiers, avec leurs totaux) et rechargé toutes les 3 s tant qu'une tâche de Fichiers tournait (scan, suivi OneDrive), ce qui bloquait le serveur. Désormais l'arbre ne charge que les dossiers dépliés et le chemin du dossier affiché ; plus aucun rechargement périodique de l'arbre. Mesure sur 401 480 fichiers et 51 645 dossiers : arbre 1,5 s → moins de 0,25 s, pire attente du serveur 1,4 s → 0,17 s.
+- « Supprimer définitivement… » de l'ancien Coffre restait grisé tant que la page n'était pas rouverte (la taille mesurée en arrière-plan n'était jamais redemandée).
+
+### Modifié
+
+- La page Fichiers ne montre plus que l'outil : recherche, arbre, dossier, carte. Les dossiers scannés, l'état du scan, « Lire aussi le contenu » et l'« Ancien Coffre gardé ici » sont dans **Réglages › Fichiers** (roue dentée en haut de la page). Pendant un scan, une seule ligne discrète l'indique, avec un lien « Détails ».
+- L'arbre n'affiche plus le nombre de fichiers de chaque dossier (la carte « Nombre de fichiers » le donne).
+
+## [0.53.3] — 2026-12-06
+
+**Fichiers : carte en anneaux équilibrée.** Affichage seulement : rien ne change dans ce que Fichiers lit ou écrit.
+
+### Ajouté
+
+- Carte en anneaux, découpage **« Équilibré »** (par défaut). L'angle d'un arc ne dépend plus du nombre de fichiers ni de la taille : chaque dossier reçoit un angle où il est cliquable (24 px) et où son nom est lisible, et le reste va aux dossiers qui ont des sous-dossiers dessinés. Ordre alphabétique, comme l'arbre. Quand tout ne tient pas, des anneaux sont retirés dans la branche chargée (ses sous-dossiers apparaissent en y entrant) ; « +N autres » n'arrive qu'en dernier recours et ouvre la liste cliquable des dossiers regroupés.
+- Noms écrits le long de l'arc ou dans le sens du rayon, en taille fixe, raccourcis par « … », nom complet au survol. Le centre indique les fichiers rangés directement dans le dossier (« 12 fichiers ici »).
+
+### Modifié
+
+- Sélecteur « Équilibré » / « Nombre de fichiers » / « Taille », retenu sur ce PC. Les deux derniers modes gardent leur comportement.
+
+## [0.53.2] — 2026-12-06
+
+**Dépannage : fenêtre noire au démarrage (v0.53.1).** ADR 0075.
+
+### Corrigé
+
+- La fenêtre pouvait rester noire, sans rien dire, alors que le moteur tournait. Cause la plus probable, reproduite : le pool de threads de Node rempli d'appels qui ne revenaient pas (un dossier qui ne répond pas), la page étant lue par ce pool. L'interface est maintenant servie depuis la mémoire, et les modules ne commencent leur travail long (scan, suivi des dossiers, PowerShell) qu'après que le serveur répond (`ctx.onStarted`).
+- Fichiers : le scan n'occupe jamais plus de 3 threads du pool, et un fichier qui ne répond pas devient un problème « ne répond pas » au lieu de bloquer le scan.
+
+### Ajouté
+
+- Fenêtre ouverte tout de suite sur « ToolBox démarre… ». Si la page principale n'arrive pas en 20 s, échoue ou s'arrête : page d'erreur en français (ce qui se passe, chemin des journaux, « Réessayer », « Ouvrir le dossier des journaux »).
+- Journal du démarrage : taille et ouverture de la base, durée de la copie avant migration, de chaque migration et de chaque module, « Serveur prêt », page envoyée, fenêtre chargée, chaque échec de chargement, arrêt d'un processus de la page ou d'un processus auxiliaire, fenêtre qui ne répond plus, témoin du pool de Node.
+- Auto-test du build sur une base réaliste (25 000 fichiers, étiquettes, actions, mise à jour depuis v0.53.0) : la page doit arriver en moins de 10 s.
+
+## [0.53.1] — 2026-12-05
+
+**Fichiers : ranger les Téléchargements, sans écrasement possible.** Expérimental. ADR 0074.
+
+### Ajouté
+
+- Page **« À ranger »** : nouveaux téléchargements (Réglages › Fichiers › **« Proposer de ranger mes téléchargements »**, éteint par défaut) avec un dossier proposé et sa raison (site appris, règles apprises, cours de l'Agenda ; aucun indice = aucune proposition), étiquettes proposées acceptées d'un clic, doublon signalé (« Mettre ce téléchargement à la Corbeille », sur clic). « Ranger », « Ranger dans… », « Ignorer », sélection et « Pour tous » (tout ou rien, confirmation). Compteur dans la barre latérale. Notification Windows seulement si son réglage est allumé (éteint par défaut).
+- « Annuler » d'un rangement : le fichier revient dans Téléchargements sous son nom ; nom pris : refus avec la raison, ou « nom (2) » après confirmation.
+- Clic droit Windows **« Ranger dans ToolBox » / « Envoyer vers »** : ouvre la même fenêtre pour le lot ; un fichier d'un autre volume ou d'un disque amovible est refusé avec l'explication.
+
+### Corrigé
+
+- Un renommage ou un déplacement ne peut plus jamais écraser un fichier, même créé par un autre programme au même moment (Windows : `MoveFileExW` sans remplacement). Changer seulement les majuscules d'un nom fonctionne.
+
+## [0.53.0] — 2026-12-04
+
+**Fichiers : agir.** Première version qui modifie les vrais fichiers de Thomas : toujours sur un clic, avec « Annuler », désactivée par défaut. Expérimental. ADR 0073.
+
+### Ajouté
+
+- Réglages › Fichiers › **« Autoriser les actions sur les fichiers »** (éteint par défaut ; éteint, aucune action à l'écran, routes en 403).
+- **Renommer** (F2, clic droit, second clic lent sur le nom ; extension changée seulement après confirmation), **Déplacer** (glisser-déposer dans la liste, l'arbre, sur un arc de la carte ; « Déplacer vers… » ; plusieurs éléments avec confirmation), **Nouveau dossier / fichier** (Office : documents vides valides), **Mettre à la Corbeille** (Corbeille de Windows seulement, confirmation qui nomme l'élément).
+- **« Annuler »** juste après l'action et page **« Historique des actions »** ; une action à plusieurs éléments s'annule en bloc.
+- Jamais d'écrasement (« nom (2) » proposé), même volume seulement, rien de « en ligne uniquement » téléchargé, fichier ouvert ailleurs : échec propre. Les étiquettes suivent (même ligne d'index).
+- Socle : `ctx.files.trashUnderMediaRoot` (Corbeille du système, sous un dossier autorisé du module), `HostAdapter.recycleBin`.
+
+## [0.52.4] — 2026-12-03
+
+**Fichiers : étiquettes et projets.** Tout est marqué « Expérimental ». **Lecture seule** : les étiquettes vivent dans la base de ToolBox, jamais dans les fichiers. ADR 0072.
+
+### Ajouté
+
+- **Étiquettes** sur les fichiers et les dossiers (Nature, Langage, Année, Cours, Prof, libres) : ajouter, retirer avec « Annuler », plusieurs éléments à la fois (Ctrl + clic, Maj + clic), copier / coller. L'étiquette d'un dossier vaut pour son contenu (« héritée de … »), un fichier peut la retirer pour lui seul.
+- **Propositions** en pointillé, avec leur raison (extension, date, cours et prof de l'Agenda, nature apprise de tes choix) : acceptées ou refusées en un clic, jamais écrites sans clic, jamais à la place d'un choix.
+- **L'étiquette suit son fichier** renommé ou déplacé dans l'Explorateur : identité Windows, puis nom + taille + date, puis empreinte du contenu (par la porte unique ; un fichier « en ligne uniquement » n'est jamais lu), seulement quand un seul fichier correspond ; le rattachement est affiché sur le fichier. Sinon, **« Étiquettes en attente »** : ancien chemin, candidats, « Rattacher à… » ou « Oublier » (confirmation).
+- **Voir et chercher par étiquette** : étiquettes sur chaque ligne, pastilles de filtre (ET entre familles, OU dans une famille, avec les nombres), page « Étiquettes » (familles, valeurs, fichiers de tous les dossiers scannés), filtre « Étiquette » de la recherche, étiquettes dans Ctrl+K.
+- **Projets** : vue « Intérieur du projet » (arbre intérieur, README, Git en lecture seule : branche, dernier commit, changements non commités ; OneDrive en ligne uniquement : « Informations Git indisponibles »).
+- **Fin de route** (clic droit sur un dossier, « Annuler ») : ses sous-dossiers quittent l'arbre et la carte ; sa vue montre son intérieur.
+
+### Corrigé
+
+- L'arbre ne compte plus les liens et les jonctions comme des fichiers (mêmes nombres que la carte).
+
+### Données
+
+- Migration 4 de Fichiers : tables `fichiers__labels`, `fichiers__anchors`, `fichiers__attach_log`, `fichiers__marks` (ajout seulement ; aucune donnée existante modifiée).
+
+## [0.52.3] — 2026-12-03
+
+**Fichiers : la carte en anneaux.** Tout est marqué « Expérimental ». **Lecture seule** : rien n'est écrit dans les dossiers scannés.
+
+### Ajouté
+
+- **Carte en anneaux** à la place de l'ancienne carte : le dossier affiché au centre (synchronisé avec l'arbre et la vue du dossier), 2 à 4 anneaux (3 par défaut, retenu sur ce PC), arcs proportionnels au nombre de fichiers ou à leur taille, une teinte par grand dossier et ses nuances, fichiers directs en gris, petits dossiers réunis en « +N autres », projets hachurés et jamais découpés, noms sur les arcs ou au survol. Clic : entrer ; centre : remonter ; double-clic ou « Ouvrir le dossier » : vue du dossier ; clic droit ; clavier.
+- **Problèmes triés** par type puis par dossier, dépliables (« 12 chemins trop longs dans …\Stickz »), avec une note sous les chemins trop longs.
+
+### Corrigé
+
+- Les jonctions de compatibilité de Windows (Ma musique, Mes images, Mes vidéos, Application Data, Local Settings…) ne sont plus listées en problème ; une jonction ordinaire l'est toujours.
+- Fermer ToolBox pendant la lecture des emplacements OneDrive ne provoque plus d'erreur (« The database connection is not open »).
+
+### Données
+
+- Aucune migration. Les anciens problèmes de jonctions disparaissent au prochain passage du scan sur leur dossier.
+
 ## [0.52.2] — 2026-12-03
 
 **Fichiers : chercher.** Tout est marqué « Expérimental ». **Lecture seule** : rien n'est écrit dans les dossiers scannés ; le texte lu va dans la base de ToolBox. ADR 0071.

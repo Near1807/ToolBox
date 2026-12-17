@@ -19,9 +19,9 @@ import {
 import { addDay, anomalies, cumulative, dayDiff, median, sum } from './stats';
 import type { Theory } from './theories';
 
-export type KindFilter = VideoKind | 'all';
+type KindFilter = VideoKind | 'all';
 
-export interface Filters {
+interface Filters {
   /** Days back from the last complete day; null: everything. */
   period: number | null;
   kind: KindFilter;
@@ -62,7 +62,7 @@ function sumRows(rows: DayRow[], metric: keyof DayRow, from: string, to: string)
  * a « totals » CSV (frozen at its export), then the days of a CSV. CTR of days
  * is weighted by their impressions.
  */
-export function reachTotals(
+function reachTotals(
   video: StatVideo,
   rows: DayRow[],
 ): {
@@ -103,7 +103,7 @@ export function reachTotals(
 // Records and milestones
 // ---------------------------------------------------------------------------
 
-export interface RecordItem {
+interface RecordItem {
   key: string;
   label: string;
   value: string;
@@ -111,7 +111,7 @@ export interface RecordItem {
   videoId: string | null;
 }
 
-export function records(data: Dataset, ix: Indexed, perf: VideoPerf[]): RecordItem[] {
+function records(data: Dataset, ix: Indexed, perf: VideoPerf[]): RecordItem[] {
   const list: RecordItem[] = [];
   const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR');
   const bestDay = [...data.channelDays].sort((a, b) => b.views - a.views)[0];
@@ -241,7 +241,7 @@ export function visitMark(data: Dataset, recordList: RecordItem[]): VisitMark {
   };
 }
 
-export interface Highlight {
+interface Highlight {
   title: string;
   text: string;
   tone: 'success' | 'warning' | 'accent' | 'neutral';

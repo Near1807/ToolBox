@@ -59,7 +59,7 @@ export function syncStamp(): string {
 }
 
 type SqlValue = string | number | null;
-export type SyncOp = 'create' | 'update' | 'delete' | 'restore';
+type SyncOp = 'create' | 'update' | 'delete' | 'restore';
 
 export interface SyncRow {
   id: string;

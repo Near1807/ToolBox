@@ -41,7 +41,7 @@ export function deadlineClass(e: AgendaEventDto, now = localNow()): string {
 }
 
 /** « Rendu rapport · 23:59 », « Rendu rapport · faite ». */
-export const deadlineLabel = (e: AgendaEventDto) =>
+const deadlineLabel = (e: AgendaEventDto) =>
   `${e.title}${e.start.length > 10 ? ` · ${e.start.slice(11)}` : ''}`;
 
 /** What is said of it (the tooltip, the sheet, the preview). */

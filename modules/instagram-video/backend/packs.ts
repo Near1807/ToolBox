@@ -43,7 +43,7 @@ export interface ItemRow {
  * excerpt changed since the render, or made with an older look of the engine ·
  * failed · missing: file moved or deleted outside the app.
  */
-export type ItemState = 'draft' | 'rendering' | 'ready' | 'outdated' | 'failed' | 'missing';
+type ItemState = 'draft' | 'rendering' | 'ready' | 'outdated' | 'failed' | 'missing';
 
 export const migrationV2 = `
   CREATE TABLE instagram_video__packs (

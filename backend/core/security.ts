@@ -58,7 +58,7 @@ export class StreamTicketStore {
   }
 }
 
-export interface SecurityOptions {
+interface SecurityOptions {
   token: string;
   tickets: StreamTicketStore;
   /** Returns the port the server listens on (known only after listen()). */

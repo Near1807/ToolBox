@@ -24,7 +24,7 @@ const FULL_SCALE = 0.9999;
 const LOSSY = new Set(['mp3', 'aac', 'vorbis', 'opus', 'wmav2', 'ac3', 'eac3']);
 
 /** Format, rate, bit depth, channels, duration (ffprobe). */
-export async function probe(ffprobe: string, file: string): Promise<FileInfo> {
+async function probe(ffprobe: string, file: string): Promise<FileInfo> {
   const out = await run(ffprobe, [
     '-v',
     'error',
@@ -87,7 +87,7 @@ function run(command: string, args: string[], timeoutMs = 30_000): Promise<strin
 }
 
 /** Streams the samples of a file (interleaved float32) to `onSamples`. */
-export function decode(options: {
+function decode(options: {
   ffmpeg: string;
   file: string;
   info: FileInfo;
@@ -167,7 +167,7 @@ const THIRD_OCTAVES = [
  * Measures a stream of interleaved samples. `push` as the samples come,
  * `finish` once at the end.
  */
-export class Analyzer {
+class Analyzer {
   private readonly channels: number;
   private readonly rate: number;
   private readonly blockSize: number;

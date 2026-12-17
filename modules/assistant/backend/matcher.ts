@@ -91,7 +91,7 @@ const STOPWORDS = new Set(
 );
 
 /** « ajoutes », « ajouter », « ajouté » → « ajout » (rough French stemming, enough here). */
-export function stem(word: string): string {
+function stem(word: string): string {
   let w = word;
   if (w.length > 3 && w.endsWith('s')) w = w.slice(0, -1);
   if (w.length > 5 && /(?:er|ez|ee|ai)$/.test(w)) w = w.slice(0, -2);
@@ -99,7 +99,7 @@ export function stem(word: string): string {
   return w;
 }
 
-export const tokens = (text: string) =>
+const tokens = (text: string) =>
   normaliseUtterance(text)
     .replace(/#/g, ' ')
     .split(' ')

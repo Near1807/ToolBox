@@ -44,7 +44,7 @@ export interface KnownNetwork {
 }
 
 /** The key of a network: its name when Windows gives one, else the PC's address there. */
-export const networkKey = (network: string | null, address: string) =>
+const networkKey = (network: string | null, address: string) =>
   network ? `net:${network}` : `ip:${address}`;
 
 /** The list with this attempt counted in its network (added when new; the names kept). */
@@ -99,7 +99,7 @@ export interface Witness {
 }
 
 /** An exchange within this time is recent: « Synchronisé · … »; older: « En attente du téléphone ». */
-export const RECENT_MS = 12 * 3_600_000;
+const RECENT_MS = 12 * 3_600_000;
 
 /** « à l'instant », « il y a 5 min », « il y a 2 h », « il y a 3 j ». */
 export function ago(iso: string, now: number): string {

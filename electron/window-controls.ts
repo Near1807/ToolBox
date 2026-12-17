@@ -41,6 +41,11 @@ export function applyWindowChrome(): void {
   nativeTheme.themeSource = readState().colorScheme;
 }
 
+/** The scheme of the last theme used (the local start and problem pages follow it). */
+export function windowScheme(): ColorScheme {
+  return readState().colorScheme;
+}
+
 /** Window background shown before the page paints (avoids a flash of the wrong colour). */
 export function windowBackground(): string {
   return readState().colorScheme === 'light' ? '#f3f4f9' : '#06070c';

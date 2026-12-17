@@ -1,6 +1,7 @@
 // Exercises of a session: a library (name, note) and, for each session of the
 // weekly template and each session of the calendar, an ordered list of lines
 // (exercise, sets × reps, load, rest, note). Pure, tested in tests/exercises.test.ts.
+import { foldText } from '@hub/sdk/core';
 
 export interface Exercise {
   id: string;
@@ -37,11 +38,11 @@ export interface ExerciseLineInput extends Partial<ExerciseLine> {
   name?: string;
 }
 
-export const MAX_LINES = 40;
+const MAX_LINES = 40;
 
 /** Text without accents nor case, to find an exercise however it is typed. */
 export function fold(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  return foldText(text).trim();
 }
 
 /**

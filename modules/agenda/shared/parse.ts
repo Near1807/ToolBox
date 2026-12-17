@@ -24,6 +24,7 @@ import {
 } from '@hub/sdk/dates';
 import { categoryFromTag, DEADLINE_CATEGORY, DEFAULT_CATEGORY } from './categories';
 import { addMinutes, dayLabel, eventWhen, timeOf, WEEKDAYS } from './time';
+import { foldText } from '@hub/sdk/core';
 
 export type Parsed =
   | {
@@ -56,7 +57,7 @@ export type Parsed =
   | { kind: 'empty' };
 
 /** An event at a time with no length given lasts this long. */
-export const DEFAULT_EVENT_MIN = 60;
+const DEFAULT_EVENT_MIN = 60;
 
 const MONTHS = [
   'janvier',
@@ -74,10 +75,7 @@ const MONTHS = [
 ];
 
 const fold = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  foldText(s)
     .replace(/[’']/g, ' ')
     .replace(/[,.;!?]+$/, '');
 
@@ -233,7 +231,7 @@ function takeDate(words: string[], today: string): { day: string | null; rest: s
 const DEADLINE_WORD = /^(?:deadline|[ée]ch[ée]ance)\s*:?\s+/iu;
 
 /** Does the text start with the deadline keyword? */
-export const saysDeadline = (input: string) => DEADLINE_WORD.test(input.trim());
+const saysDeadline = (input: string) => DEADLINE_WORD.test(input.trim());
 
 /**
  * v0.43.0: the bar read as a DEADLINE (the keyword, or the « Deadline »
@@ -241,7 +239,7 @@ export const saysDeadline = (input: string) => DEADLINE_WORD.test(input.trim());
  * entry of the week type (refused, with a message: nothing is written).
  * Without a category written (« #cours »), it goes in « Deadline ».
  */
-export function parseDeadline(input: string, today: string): Parsed {
+function parseDeadline(input: string, today: string): Parsed {
   const text = input.trim().replace(DEADLINE_WORD, '');
   const parsed = parseQuick(text, today);
   const missing = {

@@ -15,7 +15,7 @@ import {
   type RouteRequest,
 } from '../sdk/core';
 
-export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** A request as the page's transport sends it. */
 export interface PhoneRequest {

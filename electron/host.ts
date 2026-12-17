@@ -1,11 +1,9 @@
-import { app, BrowserWindow, dialog, safeStorage, shell } from 'electron';
+import { app, BrowserWindow, dialog, powerSaveBlocker, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import type { HostAdapter } from '../backend/core/host';
 import { notify, setLaunchAtStartup, showWindow } from './desktop';
 import { createGlobalKeys } from './global-keys';
 import { setOverlayVisible } from './overlay';
-import { openReaderWindow } from './reader-windows';
-import { getShellIntegration, setShellIntegration } from './shell-integration';
 
 /** Electron implementation of the backend's HostAdapter. */
 export function createElectronHost(): HostAdapter {
@@ -56,13 +54,12 @@ export function createElectronHost(): HostAdapter {
       return result.canceled ? null : (result.filePath ?? null);
     },
     getDefaultOutputRoot: () => path.join(app.getPath('videos'), 'ToolBox'),
-    // v0.52.0: Windows' own answer (SHGetKnownFolderPath): a folder redirected to OneDrive included.
-    knownFolder: (name) => {
-      try {
-        return app.getPath(name);
-      } catch {
-        return null;
-      }
+    // v0.54.0: no sleep while a backup copies (the screen may still turn off).
+    keepAwake: () => {
+      const id = powerSaveBlocker.start('prevent-app-suspension');
+      return () => {
+        if (powerSaveBlocker.isStarted(id)) powerSaveBlocker.stop(id);
+      };
     },
     relaunch: () => {
       app.relaunch();
@@ -77,10 +74,6 @@ export function createElectronHost(): HostAdapter {
     setLaunchAtStartup,
     showWindow,
     setOverlayVisible,
-    openWindow: (route, options) => openReaderWindow(route, options.title),
-    ...(process.platform === 'win32'
-      ? { shellIntegration: { get: getShellIntegration, set: setShellIntegration } }
-      : {}),
     globalKeys: createGlobalKeys(),
     isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),
     encryptString: (plainText) => safeStorage.encryptString(plainText),

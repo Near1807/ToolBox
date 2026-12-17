@@ -304,7 +304,7 @@ function Ended(props: {
 }
 
 /** « Relancer une session » : same program, another length, or later. */
-export function Restart(props: {
+function Restart(props: {
   session: SessionDto;
   withTask: boolean;
   onRestart: (config: PlanConfig, name: string | null) => void;
@@ -351,7 +351,7 @@ export function Restart(props: {
 }
 
 /** The program as a strip: one block per phase, width ∝ duration, position marked. */
-export function Strip(props: { phases: Phase[]; position?: number }) {
+function Strip(props: { phases: Phase[]; position?: number }) {
   const total = totalSeconds(props.phases);
   return (
     <div className="tm-strip" role="img" aria-label="Programme de la session">

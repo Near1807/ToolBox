@@ -91,7 +91,7 @@ export function CategorySwitches(props: {
 }
 
 /** « (hors Sport, Repas) »: what the summary does not count. */
-export function offText(categories: string[], shown: (category: string) => boolean): string {
+function offText(categories: string[], shown: (category: string) => boolean): string {
   const off = categories.filter((c) => !shown(c));
   return off.length ? ` · hors ${off.join(', ')}` : '';
 }
@@ -161,7 +161,7 @@ interface Dragging {
 const DRAG_PX = 4;
 
 /** « À caser »: the tasks weighing on this week (late first), then those without a date (folded). */
-export function ToPlace(props: {
+function ToPlace(props: {
   tasks: ToPlaceDto[];
   firstDay: string;
   lastDay: string;

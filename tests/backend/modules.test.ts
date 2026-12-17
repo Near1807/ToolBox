@@ -64,7 +64,6 @@ describe('module loader', () => {
   it('a migration that refuses (MigrationRefusal): not loaded, not disabled, tried again', async () => {
     const dataDir = mkdtempSync(path.join(tmpdir(), 'refusal-'));
     let ready = false;
-    let seen: string | undefined;
     const waiting = () =>
       fakeModule('waiting', {
         backend: {
@@ -73,7 +72,6 @@ describe('module loader', () => {
               version: 1,
               description: 'needs the data emptied',
               up: (db) => {
-                seen = db.libraryDir;
                 db.exec(`CREATE TABLE ${db.table('things')} (id TEXT)`);
                 if (!ready) throw new MigrationRefusal('Vide d’abord tes données');
               },
@@ -87,7 +85,6 @@ describe('module loader', () => {
     expect(state.waiting?.status).toBe('failed');
     expect(state.waiting?.error).toMatch(/Vide d’abord tes données/);
     expect(state.waiting?.disabled).toBe(false);
-    expect(seen).toBe(path.join(dataDir, 'waiting'));
     await first.close({ keepData: true });
     hubs.splice(hubs.indexOf(first), 1);
     ready = true;

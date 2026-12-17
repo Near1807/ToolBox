@@ -64,12 +64,7 @@ function TipBox(props: { tip: Tip | null; width: number }) {
   );
 }
 
-export function TipRow(props: {
-  color?: string;
-  dashed?: boolean;
-  label: ReactNode;
-  value: ReactNode;
-}) {
+function TipRow(props: { color?: string; dashed?: boolean; label: ReactNode; value: ReactNode }) {
   return (
     <div className="ys-tip__row">
       {props.color && (
@@ -133,7 +128,7 @@ export function Legend(props: {
 // Lines over time
 // ---------------------------------------------------------------------------
 
-export interface LineSeries {
+interface LineSeries {
   key: string;
   label: string;
   values: (number | null)[];
@@ -496,7 +491,7 @@ export function Columns(props: {
 // Retention × music
 // ---------------------------------------------------------------------------
 
-export interface SectionBand {
+interface SectionBand {
   from: number;
   to: number;
   label: string;
@@ -952,28 +947,5 @@ export function Scatter(props: {
         }
       />
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Sparkline (KPI tiles)
-// ---------------------------------------------------------------------------
-
-export function Sparkline(props: { values: number[]; label: string }) {
-  const width = 120;
-  const height = 32;
-  const max = Math.max(...props.values, 1e-9);
-  const n = props.values.length;
-  if (n < 2) return null;
-  const d = props.values
-    .map(
-      (v, i) =>
-        `${i ? 'L' : 'M'}${((i / (n - 1)) * (width - 4) + 2).toFixed(1)},${(height - 3 - (v / max) * (height - 6)).toFixed(1)}`,
-    )
-    .join('');
-  return (
-    <svg width={width} height={height} role="img" aria-label={props.label} className="ys-spark">
-      <path d={d} fill="none" stroke="var(--accent)" strokeWidth={1.5} strokeLinejoin="round" />
-    </svg>
   );
 }

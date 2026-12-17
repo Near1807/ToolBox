@@ -42,28 +42,28 @@ function filter(input: Float32Array, c: ReturnType<typeof biquad>): Float32Array
 }
 
 /** The kick band: 40–150 Hz (two cascaded Butterworth sections each side). */
-export const BASS_BAND = { low: 40, high: 150 };
+const BASS_BAND = { low: 40, high: 150 };
 
 /** Window of the bass power: one period of 40 Hz. */
-export const BASS_WINDOW = 0.025;
+const BASS_WINDOW = 0.025;
 
 /** Onset threshold of an attack: part of the way from the low to the peak. */
-export const ATTACK_FRACTION = 0.3;
+const ATTACK_FRACTION = 0.3;
 
 /** The peak that defines an attack is the one reached within this time (ms). */
-export const ATTACK_WINDOW_MS = 40;
+const ATTACK_WINDOW_MS = 40;
 
 /** Longest bass event after an attack (ms): its peak is shown on the attack's frame. */
-export const EVENT_MS = 150;
+const EVENT_MS = 150;
 
 /** Lead of the detected attacks on the real ones (ms), compensated when placing the peak. */
-export const ONSET_LEAD_MS = 3;
+const ONSET_LEAD_MS = 3;
 
 /**
  * Power of the kick band (40–150 Hz), one value per millisecond: band-pass
  * (two Butterworth sections each side), then mean square over 25 ms, centred.
  */
-export function bassPower(samples: Float32Array, rate: number): number[] {
+function bassPower(samples: Float32Array, rate: number): number[] {
   let band = samples;
   for (const section of [
     biquad('highpass', BASS_BAND.low, rate),
@@ -133,10 +133,10 @@ function percentile(values: number[], p: number): number {
  * kick in a mastered track. Excerpts whose bass stays well below it barely
  * move: an excerpt without marked bass must not be « boosted » into motion.
  */
-export const BASS_REFERENCE = 0.02;
+const BASS_REFERENCE = 0.02;
 
 /** Release of the breathing (s): soft, but each kick stays readable. */
-export const BREATH_RELEASE = 0.16;
+const BREATH_RELEASE = 0.16;
 
 /**
  * Breathing envelope 0..1 from the bass energy: normalised on the excerpt
@@ -198,7 +198,7 @@ export function fft(re: Float64Array, im: Float64Array): void {
   }
 }
 
-export interface SpectrumOptions {
+interface SpectrumOptions {
   bands: number;
   /** Lowest and highest frequencies, Hz (logarithmic scale between them). */
   minFrequency?: number;
@@ -278,7 +278,7 @@ export function spectrumPerFrame(
   return smoothed;
 }
 
-export interface BassEvent {
+interface BassEvent {
   /** Attack time (s). */
   attack: number;
   /** Highest bass power of the event: from its attack to the next attack (150 ms at most). */
@@ -292,7 +292,7 @@ export interface BassEvent {
  * is the usual onset threshold, 30 % of the way from the low to that peak.
  * Only clear attacks (above 30 % of the loud kicks of the excerpt).
  */
-export function bassEvents(power: number[]): BassEvent[] {
+function bassEvents(power: number[]): BassEvent[] {
   const loud = percentile(power, 0.98);
   const attacks: number[] = [];
   let ms = 1;
@@ -327,7 +327,7 @@ export function bassAttacks(samples: Float32Array, rate: number): number[] {
   return bassEvents(bassPower(samples, rate)).map((e) => e.attack);
 }
 
-export interface BreathSync {
+interface BreathSync {
   attack: number;
   /**
    * Delay (s, positive = late) between the attack and the frame where the

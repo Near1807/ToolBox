@@ -33,7 +33,7 @@ export function weighsOn(due: string | null, today?: string): string | null {
   return today !== undefined && due < today ? today : due;
 }
 
-export interface Range {
+interface Range {
   startHour: number;
   endHour: number;
 }
@@ -56,11 +56,11 @@ export interface DayLoad {
 
 export const TASKS_CATEGORY = 'Tâches';
 /** Under half the range: léger; under 85 %: chargé; beyond: saturé. */
-export const LIGHT_UNDER = 0.5;
-export const BUSY_UNDER = 0.85;
+const LIGHT_UNDER = 0.5;
+const BUSY_UNDER = 0.85;
 
 /** The part of a block inside a day's range, in minutes from midnight of `day` (or null). */
-export function clip(block: TimedBlock, day: string, range: Range): [number, number] | null {
+function clip(block: TimedBlock, day: string, range: Range): [number, number] | null {
   const from = minutesBetween(`${day}T00:00`, block.start);
   const to = minutesBetween(`${day}T00:00`, block.end);
   const a = Math.max(from, range.startHour * 60);
@@ -121,7 +121,7 @@ export function dayLoad(
   };
 }
 
-export interface WeekSummary {
+interface WeekSummary {
   days: DayLoad[];
   /** « X h de libre »: the free minutes of the week. */
   freeMin: number;
@@ -155,7 +155,7 @@ export function weekSummary(
   };
 }
 
-export interface Placed {
+interface Placed {
   id: string;
   /** Minutes from midnight of the day (clipped to the day: 0 – 1440). */
   from: number;

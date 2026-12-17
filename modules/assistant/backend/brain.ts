@@ -11,6 +11,7 @@ import type { MatchResult } from './matcher';
 import type { ChatMessage, ChatModel, ToolCall, ToolSchema } from './ollama';
 import { OllamaError } from './ollama';
 import { SentenceSplitter, splitSentences } from './sentences';
+import { foldText } from '@hub/sdk/core';
 
 export interface TurnAction {
   actionId: string;
@@ -40,10 +41,7 @@ export type Pending =
 
 /** « le premier », « la deuxième », « 2 », or words of one of the labels; null if unclear. */
 export function pickChoice(text: string, labels: string[]): number | null {
-  const said = text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  const said = foldText(text)
     .replace(/[^a-z0-9 ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -51,10 +49,7 @@ export function pickChoice(text: string, labels: string[]): number | null {
   if (/^(?:(?:le|la|l) )?(?:deuxieme|second|seconde|2|deux|2e|autre)(?: .*)?$/.test(said))
     return labels.length > 1 ? 1 : null;
   const scores = labels.map((label) => {
-    const words = label
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
+    const words = foldText(label)
       .split(/[^a-z0-9]+/)
       .filter((w) => w.length > 3);
     return words.filter((w) => said.includes(w)).length;
@@ -103,7 +98,7 @@ export interface BrainResult {
   };
 }
 
-export interface BrainDeps {
+interface BrainDeps {
   model: () => ChatModel;
   modelName: () => string;
   /** false for models with the « thinking » capability (answer directly), undefined otherwise. */
@@ -132,7 +127,7 @@ export interface BrainDeps {
   learn?: (actionId: string, text: string) => Promise<{ saved: boolean; conflicts: string[] }>;
 }
 
-export const NOT_UNDERSTOOD = 'Je n’ai pas compris ta demande.';
+const NOT_UNDERSTOOD = 'Je n’ai pas compris ta demande.';
 
 function summarise(match: MatchResult): CommandSummary {
   return {
@@ -188,10 +183,7 @@ export function toolSchemas(actions: AssistantActionInfo[]): ToolSchema[] {
 }
 
 const normalise = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  foldText(text)
     .replace(/[^a-z ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -250,7 +242,7 @@ export function autoPromptLines(now: Date, tools: boolean): string[] {
   ];
 }
 
-export function systemPrompt(now: Date, tools: boolean, custom?: string | null): string {
+function systemPrompt(now: Date, tools: boolean, custom?: string | null): string {
   const instructions = custom?.trim() || DEFAULT_PROMPT;
   return [instructions, ...autoPromptLines(now, tools)].join('\n');
 }
@@ -287,10 +279,10 @@ function parseArguments(call: ToolCall): unknown {
 }
 
 /** Where Thomas turns the assistant's rights on (also in Réglages). */
-export const RIGHTS_ROUTE = '/m/assistant/commands';
+const RIGHTS_ROUTE = '/m/assistant/commands';
 
 /** One sentence, then the offer to open the rights (the pending « open » takes the « oui »). */
-export function forbiddenReply(label: string): string {
+function forbiddenReply(label: string): string {
   return `Je n’ai pas ce droit : « ${label} » est désactivé. J’ouvre les droits de l’assistant ?`;
 }
 

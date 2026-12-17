@@ -4,7 +4,7 @@ import type { ModuleLogger } from '../../packages/sdk/backend';
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
-export interface LogEntry {
+interface LogEntry {
   ts: string;
   level: LogLevel;
   /** "core" or a module id. */

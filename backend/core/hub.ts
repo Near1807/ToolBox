@@ -1,5 +1,4 @@
 import { CalendarRegistry } from './calendar';
-import { SearchRegistry } from './search';
 import {
   applyPendingRestore,
   finishRestore,
@@ -8,7 +7,7 @@ import {
   rollbackRestore,
   type PendingRestore,
 } from './restore';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type {
@@ -27,12 +26,11 @@ import {
 } from './accounts';
 import { AssistantRegistry, rightKey } from './assistant';
 import { registerCoreActions } from './assistant-core';
-import { createAutomaticBackup, restoreBackup, snapshotDatabase } from './backups';
+import { createAutomaticBackup, restoreBackup } from './backups';
 import {
   dropModuleData,
   leftoverRows,
   leftoverTables,
-  legacyFoldersOf,
   readNote,
   RETIRED_MODULES,
   setAsideFolders,
@@ -114,11 +112,13 @@ interface ModuleRecord {
   disabled: boolean;
   routes: RouteDefinition[];
   shutdownHandlers: (() => void | Promise<void>)[];
+  /** v0.53.2: run by start(), once the server answers (ctx.onStarted). */
+  startHandlers: (() => void | Promise<void>)[];
 }
 
-export const CORE_SCOPE = 'core';
+const CORE_SCOPE = 'core';
 /** Settings section of the assistant's rights (one boolean per right). */
-export const ASSISTANT_RIGHTS_SCOPE = 'assistant-rights';
+const ASSISTANT_RIGHTS_SCOPE = 'assistant-rights';
 
 /** Interface preferences (theme, sidebar layout): a hidden settings section, see /api/core/ui. */
 export const UI_SCOPE = 'ui';
@@ -153,15 +153,6 @@ export class Hub {
   readonly dataDir: string;
   readonly backupsDir: string;
   readonly modulesDataDir: string;
-  /** v0.45.0: the libraries of the loaded modules (served as media). */
-  private readonly libraryDirs: string[];
-  /** v0.46.0: folders outside userData a module lets the UI show (ctx.files.allowMediaRoot), by module. */
-  private readonly extraMediaRoots = new Map<string, Set<string>>();
-  /** v0.52.2 (ADR 0071): the checks made on every request of a media under a root, by root. */
-  private readonly mediaChecks = new Map<
-    string,
-    Set<(file: string) => boolean | Promise<boolean>>
-  >();
   readonly handle: DatabaseHandle;
   readonly logs: LogStore;
   readonly logger: ModuleLogger;
@@ -177,8 +168,6 @@ export class Hub {
   readonly accounts: AccountManager;
   readonly assistant = new AssistantRegistry();
   readonly calendar = new CalendarRegistry((id) => this.records.get(id)?.manifest?.name ?? id);
-  /** v0.47.0: the search of every module (Ctrl+K anywhere, §5.18). */
-  readonly search = new SearchRegistry((id) => this.records.get(id)?.manifest?.name ?? id);
   readonly hotkeys: HotkeyManager;
   /** Modules currently asking for the floating indicator. */
   private readonly overlayRequests = new Set<string>();
@@ -188,22 +177,23 @@ export class Hub {
     this.dataDir = options.dataDir;
     this.backupsDir = path.join(options.dataDir, 'backups');
     this.modulesDataDir = path.join(options.dataDir, 'modules');
-    this.libraryDirs = [];
     for (const dir of [this.dataDir, this.backupsDir, this.modulesDataDir]) {
       mkdirSync(dir, { recursive: true });
     }
     this.logs = new LogStore(path.join(options.dataDir, 'logs'), options.echoLogs);
     this.logger = this.logs.logger(CORE_SCOPE);
+    const opening = Date.now();
     this.handle = new DatabaseHandle(path.join(options.dataDir, 'hub.db'));
+    this.openedInMs = Date.now() - opening;
     this.settings = new SettingsStore(this.handle, options.host, this.bus);
-    this.jobs = new JobManager(this.handle, this.bus);
+    this.jobs = new JobManager(
+      this.handle,
+      this.bus,
+      options.host.keepAwake ? () => options.host.keepAwake!() : undefined,
+    );
     this.scheduler = new Scheduler(this.handle);
     this.media = new MediaSigner(() => [
       this.modulesDataDir,
-      // v0.45.0: the user's files kept by modules (<userData>/<id>/, ctx.files.libraryDir).
-      ...this.libraryDirs,
-      // v0.46.0: an external folder a module was given by the user (e.g. an external disk).
-      ...[...this.extraMediaRoots.values()].flatMap((set) => [...set]),
       this.getOutputRoot(),
       options.assetsRoot,
     ]);
@@ -281,39 +271,24 @@ export class Hub {
   }
 
   /** Root folder for generated files (core setting "outputRoot"). */
-  /** v0.45.0: <userData>/<id>/, the user's files a module keeps (ctx.files.libraryDir), served as media. */
-  private libraryDirOf(id: string): string {
-    const dir = path.join(this.dataDir, id);
-    if (!this.libraryDirs.includes(dir)) this.libraryDirs.push(dir);
-    return dir;
-  }
-
-  /**
-   * v0.52.2 (ADR 0071): may this signed media file be served now? Every check
-   * a module gave for a root holding it (ctx.files.allowMediaRoot) must say
-   * yes; a check that throws says no. Called on every request (Range included).
-   */
-  async mediaAllowed(file: string): Promise<boolean> {
-    const absolute = path.resolve(file);
-    for (const [root, checks] of this.mediaChecks) {
-      if (absolute !== root && !absolute.startsWith(root + path.sep)) continue;
-      for (const check of checks) {
-        try {
-          if (!(await check(absolute))) return false;
-        } catch {
-          return false;
-        }
-      }
-    }
-    return true;
-  }
-
   getOutputRoot(): string {
     return String(this.settings.get(CORE_SCOPE, 'outputRoot') ?? this.host.getDefaultOutputRoot());
   }
 
+  /** v0.53.2: how long the base took to open (the start's log). */
+  private readonly openedInMs: number;
+
   private async initialize(): Promise<void> {
-    this.logger.info(`Démarrage de ToolBox ${this.options.appVersion}`);
+    const t0 = Date.now();
+    let size = 0;
+    try {
+      size = statSync(this.handle.file).size;
+    } catch {
+      // A base just created.
+    }
+    this.logger.info(
+      `Démarrage de ToolBox ${this.options.appVersion} (base de ${Math.round(size / 1e6)} Mo ouverte en ${this.openedInMs} ms)`,
+    );
     ensureMigrationsTable(this.handle.db);
     const coreFailure = this.migrateScope(CORE_SCOPE, coreMigrations);
     if (coreFailure) throw new Error(coreFailure);
@@ -375,6 +350,7 @@ export class Hub {
     if (missing > 0) {
       this.logger.warn(`${missing} fichier(s) généré(s) introuvable(s) sur le disque`);
     }
+    this.logger.info(`Moteur prêt en ${Date.now() - t0} ms (base, migrations, modules)`);
   }
 
   /**
@@ -425,6 +401,7 @@ export class Hub {
       if (pending.length === 0) return null;
       if (!this.handle.createdNow) {
         const target = pending[pending.length - 1]!.version;
+        const t0 = Date.now();
         backupFile = createAutomaticBackup(
           this.handle.db,
           this.backupsDir,
@@ -432,12 +409,13 @@ export class Hub {
           'migration',
         );
         this.logger.info(
-          `Sauvegarde avant migration de « ${scope} » : ${path.basename(backupFile)}`,
+          `Sauvegarde avant migration de « ${scope} » : ${path.basename(backupFile)} (copie de la base en ${Date.now() - t0} ms)`,
         );
       }
-      applyMigrations(this.handle.db, scope, pending, (id) => path.join(this.dataDir, id));
+      const t1 = Date.now();
+      applyMigrations(this.handle.db, scope, pending);
       this.logger.info(
-        `Migrations de « ${scope} » appliquées jusqu'à la version ${pending.at(-1)!.version}`,
+        `Migrations de « ${scope} » appliquées jusqu'à la version ${pending.at(-1)!.version} (${Date.now() - t1} ms)`,
       );
       return null;
     } catch (error) {
@@ -546,6 +524,7 @@ export class Hub {
         disabled: false,
         routes: [],
         shutdownHandlers: [],
+        startHandlers: [],
       };
       try {
         record.manifest = validateManifest(found.manifest, expectedId);
@@ -643,6 +622,7 @@ export class Hub {
     const manifest = record.manifest!;
     const id = manifest.id;
     const logger = this.logs.logger(id);
+    const loading = Date.now();
     const disposers: (() => void)[] = [];
     const pendingServices = new Map<string, object>();
     const { api: routes, routes: routeList } = createRouteCollector();
@@ -668,11 +648,6 @@ export class Hub {
         logger.info(`Sauvegarde de la base : ${path.basename(file)}`);
         return path.basename(file);
       },
-      snapshotTo: (file) => {
-        if (!path.isAbsolute(file)) throw new Error('Copie de la base : chemin absolu attendu');
-        snapshotDatabase(this.handle.db, file);
-        logger.info(`Copie de la base écrite : ${file}`);
-      },
     };
 
     const events = this.bus.forSource(id, logger, (off) => disposers.push(off));
@@ -684,29 +659,10 @@ export class Hub {
       files: createModuleFiles({
         moduleId: id,
         modulesDataDir: this.modulesDataDir,
-        libraryDir: this.libraryDirOf(id),
-        legacyFolders: () =>
-          legacyFoldersOf(this.handle.db, id, this.options.retiredModules ?? RETIRED_MODULES),
         assetsDir: path.join(this.options.assetsRoot, record.folder, 'assets'),
         getOutputRoot: () => this.getOutputRoot(),
         host: this.host,
         mediaUrl: (filePath) => this.media.url(filePath),
-        allowMediaRoot: (dir, rootOptions) => {
-          const resolved = path.resolve(dir);
-          const set = this.extraMediaRoots.get(id) ?? new Set<string>();
-          set.add(resolved);
-          this.extraMediaRoots.set(id, set);
-          const check = rootOptions?.check;
-          if (check) {
-            const checks = this.mediaChecks.get(resolved) ?? new Set();
-            checks.add(check);
-            this.mediaChecks.set(resolved, checks);
-          }
-          return () => {
-            this.extraMediaRoots.get(id)?.delete(resolved);
-            if (check) this.mediaChecks.get(resolved)?.delete(check);
-          };
-        },
       }),
       outputs: this.outputs.forModule(id),
       settings: {
@@ -730,7 +686,6 @@ export class Hub {
       notifications: createModuleNotifications(id, this.host, logger),
       assistant: this.assistant.forModule(manifest, logger, (off) => disposers.push(off)),
       calendar: this.calendar.forModule(id, (off) => disposers.push(off)),
-      search: this.search.forModule(id, (off) => disposers.push(off)),
       hotkeys: this.hotkeys.forModule(id, manifest.permissions?.globalKeys === true, (off) =>
         disposers.push(off),
       ),
@@ -740,24 +695,6 @@ export class Hub {
           this.host.showWindow(route);
         },
         setOverlay: (visible) => this.setOverlay(id, visible),
-        openWindow: (route, options) => {
-          if (!route.startsWith(`/m/${id}/`)) throw new Error(`Route invalide « ${route} »`);
-          if (!this.host.openWindow) return false;
-          this.host.openWindow(route, { title: String(options?.title ?? '').slice(0, 200) });
-          return true;
-        },
-        receiveFiles: (handler) => {
-          if (this.fileReceiver && this.fileReceiver.moduleId !== id) {
-            logger.warn(
-              `Fichiers envoyés par Windows : déjà reçus par « ${this.fileReceiver.moduleId} »`,
-            );
-            return;
-          }
-          this.fileReceiver = { moduleId: id, handler };
-          disposers.push(() => {
-            if (this.fileReceiver?.moduleId === id) this.fileReceiver = null;
-          });
-        },
       },
       images: { normalise: normaliseImage },
       binaries: {
@@ -770,6 +707,7 @@ export class Hub {
       },
       logger,
       onShutdown: (handler) => record.shutdownHandlers.push(handler),
+      onStarted: (handler) => record.startHandlers.push(handler),
     };
 
     try {
@@ -784,7 +722,7 @@ export class Hub {
       record.routes = routeList;
       record.status = 'loaded';
       record.error = undefined;
-      logger.info(`Module chargé (v${manifest.version})`);
+      logger.info(`Module chargé (v${manifest.version}, ${Date.now() - loading} ms)`);
       return true;
     } catch (error) {
       // Undo everything the module declared before failing.
@@ -795,37 +733,12 @@ export class Hub {
       this.settings.unregister(id);
       this.setOverlay(id, false);
       record.shutdownHandlers = [];
+      record.startHandlers = [];
       record.status = 'failed';
       record.error = `Erreur au démarrage du module : ${errorMessage(error)}`;
       logger.error(record.error, error);
       return false;
     }
-  }
-
-  /** v0.47.0: the module that receives the files Windows sends (ADR 0059). */
-  private fileReceiver: {
-    moduleId: string;
-    handler: (paths: string[]) => string | null | Promise<string | null>;
-  } | null = null;
-
-  /**
-   * v0.47.0: files sent by Windows (right click « Ranger dans ToolBox »,
-   * « Envoyer vers »), one batch: given to the receiving module, then the
-   * window comes to the front on the route it answers. Absolute paths only.
-   */
-  async receiveFiles(paths: readonly string[]): Promise<string | null> {
-    const list = paths.filter((p) => typeof p === 'string' && path.isAbsolute(p));
-    if (!list.length) return null;
-    let route: string | null = null;
-    if (this.fileReceiver)
-      try {
-        route = await this.fileReceiver.handler([...list]);
-      } catch (error) {
-        this.logger.error('Fichiers envoyés par Windows : échec', error);
-      }
-    else this.logger.warn('Fichiers envoyés par Windows : aucun outil pour les recevoir');
-    this.host.showWindow(route ?? undefined);
-    return route;
   }
 
   private setOverlay(moduleId: string, visible: boolean): void {
@@ -886,8 +799,32 @@ export class Hub {
       .run(id, enabled ? 1 : 0, enabled ? null : reason, new Date().toISOString());
   }
 
+  /**
+   * After the server answers (startServer, v0.53.2): the scheduled tasks and
+   * each module's ctx.onStarted, one module at a time, each timed in the log;
+   * a failure is logged, never stops the others.
+   */
   start(): void {
     this.scheduler.start();
+    for (const record of this.records.values()) {
+      if (record.status !== 'loaded') continue;
+      const logger = this.logs.logger(record.id);
+      for (const handler of record.startHandlers.splice(0)) {
+        const t0 = Date.now();
+        try {
+          void Promise.resolve(handler())
+            .catch((error: unknown) => logger.error('Échec du démarrage en tâche de fond', error))
+            .finally(() => {
+              const ms = Date.now() - t0;
+              if (ms >= 1000) logger.info(`Démarrage en tâche de fond terminé en ${ms} ms`);
+            });
+        } catch (error) {
+          logger.error('Échec du démarrage en tâche de fond', error);
+        }
+        const sync = Date.now() - t0;
+        if (sync >= 100) logger.warn(`Démarrage du module : ${sync} ms sans rendre la main`);
+      }
+    }
   }
 
   async stop(): Promise<void> {

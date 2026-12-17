@@ -5,6 +5,8 @@ import fastifyStatic from '@fastify/static';
 import { Hub, type DiscoveredModule, type HubOptions } from './core/hub';
 import type { HostAdapter } from './core/host';
 import { MEDIA_PREFIX } from './core/media';
+import { watchPool } from './core/pool-watch';
+import { loadRendererFiles, registerRendererFiles } from './core/renderer-files';
 import { registerSecurity, StreamTicketStore } from './core/security';
 import { registerCoreRoutes } from './routes/core';
 import { registerSyncRoutes } from './routes/sync';
@@ -12,7 +14,7 @@ import { SyncServer } from './core/sync/server';
 
 export type { SystemInfo } from './routes/core';
 
-export interface ServerOptions {
+interface ServerOptions {
   /** Root of all user data (Electron's userData folder). Never the install folder. */
   dataDir: string;
   /** Per-session API token, shared with the UI through the preload script. */
@@ -36,7 +38,7 @@ export interface ServerOptions {
   accountProviders?: HubOptions['accountProviders'];
 }
 
-export interface BuiltServer {
+interface BuiltServer {
   app: FastifyInstance;
   hub: Hub;
   setPort(port: number): void;
@@ -49,8 +51,15 @@ export interface RunningServer extends BuiltServer {
   close(): Promise<void>;
 }
 
-/** Builds the hub and the Fastify app without listening (tests use inject()). */
-export async function buildServer(options: ServerOptions): Promise<BuiltServer> {
+/**
+ * Builds the hub and the Fastify app without listening (tests use inject()).
+ * `startHub: false`: the modules' start (scans, watchers, tasks) is left to
+ * the caller — startServer starts them only once the server answers (v0.53.2).
+ */
+export async function buildServer(
+  options: ServerOptions,
+  { startHub = true }: { startHub?: boolean } = {},
+): Promise<BuiltServer & { start(): void }> {
   const hub = await Hub.create({
     dataDir: options.dataDir,
     host: options.host,
@@ -91,22 +100,26 @@ export async function buildServer(options: ServerOptions): Promise<BuiltServer> 
   registerSyncRoutes(app, hub, sync, options.token);
   hub.mountRoutes(app);
 
-  // Serves the UI (production) and provides reply.sendFile() for media files.
-  void app.register(fastifyStatic, {
-    root: options.rendererDir ?? options.dataDir,
-    serve: Boolean(options.rendererDir),
-  });
+  // v0.53.2: the UI (production) from memory, never through Node's pool of
+  // threads (a stuck folder must never keep the page from coming).
+  if (options.rendererDir) {
+    const started = Date.now();
+    let served = false;
+    registerRendererFiles(app, loadRendererFiles(options.rendererDir), () => {
+      if (served) return;
+      served = true;
+      hub.logger.info(
+        `Page principale envoyée à la fenêtre (${Date.now() - started} ms après la préparation du serveur)`,
+      );
+    });
+  }
+  // reply.sendFile() for media files (nothing served by itself).
+  void app.register(fastifyStatic, { root: options.dataDir, serve: false });
 
   app.get<{ Params: { token: string; name: string } }>(
     `${MEDIA_PREFIX}:token/:name`,
     async (request, reply) => {
       const filePath = hub.media.resolve(request.params.token);
-      // v0.52.2 (ADR 0071): a module's check, on every request (Range included), before opening.
-      if (filePath && !(await hub.mediaAllowed(filePath))) {
-        return reply
-          .code(409)
-          .send({ error: 'Ce fichier ne peut plus être lu sans le télécharger (OneDrive)' });
-      }
       if (!filePath || !existsSync(filePath)) {
         return reply.code(404).send({ error: 'Fichier introuvable' });
       }
@@ -119,17 +132,48 @@ export async function buildServer(options: ServerOptions): Promise<BuiltServer> 
     await hub.stop();
   });
   await app.ready();
-  hub.start();
-  void sync.start();
+  let started = false;
+  /** The modules' start and the phone's listener: once only. */
+  const start = () => {
+    if (started) return;
+    started = true;
+    hub.start();
+    void sync.start();
+  };
+  if (startHub) start();
 
-  return { app, hub, setPort: (value) => (port = value) };
+  return { app, hub, setPort: (value) => (port = value), start };
 }
 
+/**
+ * Builds, listens on 127.0.0.1, logs « Serveur prêt », and only then starts
+ * the modules (v0.53.2): nothing a module does at start can delay the page.
+ */
 export async function startServer(options: ServerOptions): Promise<RunningServer> {
-  const built = await buildServer(options);
+  const built = await buildServer(options, { startHub: false });
   await built.app.listen({ host: '127.0.0.1', port: options.port ?? 0 });
   const address = built.app.server.address();
   const port = typeof address === 'object' && address ? address.port : (options.port ?? 0);
   built.setPort(port);
-  return { ...built, port, url: `http://127.0.0.1:${port}`, close: () => built.app.close() };
+  built.hub.logger.info(`Serveur prêt : http://127.0.0.1:${port}`);
+  // v0.53.2: says in the log when Node's pool of threads is stuck (the page does not need it).
+  const stopWatch = watchPool(options.dataDir, built.hub.logger);
+  // After this tick: the first request of the window is accepted before any module's start.
+  let closed = false;
+  setImmediate(() => {
+    if (closed) return;
+    const t0 = Date.now();
+    built.start();
+    built.hub.logger.info(`Modules démarrés en ${Date.now() - t0} ms`);
+  });
+  return {
+    ...built,
+    port,
+    url: `http://127.0.0.1:${port}`,
+    close: () => {
+      closed = true;
+      stopWatch();
+      return built.app.close();
+    },
+  };
 }

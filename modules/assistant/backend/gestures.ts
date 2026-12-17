@@ -22,7 +22,7 @@ export interface GestureActions {
   openBar(): void;
 }
 
-export interface GestureOptions {
+interface GestureOptions {
   /** A press at least this long is « held » (ms). */
   holdMs: number;
   /** Two presses closer than this make a double press (ms). */

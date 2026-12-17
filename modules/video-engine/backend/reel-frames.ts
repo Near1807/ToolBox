@@ -34,7 +34,7 @@ export function coverScale(frame: number, frames: number, envelope: number): num
   return (1 + REEL_LAYOUT.zoom * progress) * (1 + REEL_LAYOUT.breath * envelope);
 }
 
-export interface OutlinePoint {
+interface OutlinePoint {
   x: number;
   y: number;
   /** Outward normal (unit vector). */

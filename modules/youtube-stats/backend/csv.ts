@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import yauzl from 'yauzl';
 
-export type CsvField =
+type CsvField =
   | 'video'
   | 'title'
   | 'date'
@@ -118,7 +118,7 @@ export function parseDate(value: string | undefined): string | null {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : null;
 }
 
-export interface CsvTable {
+interface CsvTable {
   fileName: string;
   /** Detected fields, by column index. */
   columns: { header: string; field: CsvField | null }[];
@@ -184,7 +184,7 @@ export async function readExport(file: string): Promise<CsvTable[]> {
   throw new Error('Choisis l’export de YouTube Studio : un fichier .zip ou .csv');
 }
 
-export interface ReachRow {
+interface ReachRow {
   videoId: string;
   day: string | null;
   impressions: number | null;

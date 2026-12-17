@@ -10,7 +10,7 @@ import { DEFAULT_PLANNED_MIN } from '@hub/sdk/dates';
 import { addDays, addMinutes, minutesBetween, minutesOfDay, timeOf } from './time';
 
 /** Magnetism, in minutes. */
-export const SNAP_MIN = 15;
+const SNAP_MIN = 15;
 /** A block is never shorter. */
 export const MIN_BLOCK_MIN = 15;
 const DAY_MIN = 24 * 60;

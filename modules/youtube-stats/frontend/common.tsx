@@ -5,8 +5,6 @@ import { METRICS, TIER_HELP, TIER_LABELS, type Confidence, type Tier } from '../
 import { fmtNum } from './charts';
 import { Icon, type IconName } from '@hub/sdk/frontend';
 
-export type { Confidence };
-
 const TIER_ICONS: Record<Tier, IconName> = {
   intuition: 'dice',
   piste: 'search',

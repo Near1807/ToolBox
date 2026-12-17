@@ -14,7 +14,7 @@ import {
   type SyncEngine,
 } from './engine';
 
-export type VersionVerdict = 'same' | 'phone-older' | 'pc-older' | 'mixed';
+type VersionVerdict = 'same' | 'phone-older' | 'pc-older' | 'mixed';
 
 /** From the PC's side: who has to update. */
 export function versionVerdict(

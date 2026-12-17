@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, FilmstripWindow, formatDuration, useApi, useModule } from '@hub/sdk/frontend';
 import type { Reel, Segment, Source } from './types';
 
-export const CLIPS = [15, 20, 25, 28, 30, 35, 40, 45, 50, 55, 60];
+const CLIPS = [15, 20, 25, 28, 30, 35, 40, 45, 50, 55, 60];
 
 const seconds = (n: number) => `${n.toFixed(1).replace('.', ',')} s`;
 

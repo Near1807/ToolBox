@@ -72,7 +72,7 @@ export interface ParseError {
   where: string;
   message: string;
 }
-export interface Parsed {
+interface Parsed {
   ingredients: (ExchangeIngredient & { line: number | null })[];
   preparations: (ExchangePrep & { line: number | null })[];
   recipes: (ExchangeRecipe & { line: number | null })[];
@@ -429,7 +429,7 @@ export function parseExchange(text: string): Parsed {
 }
 
 /** What is already in ToolBox, to compare with the file. */
-export interface Existing {
+interface Existing {
   ingredients: ExchangeIngredient[];
   /** Optional: none before v0.27. */
   preparations?: ExchangePrep[];
@@ -468,7 +468,7 @@ const sameNutrition = (a: Nutrition, b: Nutrition) =>
   NUTRIENT_KEYS.every((k) => (a[k] ?? null) === (b[k] ?? null));
 
 /** The fields of an existing ingredient the file would change. */
-export function ingredientChanges(before: ExchangeIngredient, after: ExchangeIngredient): string[] {
+function ingredientChanges(before: ExchangeIngredient, after: ExchangeIngredient): string[] {
   const changes: string[] = [];
   if (before.unit !== after.unit) changes.push(`unité ${before.unit} → ${after.unit}`);
   if (before.aisle !== after.aisle)
@@ -494,7 +494,7 @@ const composition = (p: ExchangePrep) =>
   JSON.stringify(p.ingredients.map((i) => [fold(i.name), i.qty, i.unit]));
 
 /** The fields of an existing preparation the file would change (keeping and note only when given). */
-export function prepChanges(before: ExchangePrep, after: ExchangePrep): string[] {
+function prepChanges(before: ExchangePrep, after: ExchangePrep): string[] {
   const changes: string[] = [];
   if (composition(before) !== composition(after)) changes.push('composition');
   changes.push(...keepingChanges(before, after));
@@ -563,7 +563,7 @@ function expansionChanges(
  * said, with the expansion compared (`preps`: the preparations each side
  * reads; without them, the lines only, as before v0.27).
  */
-export function recipeChanges(
+function recipeChanges(
   before: ExchangeRecipe,
   after: ExchangeRecipe,
   preps?: {

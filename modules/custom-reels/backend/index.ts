@@ -14,9 +14,8 @@ import {
   HttpError,
   idParam,
   listPhrase,
-  matchByName,
   type ModuleContext,
-  NotFoundError,
+  pickByName,
   requestBody,
 } from '@hub/sdk/backend';
 import { fillTemplate, toTemplate } from '@hub/sdk/texts';
@@ -1280,32 +1279,27 @@ export default defineBackendModule({
               published: Boolean(r.publishedAt),
             }));
         if (params.track) {
-          const match = matchByName(library.listTracks(), String(params.track), (t) => [
-            t.title,
-            ...(t.nicknames ?? []),
-          ]);
-          if (match.kind === 'none')
-            throw new NotFoundError(
-              'track',
-              'le morceau',
-              String(params.track),
-              match.suggestions.map((t) => t.title),
-            );
-          if (match.kind === 'ambiguous') {
-            throw new HttpError(
-              409,
-              `Plusieurs morceaux correspondent : ${listPhrase(match.items.slice(0, 4).map((t) => t.title))}. Lequel ?`,
-            );
-          }
-          const list = describe(match.item.id);
+          const picked = pickByName(
+            library.listTracks(),
+            String(params.track),
+            (t) => [t.title, ...(t.nicknames ?? [])],
+            {
+              param: 'track',
+              what: 'le morceau',
+              label: (t) => t.title,
+              ambiguous: (items) =>
+                `Plusieurs morceaux correspondent : ${listPhrase(items.slice(0, 4).map((t) => t.title))}. Lequel ?`,
+            },
+          );
+          const list = describe(picked.id);
           if (list.length === 0)
             return {
-              message: `${match.item.title} n’a pas de Reel perso.`,
-              data: { track: match.item.title, reels: [] },
+              message: `${picked.title} n’a pas de Reel perso.`,
+              data: { track: picked.title, reels: [] },
             };
           return {
-            message: `Reels perso de ${match.item.title} : ${listPhrase(list.map((r) => `${r.label} ${r.published ? 'publié' : r.state}`))}.`,
-            data: { track: match.item.title, reels: list },
+            message: `Reels perso de ${picked.title} : ${listPhrase(list.map((r) => `${r.label} ${r.published ? 'publié' : r.state}`))}.`,
+            data: { track: picked.title, reels: list },
           };
         }
         const pending = library

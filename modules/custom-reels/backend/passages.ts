@@ -4,7 +4,7 @@
 // functions, unit-tested.
 
 /** Shortest chained passage (s). */
-export const MIN_PASSAGE = 0.5;
+const MIN_PASSAGE = 0.5;
 /** At most this many chained passages. */
 export const MAX_PASSAGES = 12;
 

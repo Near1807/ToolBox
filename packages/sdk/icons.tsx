@@ -199,7 +199,7 @@ export const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /** Whether a manifest's `icon` names an icon of the set. */
-export function isIconName(name: string): name is IconName {
+function isIconName(name: string): name is IconName {
   return Object.prototype.hasOwnProperty.call(ICONS, name);
 }
 

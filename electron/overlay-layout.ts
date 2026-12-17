@@ -35,7 +35,7 @@ export type OverlayAnchor =
   | 'bottom-right'
   | 'custom';
 
-export const ANCHORS: OverlayAnchor[] = [
+const ANCHORS: OverlayAnchor[] = [
   'bottom-center',
   'top-center',
   'top-left',
@@ -59,7 +59,7 @@ export interface OverlayPosition {
   locked: boolean;
 }
 
-export const DEFAULT_POSITION: OverlayPosition = { anchor: 'bottom-center', locked: false };
+const DEFAULT_POSITION: OverlayPosition = { anchor: 'bottom-center', locked: false };
 
 /** A position read from the file or sent by the Settings page, checked. */
 export function parsePosition(value: unknown): OverlayPosition {

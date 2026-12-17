@@ -16,7 +16,7 @@ import {
 const job = (status: JobInfo['status'], over: Partial<JobInfo> = {}): JobInfo =>
   ({
     id: 'j1',
-    moduleId: 'fichiers',
+    moduleId: 'sauvegarde',
     type: 'disk-update',
     title: 'Mise à jour du disque',
     status,

@@ -4,7 +4,6 @@ import {
   Button,
   Card,
   confirmDelete,
-  EmptyState,
   ErrorMessage,
   errorMessage,
   FileActions,
@@ -22,7 +21,7 @@ import {
   useJobs,
   useModule,
   useSelection,
-  TrackList,
+  LibraryTrackList,
   usePrecheck,
   Icon,
 } from '@hub/sdk/frontend';
@@ -357,22 +356,14 @@ export function YouTubePage() {
       title="Vidéo YouTube"
       subtitle="Choisis un morceau : ToolBox crée une vidéo 16:9 du morceau entier."
     >
-      {tracks.error && <ErrorMessage>{tracks.error}</ErrorMessage>}
-      {tracks.data?.length === 0 && (
-        <EmptyState title="Aucun morceau dans la Bibliothèque.">
-          Ajoute d’abord un son et sa cover dans la Bibliothèque.
-        </EmptyState>
-      )}
-      {tracks.data && tracks.data.length > 0 && (
-        <TrackList
-          tracks={tracks.data}
-          selected={selected}
-          onSelect={(id) => setParams({ track: String(id) })}
-          detail={(track) => formatDuration(track.durationSec)}
-        >
-          {selected && <TrackPanel key={selected} trackId={selected} />}
-        </TrackList>
-      )}
+      <LibraryTrackList
+        tracks={tracks}
+        selected={selected}
+        onSelect={(id) => setParams({ track: String(id) })}
+        detail={(track) => formatDuration(track.durationSec)}
+      >
+        {selected && <TrackPanel key={selected} trackId={selected} />}
+      </LibraryTrackList>
     </Page>
   );
 }

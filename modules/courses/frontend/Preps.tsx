@@ -24,7 +24,7 @@ import {
 type Run = (action: () => Promise<unknown>) => Promise<boolean>;
 
 /** The idea, in a few lines (shown above the list). */
-export function PrepHelp() {
+function PrepHelp() {
   return (
     <details className="cs-batch-guide cs-prep-help">
       <summary>Les préparations, en bref</summary>

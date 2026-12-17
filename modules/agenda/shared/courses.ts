@@ -5,6 +5,7 @@ import type { AgendaCourse, AgendaCourseNow } from '../contract';
 import { describeEvent } from './import-item';
 import { readOrigin } from './importing';
 import { addMinutes } from './time';
+import { foldText } from '@hub/sdk/core';
 
 /** An imported event as stored (the columns the courses need). */
 export interface ImportedRow {
@@ -15,8 +16,7 @@ export interface ImportedRow {
   origin: string | null;
 }
 
-const fold = (t: string) =>
-  t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const fold = (t: string) => foldText(t).replace(/\s+/g, ' ').trim();
 
 /** The teachers of a description (« Ens:PCH », « Ens:BRG BRN », « Ens: Dupont, Martin »). */
 export function teachersOf(description: string): string[] {

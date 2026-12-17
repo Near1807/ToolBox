@@ -1,5 +1,4 @@
-// v0.42.0 (moved to the SDK in v0.45.0: the Agenda's categories and the
-// old Coffre's contexts shared it): the colours of a category. Sixteen hues of the
+// v0.42.0: the colours of a category (the Agenda's). Sixteen hues of the
 // palette, each a theme token (« --hue-<id> », defined for the light AND the
 // dark schemes in frontend/src/themes/palette.css, the text's contrast
 // checked in both), or a free colour « #rrggbb » chosen by Thomas. Stored as
@@ -23,8 +22,6 @@ export const PALETTE = [
   { id: 'rose', label: 'Rose' },
   { id: 'ardoise', label: 'Ardoise' },
 ] as const;
-
-export type PaletteId = (typeof PALETTE)[number]['id'];
 
 const FREE = /^#[0-9a-f]{6}$/i;
 

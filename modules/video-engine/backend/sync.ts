@@ -15,8 +15,8 @@ import { decodeExcerpt } from './engine';
 
 const RATE = 8000;
 /** Coarse feature rate (values per second) and fine one. */
-export const COARSE = 100;
-export const FINE = 1000;
+const COARSE = 100;
+const FINE = 1000;
 /** Search window around the passage in the video (s). */
 const MARGIN = 1;
 /**
@@ -26,8 +26,8 @@ const MARGIN = 1;
  * a track that is not in the video stays below 4.7 and 1.23; the track in a
  * passage of 15 s or more stands out at 5.5–11 and 1.3–2.9.
  */
-export const MIN_SALIENCE = 5.5;
-export const MIN_RATIO = 1.3;
+const MIN_SALIENCE = 5.5;
+const MIN_RATIO = 1.3;
 
 function normalise(values: Float64Array): Float64Array {
   let mean = 0;
@@ -45,7 +45,7 @@ function normalise(values: Float64Array): Float64Array {
  * changes cancel out (log, then rises), a missing band (no bass on a phone)
  * only removes its part.
  */
-export function spectralFlux(samples: Float32Array, rate: number, hopRate: number): Float64Array {
+function spectralFlux(samples: Float32Array, rate: number, hopRate: number): Float64Array {
   const size = 256;
   const hop = Math.max(1, Math.round(rate / hopRate));
   const count = Math.max(0, Math.floor((samples.length - size) / hop) + 1);
@@ -88,7 +88,7 @@ export function spectralFlux(samples: Float32Array, rate: number, hopRate: numbe
  * where it lies entirely inside `hay` (hay[L + i] ~ needle[i]): Pearson, the
  * hay being normalised on each window (prefix sums), the dot products by FFT.
  */
-export function slidingCorrelation(hay: Float64Array, needle: Float64Array): Float64Array {
+function slidingCorrelation(hay: Float64Array, needle: Float64Array): Float64Array {
   const n = needle.length;
   const lags = hay.length - n + 1;
   if (lags <= 0 || n < 2) return new Float64Array(0);

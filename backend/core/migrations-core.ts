@@ -24,8 +24,6 @@ export interface MigrationRuntime {
   randomId(): string;
   /** The UUID of a row that had a number before (see backend/core/legacy-id.ts). */
   legacyUuid(seed: string, kind: string, oldId: number): string;
-  /** v0.50.0: the folder of the user's files a module keeps (PC only). */
-  libraryDirOf?(scope: string): string;
 }
 
 const MIGRATIONS_TABLE = 'core__migrations';
@@ -74,7 +72,7 @@ export function getAppliedVersion(db: SqliteDatabase, scope: string): number {
 }
 
 /** Versions must be 1, 2, 3… in order. */
-export function validateMigrationList(scope: string, migrations: Migration[]): void {
+function validateMigrationList(scope: string, migrations: Migration[]): void {
   migrations.forEach((migration, index) => {
     if (migration.version !== index + 1) {
       throw new MigrationError(
@@ -117,7 +115,7 @@ function snapshotSchema(db: SqliteDatabase): SchemaSnapshot {
 }
 
 /** Lists schema objects a migration created, changed or dropped outside its prefix. */
-export function findForeignSchemaChanges(
+function findForeignSchemaChanges(
   before: SchemaSnapshot,
   after: SchemaSnapshot,
   prefix: string,
@@ -150,7 +148,6 @@ function migrationDatabase(
 ): MigrationDatabase {
   let seed: string | null = null;
   return {
-    libraryDir: runtime.libraryDirOf?.(scope),
     exec: (sql) => void db.exec(sql),
     prepare: (sql) => db.prepare(sql) as ReturnType<MigrationDatabase['prepare']>,
     table: (name) => prefixedTable(scope, name),

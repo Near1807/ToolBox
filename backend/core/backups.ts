@@ -9,7 +9,7 @@ import type { DatabaseHandle, SqliteDatabase } from './database';
  * - « module »: requested by a module before deleting data (ctx.db.backup,
  *   hub-<timestamp>-<module>-<reason>.db).
  */
-export type BackupKind = 'migration' | 'module';
+type BackupKind = 'migration' | 'module';
 export const KEPT_BACKUPS: Record<BackupKind, number> = { migration: 10, module: 10 };
 const AUTOMATIC_PREFIX = 'hub-';
 const MIGRATION_NAME = /^hub-[0-9T-]+Z-avant-.+-v\d+\.db$/;
@@ -19,7 +19,7 @@ export function backupKind(name: string): BackupKind {
   return MIGRATION_NAME.test(name) ? 'migration' : 'module';
 }
 
-export interface BackupInfo {
+interface BackupInfo {
   file: string;
   name: string;
   kind: BackupKind;
@@ -79,7 +79,7 @@ export function listAutomaticBackups(backupsDir: string): BackupInfo[] {
     .sort((a, b) => b.name.localeCompare(a.name));
 }
 
-export function pruneAutomaticBackups(
+function pruneAutomaticBackups(
   backupsDir: string,
   kind: BackupKind,
   keep = KEPT_BACKUPS[kind],

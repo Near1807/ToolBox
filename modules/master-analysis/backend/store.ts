@@ -94,7 +94,7 @@ export interface VersionRow {
   created_at: string;
 }
 
-export interface ProfileRow {
+interface ProfileRow {
   id: number;
   name: string;
   created_at: string;

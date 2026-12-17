@@ -116,7 +116,7 @@ function normalizer(): (css: string) => string | null {
 }
 
 /** The colours of the image: the app's theme, or « Clair » (readable in any chat). */
-export function pageColors(theme: SnapshotTheme) {
+function pageColors(theme: SnapshotTheme) {
   if (theme === 'app') {
     const style = getComputedStyle(document.documentElement);
     return snapshotColors((name) => style.getPropertyValue(name).trim() || undefined, normalizer());

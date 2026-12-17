@@ -53,6 +53,19 @@ export function parseTags(text: string): string[] {
     .filter((tag) => tag && !seen.has(tag.toLowerCase()) && seen.add(tag.toLowerCase()));
 }
 
+/**
+ * A tag as the To-do and the Boîte à idées store it: lower case, without
+ * « # », spaces turned into dashes, 40 characters at most.
+ */
+export function cleanTag(tag: string): string {
+  return tag.trim().replace(/^#+/, '').toLowerCase().replace(/\s+/g, '-').slice(0, 40);
+}
+
+/** The tags cleaned (cleanTag), empty ones and repeats dropped. */
+export function cleanTags(tags: readonly string[]): string[] {
+  return [...new Set(tags.map(cleanTag).filter(Boolean))];
+}
+
 export function formatTags(tags: string[]): string {
   return tags.join(', ');
 }

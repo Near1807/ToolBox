@@ -37,7 +37,7 @@ const MODIFIER_LABELS: Record<HotkeyModifier, string> = {
 const ORDER: HotkeyModifier[] = ['ctrl', 'alt', 'shift', 'meta'];
 
 /** « Ctrl + Maj + Espace ». */
-export function comboLabel(modifiers: HotkeyModifier[], key: string): string {
+function comboLabel(modifiers: HotkeyModifier[], key: string): string {
   return [...ORDER.filter((m) => modifiers.includes(m)).map((m) => MODIFIER_LABELS[m]), key].join(
     ' + ',
   );

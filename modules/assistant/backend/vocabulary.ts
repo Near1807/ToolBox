@@ -5,9 +5,10 @@
 //   recording (its « prompt »), so it writes « Obsidian » and not « obsidienne »;
 // - nicknames of the tools (« mes tâches » → To-do), used by « ouvre … ».
 import type { Migration, ModuleDatabase } from '@hub/sdk/backend';
+import { foldText } from '@hub/sdk/core';
 
 /** English words (and words of the trade) prefilled in the list, editable. */
-export const DEFAULT_WORDS = [
+const DEFAULT_WORDS = [
   'ToolBox',
   'to-do',
   'mix',
@@ -43,7 +44,7 @@ export const DEFAULT_WORDS = [
 ];
 
 /** Prefilled nicknames of the tools and pages (key: module id or page route), editable. */
-export const DEFAULT_NICKNAMES: Record<string, string[]> = {
+const DEFAULT_NICKNAMES: Record<string, string[]> = {
   todo: ['to-do', 'todo', 'ma to-do', 'liste de tâches', 'mes tâches'],
   'release-planner': ['planning', 'le planning', 'calendrier de sortie', 'les sorties'],
   'youtube-stats': ['stats', 'statistiques', 'les stats YouTube'],
@@ -101,17 +102,14 @@ export const VOCABULARY_MIGRATION: Migration = {
 };
 
 /** Lower case, no accents, apostrophes and dashes as spaces: for comparing words. */
-export function foldWord(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+function foldWord(text: string): string {
+  return foldText(text)
     .replace(/[’'`-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-export interface Correction {
+interface Correction {
   id: number;
   heard: string;
   replacement: string;

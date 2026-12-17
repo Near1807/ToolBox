@@ -1,11 +1,10 @@
 import {
   extractName,
-  HttpError,
-  matchByName,
-  NotFoundError,
+  pickByName,
   type AssistantActionDefinition,
 } from '../../packages/sdk/backend';
 import type { Hub } from './hub';
+import { foldText } from '../../packages/sdk/core';
 
 // Actions of the hub itself (module id "core"): tasks in progress, list of the
 // tools, and navigation (open a tool or a page of the shell).
@@ -24,11 +23,8 @@ const SHELL_PAGES: { route: string; label: string; words: string[] }[] = [
 ];
 
 /** Lower case, no accents, single spaces: for matching what was said. */
-export function normaliseWords(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+function normaliseWords(text: string): string {
+  return foldText(text)
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -131,24 +127,17 @@ export function registerCoreActions(hub: Hub): void {
     ];
   };
   /** A page or a tool from what was said (spelling, sound, nicknames). */
-  const findTarget = (said: string): Target => {
-    const match = matchByName(targets(), said, (t) => t.names);
-    if (match.kind === 'match') return match.item;
-    if (match.kind === 'ambiguous')
-      throw new HttpError(
-        409,
-        `Plusieurs outils correspondent : ${match.items
+  const findTarget = (said: string): Target =>
+    pickByName(targets(), said, (t) => t.names, {
+      param: 'target',
+      what: 'l’outil',
+      label: (t) => t.label,
+      ambiguous: (items) =>
+        `Plusieurs outils correspondent : ${items
           .slice(0, 4)
           .map((t) => t.label)
           .join(', ')}. Lequel ?`,
-      );
-    throw new NotFoundError(
-      'target',
-      'l’outil',
-      said,
-      match.suggestions.map((t) => t.label),
-    );
-  };
+    });
 
   define({
     name: 'open',

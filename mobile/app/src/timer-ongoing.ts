@@ -49,11 +49,7 @@ export function setOngoingEnabled(on: boolean): void {
 }
 
 /** What the plugin must show now (pure, tested): null removes the notification. */
-export function ongoingFor(
-  live: LiveDto | null,
-  now: number,
-  enabled: boolean,
-): OngoingPlan | null {
+function ongoingFor(live: LiveDto | null, now: number, enabled: boolean): OngoingPlan | null {
   return enabled ? ongoingPlan(live?.session ?? null, now) : null;
 }
 

@@ -7,10 +7,9 @@ import {
   defineBackendModule,
   HttpError,
   listPhrase,
-  matchByName,
   type MigrationDatabase,
   type ModuleContext,
-  NotFoundError,
+  pickByName,
   requestBody,
   SYNC_COLUMNS,
   SyncStore,
@@ -537,24 +536,19 @@ export default defineBackendModule({
           409,
           'La Bibliothèque n’est pas disponible : impossible de rattacher un morceau.',
         );
-      const match = matchByName(service.listTracks(), name, (t) => [
-        t.title,
-        ...(t.nicknames ?? []),
-      ]);
-      if (match.kind === 'none')
-        throw new NotFoundError(
-          'track',
-          'le morceau',
-          name,
-          match.suggestions.map((t) => t.title),
-        );
-      if (match.kind === 'ambiguous') {
-        throw new HttpError(
-          409,
-          `Plusieurs morceaux correspondent à « ${name} » : ${listPhrase(match.items.slice(0, 4).map((t) => t.title))}. Lequel ?`,
-        );
-      }
-      return match.item;
+      const picked = pickByName(
+        service.listTracks(),
+        name,
+        (t) => [t.title, ...(t.nicknames ?? [])],
+        {
+          param: 'track',
+          what: 'le morceau',
+          label: (t) => t.title,
+          ambiguous: (items) =>
+            `Plusieurs morceaux correspondent à « ${name} » : ${listPhrase(items.slice(0, 4).map((t) => t.title))}. Lequel ?`,
+        },
+      );
+      return picked;
     };
 
     /** A task from its title (open tasks first), or its number from before v0.25. */
@@ -569,22 +563,14 @@ export default defineBackendModule({
       const rows = all().filter((r) =>
         scope === 'any' ? true : scope === 'open' ? r.done_at === null : r.done_at !== null,
       );
-      const match = matchByName(rows, wanted, (r) => r.title);
-      if (match.kind === 'none') {
-        throw new NotFoundError(
-          'task',
-          `de tâche ${scope === 'done' ? 'faite ' : scope === 'open' ? 'à faire ' : ''}qui ressemble à`,
-          wanted,
-          match.suggestions.map((r) => r.title),
-        );
-      }
-      if (match.kind === 'ambiguous') {
-        throw new HttpError(
-          409,
-          `Plusieurs tâches correspondent : ${listPhrase(match.items.slice(0, 4).map((r) => `« ${r.title} »`))}. Laquelle ?`,
-        );
-      }
-      return match.item;
+      const picked = pickByName(rows, wanted, (r) => r.title, {
+        param: 'task',
+        what: `de tâche ${scope === 'done' ? 'faite ' : scope === 'open' ? 'à faire ' : ''}qui ressemble à`,
+        label: (r) => r.title,
+        ambiguous: (items) =>
+          `Plusieurs tâches correspondent : ${listPhrase(items.slice(0, 4).map((r) => `« ${r.title} »`))}. Laquelle ?`,
+      });
+      return picked;
     };
 
     const describeTask = (row: TaskRow, today: string) => {

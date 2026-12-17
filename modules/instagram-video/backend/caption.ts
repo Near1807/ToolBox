@@ -1,7 +1,6 @@
 // Pure builders of the Instagram caption and file names (unit-tested).
 
-export const DEFAULT_CAPTION_TEMPLATE =
-  '{titre} — {artiste}\n\nNouveau son 🎧 lien en bio\n\n{hashtags}';
+const DEFAULT_CAPTION_TEMPLATE = '{titre} — {artiste}\n\nNouveau son 🎧 lien en bio\n\n{hashtags}';
 
 /** Track tags then default hashtags, without duplicates (Instagram allows 30; we keep 15). */
 export function buildHashtags(tags: string[], defaults: string): string[] {
@@ -15,7 +14,7 @@ export function buildHashtags(tags: string[], defaults: string): string[] {
     .map((tag) => `#${tag}`);
 }
 
-export interface CaptionInput {
+interface CaptionInput {
   template: string;
   title: string;
   artist: string;
@@ -40,7 +39,7 @@ export function buildCaption(input: CaptionInput): string {
 }
 
 /** Text safe for a Windows file or folder name. */
-export function safeFileName(text: string, fallback: string): string {
+function safeFileName(text: string, fallback: string): string {
   const clean = text
     // eslint-disable-next-line no-control-regex -- control characters are invalid in Windows file names
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ')

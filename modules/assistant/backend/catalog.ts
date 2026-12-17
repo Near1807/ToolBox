@@ -6,14 +6,14 @@
 // releases (2023.11.14-2 assets; archived, development moved to
 // OHF-Voice/piper1-gpl, Python only), rhasspy/piper-voices (fr_FR).
 
-export const WHISPER_RELEASE = 'v1.9.2';
+const WHISPER_RELEASE = 'v1.9.2';
 const WHISPER_BASE = `https://github.com/ggml-org/whisper.cpp/releases/download/${WHISPER_RELEASE}`;
-export const PIPER_RELEASE = '2023.11.14-2';
+const PIPER_RELEASE = '2023.11.14-2';
 const PIPER_BASE = `https://github.com/rhasspy/piper/releases/download/${PIPER_RELEASE}`;
 const WHISPER_MODELS_BASE = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main';
 const VOICES_BASE = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0';
 
-export interface Download {
+interface Download {
   url: string;
   /** Approximate size, for the progress and the disk check (bytes). */
   size: number;
@@ -38,7 +38,7 @@ export const ENGINES = {
   },
 } as const;
 
-export interface WhisperModel extends Download {
+interface WhisperModel extends Download {
   id: string;
   label: string;
   /** Rough speed on a CPU, for the choice. */
@@ -85,7 +85,7 @@ export const WHISPER_MODELS: WhisperModel[] = [
   },
 ];
 
-export interface Voice {
+interface Voice {
   id: string;
   label: string;
   /** Multi-speaker voices: the speaker number to use. */
@@ -122,7 +122,7 @@ export const VOICES: Voice[] = [
 export const DEFAULT_VOICE = VOICES[0]!.id;
 
 /** Language models offered for Ollama (tags of ollama.com/library). */
-export interface ModelChoice {
+interface ModelChoice {
   tag: string;
   label: string;
   /** Approximate download size (GB) and memory needed to run it (GB). */
