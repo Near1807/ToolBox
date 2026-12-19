@@ -94,3 +94,5 @@ Modèle :
 | 0073 | [Fichiers : agir sur les vrais fichiers (renommer, déplacer, créer, Corbeille, Annuler)](0073-fichiers-agir.md)                                                  |
 | 0074 | [Fichiers : déplacer sans écrasement possible, ranger les Téléchargements](0074-fichiers-ranger-sans-ecrasement.md)                                              |
 | 0075 | [Démarrage : la page d'abord, jamais d'écran noir muet](0075-demarrage-jamais-muet.md)                                                                           |
+| 0076 | [« Sauvegarde » remplace « Fichiers »](0076-sauvegarde-remplace-fichiers.md)                                                                                     |
+| 0077 | [ToolBox ne supprime plus rien sur YouTube](0077-plus-aucune-suppression-sur-youtube.md)                                                                         |

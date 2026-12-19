@@ -18,7 +18,7 @@ Pour chaque morceau, la vidéo YouTube et le pack Insta (post + 4 Reels) sont d�
 - **Projet Google non audité** : la référence de l'API (révision du 19/10/2026) dit que les vidéos de projets non vérifiés ne sont plus bloquées en privé. Le blocage existait depuis 2020 et certaines pages d'aide le décrivent encore. L'app ne suppose rien : elle lit l'état renvoyé par YouTube après chaque envoi et à chaque relevé (toutes les 30 min). Une vidéo privée sans date passe en « À programmer dans Studio », avec lien direct et rappel ; c'est le mode de repli.
 - **Quota** : YouTube passe en 2026 à un quota d'envois séparé ; l'ancien coût était de 1 600 unités sur 10 000 par jour. L'app compte envois et unités à part, par jour de quota (minuit, heure du Pacifique), avec des limites réglables prudentes (6 envois/jour). Elle étale la file sur les jours suivants en le disant. Une réponse `quotaExceeded` clôt la journée.
 - **Fonctions pures testées** : modèle de plan, anti-embouteillage (N publications max par jour et par plateforme, ordre gardé), fuseau horaire (Intl, sans bibliothèque ; heure inexistante → +1 h, heure ambiguë → la première), file du quota, machine à états.
-- Supprimer un élément ou un morceau du planning ne supprime jamais une vidéo en ligne sans choix explicite (« Supprimer aussi sur YouTube », confirmé).
+- Supprimer un élément ou un morceau du planning ne supprime jamais une vidéo en ligne sans choix explicite (« Supprimer aussi sur YouTube », confirmé). **Remplacé par l’ADR 0077 (v0.55.1) : ToolBox ne supprime plus rien sur YouTube.**
 
 ## Alternatives écartées
 

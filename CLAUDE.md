@@ -27,6 +27,7 @@ Socle, en plus du chargeur de modules : tâches de fond (`ctx.jobs`, `JobCard`),
   - modifier quelque chose déjà en ligne ou programmé ;
   - écraser une donnée existante ;
   - lancer une mise à jour de l'app ou d'un modèle.
+- **ToolBox ne supprime jamais rien en ligne** (YouTube ni autre) : retirer du planning, ou laisser en privé (« Annuler la sortie »). Une vidéo publiée n'est jamais touchée (ADR 0077).
 - **Toute action qui modifie quelque chose est visible** (confirmation à l'écran ou à voix haute) et, quand c'est possible, **annulable**.
 - **Droits ajoutés un par un.** L'assistant vocal et toute automatisation future (envoi automatique, tâches planifiées…) n'obtiennent de nouveaux droits qu'un par un, sur décision explicite de Thomas, après une période de test. Par défaut, toute nouvelle capacité est **désactivée ou en lecture seule**.
 - **Livré désactivé.** Toute nouvelle fonctionnalité qui agit seule est d'abord livrée **désactivée par défaut**, avec un réglage clair pour l'activer.

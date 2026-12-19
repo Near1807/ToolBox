@@ -4,6 +4,22 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.55.1] — 2026-12-19
+
+**Urgence : suppressions YouTube et versions perdues.** ToolBox ne supprime plus jamais rien sur YouTube (ADR 0077), et aide à retrouver ce qui a été perdu.
+
+### Corrigé
+
+- **Planning des sorties** : « Retirer » ne propose plus « Supprimer aussi sur YouTube », qui supprimait aussi des vidéos **déjà publiées**. Retirer ne fait que retirer du planning. Plus aucun chemin de l'app ne peut supprimer une vidéo sur YouTube (test).
+- **Analyse du master** : supprimer un morceau de la Bibliothèque avec ses fichiers générés effaçait aussi les versions du master (copies à la Corbeille, lignes effacées). Les copies de tes fichiers (masters importés, vidéos importées) n'en font plus jamais partie ; la case est décochée par défaut. « Retirer de la liste » garde la version.
+
+### Ajouté
+
+- Planning : **« Annuler la sortie »** pour une vidéo programmée (elle reste en privé sur YouTube, sans date) ; une vidéo déjà publiée n'est jamais touchée. Écrans séparés « Déjà publiées (N) » / « Programmées, pas encore sorties (N) ».
+- Planning : page **« Vidéos supprimées de YouTube »** (journaux + sauvegardes de la base lues sur une copie) avec **« Renvoyer »** (nouvel envoi en privé, sur clic).
+- Analyse du master : **« Versions retrouvées »** et **« Rattacher les versions retrouvées »** (base + sauvegardes, sur clic, après sauvegarde) ; **fusion** du projet d'un morceau supprimé avec celui du morceau recréé.
+- Socle : `ctx.db.readBackups` (sauvegardes lues sur une copie, jamais ouvertes), `ctx.logger.history` ; journaux gardés **90 jours** (au lieu de 14) ; sauvegardes présentes à l'installation gardées hors rotation (`backups/garder.txt`).
+
 ## [0.55.0] — 2026-12-16
 
 **Nettoyage complet du code**, sans changement de ce que fait l'application, sauf un point de Sauvegarde.
