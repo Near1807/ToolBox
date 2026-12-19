@@ -618,3 +618,12 @@
 .rp-custom h3 {
   margin: 0 0 4px;
 }
+
+/* « Retirer » summary: videos already on YouTube, by group. */
+.rp-remove-group {
+  margin: 0.4rem 0;
+}
+.rp-remove-group ul {
+  margin: 0.2rem 0;
+  padding-left: 1.2rem;
+}

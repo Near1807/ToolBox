@@ -625,18 +625,46 @@ describe('release-planner (mock YouTube)', () => {
     expect(refused.status).toBe(400);
   });
 
-  it('never deletes an online video without an explicit choice', async () => {
-    const short1 = first.items.find((i) => i.label === 'Short 1')!;
-    const asked = await hub.request<{ error: string }>('DELETE', `${API}/items/${short1.id}`);
-    expect(asked.status).toBe(409);
-    expect(asked.body.error).toContain('Supprimer aussi sur YouTube');
-    expect((await hub.request('DELETE', `${API}/items/${short1.id}?online=keep`)).status).toBe(200);
-    expect(google.videos.has(short1.youtube!.id)).toBe(true);
+  it('« Annuler la sortie »: a scheduled video goes private without a date, a published one is refused', async () => {
+    const video = first.items.find((i) => i.kind === 'youtube')!;
+    const before = { ...google.videos.get(video.youtube!.id)!.status };
+    const refused = await hub.request<{ error: string }>(
+      'POST',
+      `${API}/items/${video.id}/cancel-release`,
+    );
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toContain('Déjà publiée : à gérer dans YouTube Studio.');
+    expect(google.videos.get(video.youtube!.id)!.status).toEqual(before);
+
     const short3 = first.items.find((i) => i.label === 'Short 3')!;
-    expect((await hub.request('DELETE', `${API}/items/${short3.id}?online=delete`)).status).toBe(
+    const cancelled = await hub.request<{ cancelled: string[] }>(
+      'POST',
+      `${API}/items/${short3.id}/cancel-release`,
+    );
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.cancelled).toHaveLength(1);
+    const status = google.videos.get(short3.youtube!.id)!.status;
+    expect(status.privacyStatus).toBe('private');
+    expect(status.publishAt).toBeUndefined();
+    first = await release(first.id);
+    expect(first.items.find((i) => i.label === 'Short 3')).toMatchObject({
+      state: 'to-schedule',
+    });
+  });
+
+  it('« Retirer » an element online only removes it from the planning (even asked the old way)', async () => {
+    const short1 = first.items.find((i) => i.label === 'Short 1')!;
+    const before = { ...google.videos.get(short1.youtube!.id)!.status };
+    expect((await hub.request('DELETE', `${API}/items/${short1.id}`)).status).toBe(200);
+    expect(google.videos.get(short1.youtube!.id)!.status).toEqual(before);
+    // An older page asking « online=delete »: nothing is deleted all the same.
+    const short2 = first.items.find((i) => i.label === 'Short 2')!;
+    expect((await hub.request('DELETE', `${API}/items/${short2.id}?online=delete`)).status).toBe(
       200,
     );
-    expect(google.videos.has(short3.youtube!.id)).toBe(false);
+    expect(google.videos.has(short2.youtube!.id)).toBe(true);
+    expect(google.log.filter((line) => line.startsWith('DELETE'))).toEqual([]);
+    first = await release(first.id);
   });
 
   let second: Release;
@@ -865,12 +893,8 @@ describe('release-planner (mock YouTube)', () => {
     await hub.request('PUT', '/api/core/settings/release-planner', { allowedDays: null });
   });
 
-  it('removes a whole release, keeping what is online when asked', async () => {
-    const refused = await hub.request('DELETE', `${API}/releases/${second.id}`);
-    expect(refused.status).toBe(409);
-    expect((await hub.request('DELETE', `${API}/releases/${second.id}?online=keep`)).status).toBe(
-      200,
-    );
+  it('removes a whole release from the planning, whatever is online', async () => {
+    expect((await hub.request('DELETE', `${API}/releases/${second.id}`)).status).toBe(200);
     expect((await hub.request('GET', `${API}/releases/${second.id}`)).status).toBe(404);
   });
 
@@ -1103,6 +1127,23 @@ describe('release-planner (mock YouTube)', () => {
       `${API}/releases/${third.id}`,
     );
     expect(left.body.thumbnailUrl).toBeNull();
+  });
+
+  it('« Retirer » a whole release with published and private videos: nothing touched on YouTube', async () => {
+    const current = await release(first.id);
+    const online = current.items.filter((i) => i.youtube);
+    expect(online.some((i) => i.state === 'published')).toBe(true);
+    const before = new Map(
+      online.map((i) => [i.youtube!.id, JSON.stringify(google.videos.get(i.youtube!.id)!.status)]),
+    );
+    expect((await hub.request('DELETE', `${API}/releases/${first.id}?online=delete`)).status).toBe(
+      200,
+    );
+    for (const [id, status] of before) {
+      expect(JSON.stringify(google.videos.get(id)?.status)).toBe(status);
+    }
+    // No request of the whole session ever asked YouTube to delete anything.
+    expect(google.log.filter((line) => line.startsWith('DELETE'))).toEqual([]);
   });
 });
 

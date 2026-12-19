@@ -85,23 +85,30 @@ export function ItemPanel(props: {
     );
   };
 
-  const remove = (online?: 'keep' | 'delete') => {
-    if (
-      online === 'delete' &&
-      !window.confirm(
-        'Supprimer définitivement cette vidéo de YouTube ? Cette action est irréversible.',
-      )
-    ) {
-      return;
-    }
+  /** Removes from the planning only: nothing is ever deleted on YouTube (ADR 0077). */
+  const remove = () => {
     void run(
-      () => module.api.delete(`/items/${item.id}${online ? `?online=${online}` : ''}`),
+      () => module.api.delete(`/items/${item.id}`),
       () => {
         props.onClose();
-        return online === 'delete'
-          ? 'Élément retiré et vidéo supprimée de YouTube.'
+        return online
+          ? 'Élément retiré du planning. La vidéo reste sur YouTube.'
           : 'Élément retiré du planning.';
       },
+    );
+  };
+  /** « Annuler la sortie »: the scheduled video stays private on YouTube, without a date. */
+  const cancelRelease = () => {
+    const name = item.title?.trim() || `${item.label} — ${item.trackTitle}`;
+    if (
+      !window.confirm(
+        `Annuler la sortie de « ${name} » ?\n\nElle reste sur YouTube en privé, sans date : rien n’est supprimé, tu peux la reprogrammer.`,
+      )
+    )
+      return;
+    void run(
+      () => module.api.post(`/items/${item.id}/cancel-release`),
+      () => 'Sortie annulée : la vidéo reste en privé sur YouTube.',
     );
   };
 
@@ -379,6 +386,11 @@ export function ItemPanel(props: {
             Annuler l’envoi
           </Button>
         )}
+        {youtube && item.state === 'scheduled' && item.youtube && (
+          <Button variant="secondary" disabled={busy} onClick={cancelRelease}>
+            Annuler la sortie
+          </Button>
+        )}
         {!removing ? (
           <Button
             variant="danger"
@@ -389,13 +401,15 @@ export function ItemPanel(props: {
           </Button>
         ) : (
           <div className="rp-note rp-note--warning">
-            Cette vidéo est déjà sur YouTube.
+            {item.state === 'published'
+              ? 'Déjà publiée : à gérer dans YouTube Studio. ToolBox n’y touche jamais.'
+              : item.state === 'scheduled'
+                ? 'Programmée, pas encore sortie : elle sortira quand même à sa date si tu n’annules pas sa sortie.'
+                : 'En privé sans date sur YouTube : elle y reste.'}{' '}
+            « Retirer » enlève l’élément du planning seulement.
             <div className="inline-form">
-              <Button small variant="secondary" onClick={() => remove('keep')}>
-                Retirer du planning seulement
-              </Button>
-              <Button small variant="danger" onClick={() => remove('delete')}>
-                Supprimer aussi sur YouTube
+              <Button small variant="danger" onClick={remove}>
+                Retirer du planning
               </Button>
               <Button small variant="secondary" onClick={() => setRemoving(false)}>
                 Annuler

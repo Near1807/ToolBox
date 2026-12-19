@@ -13,7 +13,6 @@ export const UNIT_COST = {
   update: 50,
   thumbnail: 50,
   playlistInsert: 50,
-  delete: 50,
 } as const;
 
 /** Units kept for what follows an upload (thumbnail + playlist). */

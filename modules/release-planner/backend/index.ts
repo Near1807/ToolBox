@@ -75,7 +75,6 @@ import {
 } from './time';
 import {
   addToPlaylist,
-  deleteVideo,
   findPlaylist,
   getVideos,
   myChannel,
@@ -1760,33 +1759,97 @@ export default defineBackendModule({
       };
     });
 
-    /** Removes elements; those online stay on YouTube unless `online: "delete"` is explicit. */
-    const removeItems = async (items: ItemRow[], online: unknown) => {
-      const live = items.filter((item) => item.yt_video_id && isOnline(item.state));
-      if (live.length > 0 && online !== 'keep' && online !== 'delete') {
-        throw new HttpError(
-          409,
-          `${live.length} élément(s) déjà sur YouTube : choisis « Retirer du planning seulement » ou « Supprimer aussi sur YouTube »`,
-        );
-      }
+    /**
+     * Removes elements from the planning only. ToolBox never deletes anything on
+     * YouTube (ADR 0077): a video already sent stays there as it is — published
+     * ones untouched, scheduled ones still come out at their date unless
+     * « Annuler la sortie » was used first. The `online` query of older clients
+     * is ignored.
+     */
+    const removeItems = (items: ItemRow[]) => {
       for (const item of items) {
         if (item.state === 'uploading' && item.job_id) ctx.jobs.cancel(item.job_id);
-        if (online === 'delete' && item.yt_video_id && isOnline(item.state)) {
-          spendUnits(UNIT_COST.delete);
-          await deleteVideo(youtube, item.yt_video_id);
-          ctx.logger.info(`Vidéo ${item.yt_video_id} supprimée de YouTube (demande explicite)`);
-          if (item.kind === 'youtube') {
-            const release = store.release(item.release_id);
-            if (release?.video_id) youtubeVideos.setUploaded(release.video_id, null);
-          }
+        if (item.yt_video_id) {
+          ctx.logger.info(
+            `Élément retiré du planning ; vidéo ${item.yt_video_id} laissée sur YouTube (${item.state})`,
+          );
         }
         store.deleteItem(item.id);
       }
     };
 
+    /**
+     * « Annuler la sortie »: a scheduled video (private, not out yet) stays on
+     * YouTube in private without a date, so it never comes out by itself. Reversible
+     * (schedule it again here or in YouTube Studio). A published video is never
+     * touched. YouTube is read first: a video whose date has passed is public now.
+     */
+    const cancelRelease = async (
+      items: ItemRow[],
+    ): Promise<{ cancelled: string[]; refused: string[] }> => {
+      const cancelled: string[] = [];
+      const refused: string[] = [];
+      const candidates = items.filter(
+        (item) => PLATFORM[item.kind] === 'youtube' && item.yt_video_id,
+      );
+      if (candidates.length === 0) return { cancelled, refused };
+      spendUnits(Math.ceil(candidates.length / 50) * UNIT_COST.list);
+      const live = await getVideos(
+        youtube,
+        candidates.map((item) => item.yt_video_id!),
+      );
+      for (const item of candidates) {
+        const name = item.title ?? item.yt_video_id!;
+        const video = live.get(item.yt_video_id!);
+        const status = video?.status;
+        if (item.state === 'published' || status?.privacyStatus !== 'private') {
+          if (status?.privacyStatus === 'public' || status?.privacyStatus === 'unlisted') {
+            store.updateItem(item.id, { state: 'published', yt_privacy: status.privacyStatus });
+          }
+          refused.push(`« ${name} » : déjà publiée, à gérer dans YouTube Studio.`);
+          continue;
+        }
+        if (!status.publishAt) {
+          refused.push(`« ${name} » : déjà en privé sans date, rien à annuler.`);
+          continue;
+        }
+        spendUnits(UNIT_COST.update);
+        const updated = await updateSchedule(youtube, item.yt_video_id!, 'private');
+        store.updateItem(item.id, {
+          state: 'to-schedule',
+          yt_privacy: updated.status?.privacyStatus ?? 'private',
+          yt_publish_at: null,
+          warning: 'Sortie annulée : la vidéo reste en privé sur YouTube, sans date.',
+        });
+        ctx.logger.info(`Sortie annulée : vidéo ${item.yt_video_id} laissée en privé sans date`);
+        cancelled.push(name);
+      }
+      return { cancelled, refused };
+    };
+
+    ctx.routes.post('/items/:id/cancel-release', async (request) => {
+      requireAccount();
+      const item = store.requireItem(idParam(request.params));
+      if (PLATFORM[item.kind] !== 'youtube' || !item.yt_video_id) {
+        throw new HttpError(400, 'Cet élément n’est pas sur YouTube');
+      }
+      if (item.state === 'published') {
+        throw new HttpError(409, 'Déjà publiée : à gérer dans YouTube Studio.');
+      }
+      const result = await cancelRelease([item]);
+      if (result.cancelled.length === 0) throw new HttpError(409, result.refused.join(' '));
+      return result;
+    });
+
+    ctx.routes.post('/releases/:id/cancel-release', async (request) => {
+      requireAccount();
+      const release = store.requireRelease(idParam(request.params));
+      return cancelRelease(store.itemsOf(release.id).filter((item) => item.state === 'scheduled'));
+    });
+
     ctx.routes.delete('/releases/:id', async (request) => {
       const release = store.requireRelease(idParam(request.params));
-      await removeItems(store.itemsOf(release.id), (request.query as { online?: string }).online);
+      removeItems(store.itemsOf(release.id));
       if (release.thumbnail_path) await ctx.outputs.delete({ ref: `thumbnail:${release.id}` });
       store.deleteRelease(release.id);
       return { ok: true };
@@ -1794,7 +1857,7 @@ export default defineBackendModule({
 
     ctx.routes.delete('/items/:id', async (request) => {
       const item = store.requireItem(idParam(request.params));
-      await removeItems([item], (request.query as { online?: string }).online);
+      removeItems([item]);
       return { ok: true };
     });
 
