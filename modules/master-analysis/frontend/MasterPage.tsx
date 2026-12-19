@@ -26,6 +26,7 @@ import { markers, measures } from '../shared/measures';
 import { fr } from '../shared/format';
 import type { Analysis, Section } from '../shared/types';
 import { Exports } from './Exports';
+import { FoundVersions } from './FoundVersions';
 import { Global } from './Global';
 import { Help, HelpHints, useGuidePath } from './guide/Help';
 import { KeyFigures } from './layout';
@@ -73,6 +74,7 @@ export function MasterPage() {
   const state = useApi<StateDto>(module.url(`/state?v=${finished}-${active?.id ?? ''}`));
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [showFound, setShowFound] = useState(false);
   const navigate = useNavigate();
   const guidePath = useGuidePath();
   const s = state.data;
@@ -164,12 +166,16 @@ export function MasterPage() {
           <Button variant="secondary" onClick={() => void newFree()}>
             Nouvelle analyse libre…
           </Button>
+          <Button variant="secondary" onClick={() => setShowFound(!showFound)}>
+            {showFound ? 'Fermer les versions retrouvées' : 'Versions retrouvées'}
+          </Button>
         </>
       }
     >
       <HelpHints.Provider value={s?.settings.guideHints ?? true}>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         {state.error && <ErrorMessage>{state.error}</ErrorMessage>}
+        {showFound && s && <FoundVersions state={s} onChanged={state.reload} />}
         {s && entries.length === 0 ? (
           <EmptyState title="Aucun master analysé.">
             Glisse un fichier WAV, FLAC, AIFF ou MP3 ici, ou « Nouvelle analyse libre… ».
@@ -282,9 +288,12 @@ function Project(props: {
   };
   const tracks = props.state.projects.filter((p) => p.kind === 'track');
   const libraryTracks = [
-    ...tracks.map((p) => ({ id: p.trackId!, title: p.title })),
+    ...tracks.filter((p) => !p.missingTrack).map((p) => ({ id: p.trackId!, title: p.title })),
     ...props.state.tracks.map((t) => ({ id: t.id, title: t.title })),
   ];
+  // A free project, or one whose track was deleted from the Library (then
+  // re-created with a new id): attached or merged into a track's project.
+  const detached = project?.kind === 'free' || Boolean(project?.missingTrack);
   return (
     <>
       <Card
@@ -329,7 +338,7 @@ function Project(props: {
           </div>
         }
       >
-        {project?.kind === 'free' && props.state.library && libraryTracks.length > 0 && (
+        {project && detached && props.state.library && libraryTracks.length > 0 && (
           <div className="toolbar small">
             {project.suggestedTrack && (
               <span>
@@ -351,18 +360,27 @@ function Project(props: {
               </span>
             )}
             <label>
-              Rattacher à un morceau{' '}
+              {project?.missingTrack
+                ? 'Fusionner avec le projet du morceau'
+                : 'Rattacher à un morceau'}{' '}
               <select
                 className="input input--short"
                 value=""
-                onChange={(e) =>
-                  e.target.value &&
-                  void props.run(() =>
-                    module.api.post(`/groups/${project.groupId}/attach`, {
-                      trackId: Number(e.target.value),
-                    }),
+                onChange={(e) => {
+                  const trackId = Number(e.target.value);
+                  if (!trackId || !project) return;
+                  const title = libraryTracks.find((t) => t.id === trackId)?.title ?? '';
+                  if (
+                    project.missingTrack &&
+                    !window.confirm(
+                      `Fusionner « ${project.title} » (${versions.length} version(s)) avec le projet du morceau « ${title} » ? Les versions suivent, rien n’est supprimé.`,
+                    )
                   )
-                }
+                    return;
+                  void props.run(() =>
+                    module.api.post(`/groups/${project.groupId}/attach`, { trackId }),
+                  );
+                }}
               >
                 <option value="">—</option>
                 {libraryTracks.map((t) => (

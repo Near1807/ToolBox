@@ -587,7 +587,11 @@ export interface ModuleOutputs {
   onRemoved(handler: OutputRemovedHandler): void;
   /** Records of every module about a subject (e.g. all files made from a track). */
   bySubject(subject: string): OutputRecord[];
-  /** Deletes the files of every module about a subject; each owner cleans its data. */
+  /**
+   * Deletes the files every module generated about a subject; each owner cleans
+   * its data. Records of kind « source » (copies of the user's own files, such
+   * as imported masters) are never included.
+   */
   deleteBySubject(subject: string): Promise<number>;
   /**
    * Records of every module without a project: no subject, or one for which

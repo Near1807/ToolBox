@@ -135,7 +135,7 @@ export function TrackPage() {
       {deleting && (
         <DeleteTrack
           title={data.title}
-          outputCount={data.outputs.length}
+          outputCount={data.outputs.filter((o) => o.kind !== 'source').length}
           onCancel={() => setDeleting(false)}
           onConfirm={(withOutputs) => void remove(withOutputs)}
         />
@@ -210,7 +210,8 @@ function DeleteTrack(props: {
   onCancel: () => void;
   onConfirm: (withOutputs: boolean) => void;
 }) {
-  const [withOutputs, setWithOutputs] = useState(true);
+  // Off by default (v0.55.1): deleting generated files is a choice, never implied.
+  const [withOutputs, setWithOutputs] = useState(false);
   return (
     <Card title={`Supprimer « ${props.title} » ?`}>
       <p>
@@ -228,6 +229,9 @@ function DeleteTrack(props: {
           (vidéos, Reels, post) : ils partent dans la Corbeille.
         </label>
       )}
+      <p className="muted small">
+        Les versions de l’Analyse du master et les vidéos que tu as importées sont toujours gardées.
+      </p>
       <div className="inline-form">
         <Button
           variant="danger"

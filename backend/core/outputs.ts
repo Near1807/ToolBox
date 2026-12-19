@@ -233,7 +233,14 @@ export class OutputStore {
       forget: (filter) => this.forget({ ...filter, moduleId }).length,
       onRemoved: (handler) => this.onRemoved(moduleId, handler),
       bySubject: (subject) => this.list({ subject }),
-      deleteBySubject: async (subject) => (await this.delete({ subject })).length,
+      deleteBySubject: async (subject) => {
+        // Never the copies of the user's own files (kind « source »: imported
+        // masters, videos): only what ToolBox generated (v0.55.1).
+        const ids = this.list({ subject })
+          .filter((record) => record.kind !== 'source')
+          .map((record) => record.id);
+        return ids.length ? (await this.delete({ ids })).length : 0;
+      },
       orphans: (isKnown) => this.orphans(isKnown),
       attach: (ids, subject) => this.attach(ids, subject),
       onReattach: (handler) => this.onReattach(moduleId, handler),
