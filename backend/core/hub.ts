@@ -26,7 +26,12 @@ import {
 } from './accounts';
 import { AssistantRegistry, rightKey } from './assistant';
 import { registerCoreActions } from './assistant-core';
-import { createAutomaticBackup, restoreBackup } from './backups';
+import {
+  createAutomaticBackup,
+  holdExistingBackups,
+  readBackupCopies,
+  restoreBackup,
+} from './backups';
 import {
   dropModuleData,
   leftoverRows,
@@ -182,6 +187,13 @@ export class Hub {
     }
     this.logs = new LogStore(path.join(options.dataDir, 'logs'), options.echoLogs);
     this.logger = this.logs.logger(CORE_SCOPE);
+    // v0.55.1: the backups taken before the fix may hold what was lost; no later
+    // backup (migration, module) may push them out of the rotation.
+    const held = holdExistingBackups(
+      this.backupsDir,
+      'Sauvegardes gardées par ToolBox v0.55.1 (jamais supprimées par la rotation)',
+    );
+    if (held > 0) this.logger.info(`${held} sauvegarde(s) automatique(s) gardée(s) hors rotation`);
     const opening = Date.now();
     this.handle = new DatabaseHandle(path.join(options.dataDir, 'hub.db'));
     this.openedInMs = Date.now() - opening;
@@ -648,6 +660,13 @@ export class Hub {
         logger.info(`Sauvegarde de la base : ${path.basename(file)}`);
         return path.basename(file);
       },
+      readBackups: (read, stopWhen) =>
+        readBackupCopies(
+          this.backupsDir,
+          path.join(this.modulesDataDir, id, '.lecture'),
+          read,
+          stopWhen,
+        ),
     };
 
     const events = this.bus.forSource(id, logger, (off) => disposers.push(off));

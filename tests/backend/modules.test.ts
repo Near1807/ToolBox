@@ -370,7 +370,7 @@ describe('migrations with automatic backups', () => {
       });
       await hub.close({ keepData: true });
     }
-    const backups = readdirSync(path.join(dataDir, 'backups'));
+    const backups = readdirSync(path.join(dataDir, 'backups')).filter((f) => f.endsWith('.db'));
     expect(backups).toHaveLength(10);
     expect(backups.some((f) => f.includes('avant-notes-v12'))).toBe(true);
     expect(backups.some((f) => f.includes('avant-notes-v1.'))).toBe(false);

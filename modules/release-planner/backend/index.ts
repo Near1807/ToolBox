@@ -49,6 +49,7 @@ import {
   UNIT_COST,
   type QuotaLimits,
 } from './quota';
+import { loadDeleted, refreshDeleted, saveDeleted, type DeletedVideo } from './recovery';
 import { displayStatus, isOnline, stateFromYouTube, type ItemState } from './status';
 import {
   migrationV1,
@@ -1826,6 +1827,120 @@ export default defineBackendModule({
       }
       return { cancelled, refused };
     };
+
+    // « Vidéos supprimées de YouTube » (before v0.55.1): found again, re-sent on a click.
+    ctx.onStarted(() => {
+      try {
+        refreshDeleted(ctx, { withBackups: false });
+      } catch (error) {
+        ctx.logger.warn(`Vidéos supprimées : lecture des journaux impossible (${message(error)})`);
+      }
+    });
+
+    /** A deleted video as the page shows it: what it was, and whether its file is still on the PC. */
+    const deletedDto = (video: DeletedVideo) => {
+      let file: { path: string | null; exists: boolean } = { path: null, exists: false };
+      if (video.kind && video.trackId !== null) {
+        const source = sourceOf(
+          { track_id: video.trackId, video_id: video.localVideoId } as ReleaseRow,
+          {
+            kind: video.kind,
+            pack_item_id: video.packItemId,
+            custom_reel_id: video.customReelId,
+          } as ItemRow,
+        );
+        file = { path: source.filePath, exists: source.exists };
+      }
+      const track = video.trackId !== null ? library.getTrack(video.trackId) : null;
+      const resent = video.resentItemId !== null ? store.item(video.resentItemId) : null;
+      return {
+        ...video,
+        label: video.kind && video.position !== null ? itemLabel(video.kind, video.position) : null,
+        trackTitle: track?.title ?? null,
+        file,
+        resent: resent ? { itemId: resent.id, state: resent.state } : null,
+      };
+    };
+
+    ctx.routes.get('/deleted-videos', () => loadDeleted(ctx).map(deletedDto));
+
+    // Reads the logs, then the automatic backups (read-only copies) for what is still missing.
+    ctx.routes.post('/deleted-videos/search', () =>
+      refreshDeleted(ctx, { withBackups: true }).map(deletedDto),
+    );
+
+    /**
+     * « Renvoyer »: a new upload, PRIVATE and without a date, with the original
+     * title, description and tags; the user schedules it afterwards. Only on
+     * this click; the new video gets a new YouTube id.
+     */
+    ctx.routes.post('/deleted-videos/:videoId/resend', (request) => {
+      requireAccount();
+      const { videoId } = request.params as { videoId: string };
+      const videos = loadDeleted(ctx);
+      const video = videos.find((v) => v.videoId === videoId);
+      if (!video) throw new HttpError(404, 'Vidéo supprimée introuvable');
+      if (video.resentItemId !== null && store.item(video.resentItemId)) {
+        throw new HttpError(409, 'Déjà renvoyée : voir l’élément dans le planning');
+      }
+      if (!video.kind || video.trackId === null || video.position === null) {
+        throw new HttpError(409, 'Pas retrouvée dans les sauvegardes : impossible de la renvoyer');
+      }
+      if (PLATFORM[video.kind] !== 'youtube') throw new HttpError(400, 'Pas une vidéo YouTube');
+      if (!library.getTrack(video.trackId)) {
+        throw new HttpError(409, 'Morceau introuvable dans la Bibliothèque');
+      }
+      if (!deletedDto(video).file.exists) {
+        throw new HttpError(409, 'Fichier vidéo introuvable sur le PC : régénère-le d’abord');
+      }
+      const localVideo =
+        video.localVideoId !== null && youtubeVideos.getVideo(video.localVideoId)
+          ? video.localVideoId
+          : null;
+      let release = store.releaseByTrack(video.trackId);
+      if (!release) {
+        release = store.createRelease({
+          trackId: video.trackId,
+          date: video.releaseDate ?? local(video.scheduledAt ?? new Date().toISOString()).date,
+          time: video.releaseTime ?? '18:00',
+          videoId: localVideo,
+          items: [],
+        });
+      } else if (video.kind === 'youtube' && !release.video_id && localVideo !== null) {
+        store.updateRelease(release.id, { video_id: localVideo });
+      }
+      // Same element number when it is free, the next one otherwise.
+      const taken = new Set(
+        store
+          .itemsOf(release.id)
+          .filter((item) => item.kind === video.kind)
+          .map((item) => item.position),
+      );
+      let position = video.position;
+      while (taken.has(position)) position++;
+      const added = store.addItem(release.id, {
+        kind: video.kind,
+        position,
+        scheduledAt: video.scheduledAt ?? new Date().toISOString(),
+        customReelId: video.customReelId,
+      });
+      const item = store.updateItem(added.id, {
+        pack_item_id: video.packItemId,
+        title: video.title,
+        description: video.description,
+        tags: JSON.stringify(video.tags),
+        texts_custom: video.title !== null || video.description !== null ? 1 : 0,
+        visibility: 'private',
+        warning: `Renvoi de la vidéo supprimée ${video.videoId} : envoyée en privé, à programmer.`,
+      });
+      queueUpload(item);
+      dispatchUploads();
+      video.resentItemId = item.id;
+      video.resentAt = new Date().toISOString();
+      saveDeleted(ctx, videos);
+      ctx.logger.info(`Vidéo supprimée ${video.videoId} renvoyée en privé (élément ${item.id})`);
+      return deletedDto(video);
+    });
 
     ctx.routes.post('/items/:id/cancel-release', async (request) => {
       requireAccount();

@@ -1,5 +1,15 @@
-import { copyFileSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import type { DatabaseHandle, SqliteDatabase } from './database';
 
 /**
@@ -79,13 +89,102 @@ export function listAutomaticBackups(backupsDir: string): BackupInfo[] {
     .sort((a, b) => b.name.localeCompare(a.name));
 }
 
+/**
+ * Backups never pushed out by the rotation: one name per line in
+ * <backupsDir>/garder.txt (v0.55.1). They hold what was there before data was
+ * lost, so ToolBox keeps them until the user decides otherwise.
+ */
+const HELD_LIST = 'garder.txt';
+
+/** Names of the backups the rotation must never delete. */
+export function heldBackups(backupsDir: string): Set<string> {
+  try {
+    return new Set(
+      readFileSync(path.join(backupsDir, HELD_LIST), 'utf8')
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line && !line.startsWith('#')),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Once (when garder.txt does not exist yet): every automatic backup present
+ * now is held, so no later backup can push it out. Returns how many were held.
+ */
+export function holdExistingBackups(backupsDir: string, why: string): number {
+  const list = path.join(backupsDir, HELD_LIST);
+  if (existsSync(list)) return 0;
+  const names = listAutomaticBackups(backupsDir).map((backup) => backup.name);
+  mkdirSync(backupsDir, { recursive: true });
+  writeFileSync(list, [`# ${why}`, ...names].join('\n') + '\n');
+  return names.length;
+}
+
 function pruneAutomaticBackups(
   backupsDir: string,
   kind: BackupKind,
   keep = KEPT_BACKUPS[kind],
 ): void {
-  const ofKind = listAutomaticBackups(backupsDir).filter((backup) => backup.kind === kind);
+  const held = heldBackups(backupsDir);
+  const ofKind = listAutomaticBackups(backupsDir).filter(
+    (backup) => backup.kind === kind && !held.has(backup.name),
+  );
   for (const backup of ofKind.slice(keep)) rmSync(backup.file, { force: true });
+}
+
+/** Read-only view of one automatic backup, given to a module (ModuleDatabase.readBackups). */
+export interface BackupReader {
+  name: string;
+  createdAt: string;
+  /** SELECT (or WITH … SELECT) only, on a read-only copy. */
+  all(sql: string, ...params: unknown[]): Record<string, unknown>[];
+}
+
+/**
+ * Reads every automatic backup, newest first, without ever opening the backup
+ * itself: each one is copied to `tempDir`, opened read-only, read, then its copy
+ * is removed. A backup that cannot be read is skipped. `read` returns undefined
+ * when there is nothing for it in that backup; `stopWhen` ends the reading early.
+ */
+export function readBackupCopies<T>(
+  backupsDir: string,
+  tempDir: string,
+  read: (backup: BackupReader) => T | undefined,
+  stopWhen: () => boolean = () => false,
+): { name: string; createdAt: string; result: T }[] {
+  const results: { name: string; createdAt: string; result: T }[] = [];
+  mkdirSync(tempDir, { recursive: true });
+  for (const backup of listAutomaticBackups(backupsDir)) {
+    if (stopWhen()) break;
+    const copy = path.join(tempDir, `lecture-${process.pid}-${backup.name}`);
+    let db: SqliteDatabase | null = null;
+    try {
+      copyFileSync(backup.file, copy);
+      const opened = new Database(copy, { readonly: true, fileMustExist: true });
+      db = opened;
+      const result = read({
+        name: backup.name,
+        createdAt: backup.createdAt,
+        all: (sql, ...params) => {
+          if (!/^\s*(select|with)\b/i.test(sql))
+            throw new Error('Lecture seule : SELECT uniquement');
+          return opened.prepare(sql).all(...params) as Record<string, unknown>[];
+        },
+      });
+      if (result !== undefined) {
+        results.push({ name: backup.name, createdAt: backup.createdAt, result });
+      }
+    } catch {
+      // Unreadable or older schema: skipped.
+    } finally {
+      db?.close();
+      rmSync(copy, { force: true });
+    }
+  }
+  return results;
 }
 
 /** Replaces the live database with a backup (connection closed and reopened). */

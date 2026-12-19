@@ -276,7 +276,7 @@ sequenceDiagram
 | Fichiers des modules                  | `%APPDATA%\ToolBox\modules\<id>\`                                                                                                                                     |
 | Dossiers laissés par un module retiré | `%APPDATA%\ToolBox\<id>-ancien-<date>\` (le Coffre, v0.52.0 ; Fichiers, v0.54.0) : renommés, jamais supprimés par ToolBox                                             |
 | Sauvegardes automatiques              | `%APPDATA%\ToolBox\backups\` (deux rotations séparées : 10 dernières avant migration, 10 dernières avant suppression via `ctx.db.backup`)                             |
-| Journaux                              | `%APPDATA%\ToolBox\logs\` (14 jours)                                                                                                                                  |
+| Journaux                              | `%APPDATA%\ToolBox\logs\` (90 jours)                                                                                                                                  |
 | Comptes connectés                     | table `core__accounts` (jetons OAuth chiffrés par safeStorage) ; client OAuth dans `core__settings` (portée `accounts`, secret chiffré)                               |
 | Fichiers générés (vidéos…)            | dossier de sortie réglable (par défaut `Vidéos\ToolBox\<id>\`), registre `core__outputs` (vérifié au démarrage et à chaque affichage ; suppression vers la Corbeille) |
 | Application                           | dossier d'installation, en lecture seule                                                                                                                              |

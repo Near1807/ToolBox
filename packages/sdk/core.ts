@@ -244,6 +244,21 @@ export interface ModuleDatabase {
    */
   backup(reason: string): string;
   /**
+   * PC only, read only: reads each automatic backup of the database, newest
+   * first, through a read-only copy (the backup itself is never opened).
+   * `read` gets SELECT access to that copy and returns undefined when it finds
+   * nothing there. To recover what was lost (MODULES.md §6).
+   */
+  readBackups?<T>(
+    read: (backup: {
+      name: string;
+      createdAt: string;
+      all(sql: string, ...params: unknown[]): Record<string, unknown>[];
+    }) => T | undefined,
+    /** Called before each backup: true ends the reading (everything found). */
+    stopWhen?: () => boolean,
+  ): { name: string; createdAt: string; result: T }[];
+  /**
    * The synchronisation's clock (ADR 0044), given by the hub to the modules
    * that declare `sync` (SyncStore writes it in the journal). Absent elsewhere.
    */
@@ -1252,6 +1267,11 @@ export interface ModuleLogger {
   info(message: string, data?: unknown): void;
   warn(message: string, data?: unknown): void;
   error(message: string, data?: unknown): void;
+  /**
+   * PC only: this module's entries still kept in the log files (90 days),
+   * oldest first, whose message contains `contains`. Read only.
+   */
+  history?(contains?: string): { ts: string; level: string; message: string }[];
 }
 
 // ---------------------------------------------------------------------------

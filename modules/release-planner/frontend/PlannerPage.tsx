@@ -15,6 +15,7 @@ import {
 import { Calendar, calendarRange, type CalendarView } from './Calendar';
 import { AddCustomReelDialog } from './AddCustomReelDialog';
 import { addDays, addMonths, longDate, monthTitle, startOfWeek } from './dates';
+import { DeletedVideos } from './DeletedVideos';
 import { GoogleAccount } from './GoogleAccount';
 import { ItemPanel } from './ItemPanel';
 import { PlatformIcon, trackColor } from './ItemParts';
@@ -258,7 +259,9 @@ function ReconnectBanner(props: { queue: number; onDone: (message?: string) => v
 export function PlannerPage() {
   const module = useModule();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'compte' ? 'compte' : 'calendrier';
+  const asked = params.get('tab');
+  const tab: 'calendrier' | 'compte' | 'supprimees' =
+    asked === 'compte' || asked === 'supprimees' ? asked : 'calendrier';
   const summary = useApi<Summary>(module.url('/summary'));
   const today = summary.data?.today ?? null;
   const [view, setView] = useState<CalendarView>('month');
@@ -316,9 +319,9 @@ export function PlannerPage() {
     else next.delete('item');
     setParams(next, { replace: true });
   };
-  const setTab = (value: 'calendrier' | 'compte') => {
+  const setTab = (value: 'calendrier' | 'compte' | 'supprimees') => {
     const next = new URLSearchParams(params);
-    if (value === 'compte') next.set('tab', 'compte');
+    if (value !== 'calendrier') next.set('tab', value);
     else next.delete('tab');
     setParams(next, { replace: true });
   };
@@ -385,6 +388,12 @@ export function PlannerPage() {
           >
             {tab === 'compte' ? 'Retour au calendrier' : 'Compte Google'}
           </Button>
+          <Button
+            variant={tab === 'supprimees' ? 'primary' : 'secondary'}
+            onClick={() => setTab(tab === 'supprimees' ? 'calendrier' : 'supprimees')}
+          >
+            {tab === 'supprimees' ? 'Retour au calendrier' : 'Vidéos supprimées de YouTube'}
+          </Button>
           {tab === 'calendrier' && account?.connected && (
             <Button
               variant="secondary"
@@ -406,6 +415,8 @@ export function PlannerPage() {
       {message && <p className="rp-note rp-note--info">{message}</p>}
       {tab === 'compte' ? (
         <GoogleAccount onChanged={reloadAll} />
+      ) : tab === 'supprimees' ? (
+        <DeletedVideos onChanged={changed} />
       ) : (
         <>
           {account?.connected && account.needsReconnect && (
