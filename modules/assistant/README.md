@@ -116,7 +116,8 @@ Appliqué par le socle et par le code de l'assistant, pas laissé au modèle :
 
 Une petite barre de saisie dans la fenêtre flottante du socle (MODULES.md §5.16), par-dessus l'application en cours, **sans afficher la fenêtre ToolBox** (`frontend/Bar.tsx`). **Désactivée par défaut** : aucune touche choisie ; « Choisir la touche » sur la page Assistant (n'importe quelle touche ou combinaison, par exemple Ctrl + Espace).
 
-- **Entrée** envoie, **Échap** ferme. Après une réponse terminée (rien à confirmer), la barre se ferme seule au bout de 6 s, sauf si tu écris de nouveau.
+- **Seulement quand la fenêtre de ToolBox est ouverte** (case à côté de la touche, **cochée par défaut**, v0.55.2) : ToolBox caché dans la zone de notification, la touche de la barre n'est **plus écoutée** (aucun panneau ; si la même touche sert au micro, elle ne fait plus que le micro). Fenêtre visible ou réduite : la barre s'ouvre. Décochée : comportement d'avant. La touche du micro n'est pas concernée. La touche arrive toujours à l'application au premier plan (le crochet clavier ne fait qu'écouter).
+- **Entrée** envoie, **Échap** ou la croix ferme. Après une réponse terminée (rien à confirmer) ou une erreur, la barre se ferme seule au bout de 6 s, sauf si tu écris de nouveau. Sans clavier (Windows le refuse parfois), elle se ferme seule au bout de 8 s ; si elle perd le clavier sans réponse en cours, au bout de 1,5 s. Une réponse qui ne vient pas au bout de 2 min s'affiche « Pas de réponse : réessaie. ».
 - **Même chemin que la voix, sans la transcription** : corrections et surnoms (« Mots »), commandes standardisées, IA si l'interrupteur est activé, mêmes droits, mêmes confirmations. « Oui » / « Non » et « Tu voulais dire … ? » se choisissent dans la barre ; « Annuler » sur ce qui a été fait.
 - **Pas de voix** : la réponse s'affiche (« J'ai ajouté « finir le mix » avec le tag mix pour vendredi 30 octobre. » + « Annuler »). Réglage « Lire aussi la réponse à voix haute », désactivé par défaut.
 - **Historique** : marqué « ⌨️ Écrit dans la barre ».
@@ -126,7 +127,7 @@ Une petite barre de saisie dans la fenêtre flottante du socle (MODULES.md §5.1
 
 ## Indicateur flottant
 
-Petite pastille dans la fenêtre flottante du socle, toujours au premier plan, même ToolBox réduit (`ctx.ui.setOverlay`, composant `Overlay`) : « J'écoute… » (point rouge), « Je réfléchis… » (avec ce qui a été compris), « Je réponds » (avec la réponse). Couleurs du thème. Elle disparaît 2,5 s après la fin. Masquée pendant que la barre écrite est ouverte (la barre montre sa propre réponse).
+Petite pastille dans la fenêtre flottante du socle, toujours au premier plan, même ToolBox réduit (`ctx.ui.setOverlay`, composant `Overlay`) : « J'écoute… » (point rouge), « Je réfléchis… » (avec ce qui a été compris), « Je réponds » (avec la réponse). Couleurs du thème. Elle disparaît 2,5 s après la fin, et au plus tard 2 min après le début d'une attente (« Je réfléchis… »). Un clic dessus ouvre la page Assistant de ToolBox. Masquée pendant que la barre écrite est ouverte (la barre montre sa propre réponse).
 
 ## Modèles (choix et recommandation)
 

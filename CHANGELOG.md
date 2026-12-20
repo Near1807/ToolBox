@@ -4,6 +4,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.55.2] — 2026-12-20
+
+**Barre de commande et fenêtre flottante.**
+
+### Corrigé
+
+- **Barre écrite bloquée** quand ToolBox était caché dans la zone de notification : Windows refusait le clavier à la fenêtre flottante, et le panneau restait à l'écran sans durée de vie ni moyen de le fermer. La barre se ferme maintenant seule (8 s sans clavier, 1,5 s si elle le perd, 6 s après une réponse ou une erreur), a une croix, se ferme avec Échap et se cache tout de suite à la fermeture ; une réponse qui ne vient pas en 2 min donne « Pas de réponse : réessaie. ».
+- L'indicateur de l'Assistant ne reste plus affiché plus de 2 min en attente.
+
+### Ajouté
+
+- Assistant : **« Seulement quand la fenêtre de ToolBox est ouverte »** (coché par défaut) : ToolBox caché dans la zone de notification, la touche de la barre n'est plus écoutée. La touche du micro est inchangée.
+- Fenêtre flottante : **un clic sur un panneau ouvre ToolBox sur sa page** (mini-timer et questions → Timer, indicateur → Assistant) ; les boutons gardent leur action, un glisser n'ouvre rien.
+- SDK : `FloatingPanel` gagne `onClose` (croix + Échap) et `openRoute` ; `ctx.ui.windowOpen()` / `onWindowChange()` ; `HostAdapter.mainWindowOpen` / `onMainWindowChange` (ADR 0078).
+
 ## [0.55.1] — 2026-12-19
 
 **Urgence : suppressions YouTube et versions perdues.** ToolBox ne supprime plus jamais rien sur YouTube (ADR 0077), et aide à retrouver ce qui a été perdu.

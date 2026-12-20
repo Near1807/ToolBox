@@ -96,3 +96,4 @@ Modèle :
 | 0075 | [Démarrage : la page d'abord, jamais d'écran noir muet](0075-demarrage-jamais-muet.md)                                                                           |
 | 0076 | [« Sauvegarde » remplace « Fichiers »](0076-sauvegarde-remplace-fichiers.md)                                                                                     |
 | 0077 | [ToolBox ne supprime plus rien sur YouTube](0077-plus-aucune-suppression-sur-youtube.md)                                                                         |
+| 0078 | [État de la fenêtre principale dans le HostAdapter ; barre écrite seulement fenêtre ouverte](0078-etat-fenetre-principale.md)                                    |

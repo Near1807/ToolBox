@@ -16,6 +16,7 @@ Un timer pour se mettre au travail : **timer simple**, **sessions avec pauses** 
   - changements de phase quelques secondes : « Pause — 5 min », « Au travail — 8 min » (en plus de la notification) ;
   - à la fin, **« Tâche terminée : [titre] ? »** avec « Oui, la cocher » / « Non » : mêmes effets que sur la page (« Oui » coche par le service `todo`, sur ton clic, puis « Cochée : … » avec « Annuler » pendant 8 s) ; « Non » → « Relancer (même programme) » / « Plus tard ». La question reste aussi sur la page du Timer tant qu'elle n'a pas de réponse ; après « Non », « Relancer » est proposé aux deux endroits (gardé en mémoire jusqu'à « Plus tard » ; un redémarrage de l'app vaut « Plus tard »). Sans tâche : « Session terminée » avec « Relancer » / « Fermer ».
   - Chaque élément a son réglage.
+  - **Un clic sur un panneau** (mini-timer, question, changement de phase) affiche ToolBox (même caché dans la zone de notification ou réduit), au premier plan, sur la page du Timer. Les boutons gardent leur action ; un glisser n'ouvre rien (v0.55.2).
 - **Historique** : date, session, tâche, travail fait (et prévu si arrêtée), terminée ou arrêtée, réponse à « Tâche terminée ? » ; **temps passé par tâche** (aussi sur la tâche dans la To-do).
 - **Accueil** : la session en cours (phase, temps restant), sinon des boutons de lancement rapide (15, 25, 45 min et les deux premiers préréglages).
 
