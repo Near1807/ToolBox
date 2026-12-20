@@ -28,6 +28,33 @@ function iconPath(): string {
     : path.join(__dirname, '..', '..', 'resources', 'build', 'icon.png');
 }
 
+const windowListeners = new Set<(open: boolean) => void>();
+let lastOpen: boolean | null = null;
+
+/**
+ * v0.55.2: the main window is open — shown, or minimised in the taskbar.
+ * Hidden in the notification area, or not shown yet (started with Windows):
+ * closed. (A minimised window stays « visible » for Windows.)
+ */
+export function mainWindowOpen(): boolean {
+  if (!window || window.isDestroyed()) return false;
+  return window.isVisible() || window.isMinimized();
+}
+
+/** v0.55.2: listens to the changes of `mainWindowOpen`; returns the unsubscribe. */
+export function onMainWindowChange(listener: (open: boolean) => void): () => void {
+  windowListeners.add(listener);
+  return () => windowListeners.delete(listener);
+}
+
+/** Tells the listeners when the state really changed. */
+function windowChanged(): void {
+  const open = mainWindowOpen();
+  if (open === lastOpen) return;
+  lastOpen = open;
+  for (const listener of windowListeners) listener(open);
+}
+
 /** Shows the window (from the tray, a notification…) and opens a UI route if given. */
 export function showWindow(target?: string): void {
   if (!window || window.isDestroyed()) return;
@@ -89,6 +116,9 @@ function confirmBusy(main: BrowserWindow): boolean {
 export function attachDesktop(main: BrowserWindow, busyJobs: () => string[] = () => []): void {
   window = main;
   busyList = busyJobs;
+  lastOpen = mainWindowOpen();
+  for (const name of ['show', 'hide', 'minimize', 'restore', 'closed'] as const)
+    main.on(name as 'show', () => windowChanged());
   app.on('before-quit', () => {
     quitting = true;
   });

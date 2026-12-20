@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { JobInfo, OutputRecord } from './core';
+import { closesPanel, opensToolBox, PANEL_CONTROLS, startLifetime } from './floating';
 import { Icon } from './icons';
 import type { ModuleManifest } from './manifest';
 
@@ -149,6 +150,8 @@ declare global {
         onKeyboard?: (listener: (has: boolean) => void) => () => void;
         onPrefs: (listener: (prefs: { locked: boolean }) => void) => () => void;
         position: (value?: FloatingPosition) => Promise<FloatingPosition>;
+        /** v0.55.2: shows the main window, in front, on a UI route (a panel clicked). */
+        open?: (route: string) => void;
       };
     };
   }
@@ -195,6 +198,11 @@ export const FloatingProvider = FloatingContext.Provider;
  * it has buttons; `focus`: it has a text field that takes the keyboard (the
  * window is then focused, the application in use loses the keys until the
  * panel goes). Without either, the panel lets the clicks through.
+ *
+ * v0.55.2 rule: a panel that shows an error or waits always goes by itself
+ * (`lifetimeMs`) or can be closed (`onClose`: a cross, and Échap). A panel
+ * with a page (`openRoute`) opens ToolBox there when clicked (not on its
+ * buttons, not when dragged). MODULES.md §5.16.
  */
 export function FloatingPanel(props: {
   label: string;
@@ -208,17 +216,28 @@ export function FloatingPanel(props: {
   lifetimeMs?: number;
   /** What the panel shows (a new value shows it again for `lifetimeMs`). */
   contentKey?: string | number;
+  /** v0.55.2: closes the panel (a cross « Fermer » is shown, and Échap closes it). */
+  onClose?: () => void;
+  /**
+   * v0.55.2: the panel's page (« /m/timer »). A click on the panel — not on
+   * one of its buttons or fields, not a drag — shows ToolBox's main window
+   * (even hidden in the notification area or minimised), in front, on it.
+   */
+  openRoute?: string;
   className?: string;
   children: ReactNode;
 }) {
   const key = String(props.contentKey ?? '');
   const [expired, setExpired] = useState<string | null>(null);
   const { lifetimeMs } = props;
-  useEffect(() => {
-    if (!lifetimeMs) return;
-    const timer = setTimeout(() => setExpired(key), lifetimeMs);
-    return () => clearTimeout(timer);
-  }, [lifetimeMs, key]);
+  useEffect(
+    () =>
+      startLifetime(lifetimeMs, () => setExpired(key), {
+        set: (fn, ms) => setTimeout(fn, ms),
+        clear: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+      }),
+    [lifetimeMs, key],
+  );
   if (lifetimeMs && expired === key) return null;
   return <FloatingPanelBody {...props} />;
 }
@@ -227,23 +246,65 @@ function FloatingPanelBody(props: {
   label: string;
   interactive?: boolean;
   focus?: boolean;
+  onClose?: () => void;
+  openRoute?: string;
   className?: string;
   children: ReactNode;
 }) {
   const report = useContext(FloatingContext);
   const [id] = useState(() => ({}));
-  const interactive = props.interactive === true || props.focus === true;
+  const { onClose, openRoute } = props;
+  // A cross or a page to open: the window takes the mouse over the panel.
+  const interactive =
+    props.interactive === true || props.focus === true || Boolean(onClose || openRoute);
   const focus = props.focus === true;
   useEffect(() => {
     report?.(id, { interactive, focus });
     return () => report?.(id, null);
   }, [report, id, interactive, focus]);
+  useEffect(() => {
+    if (!onClose) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!closesPanel(event.key)) return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  const [down, setDown] = useState<{ x: number; y: number } | null>(null);
   return (
     <section
-      className={`floating-panel${props.className ? ` ${props.className}` : ''}`}
+      className={`floating-panel${openRoute ? ' floating-panel--opens' : ''}${props.className ? ` ${props.className}` : ''}`}
       aria-label={props.label}
+      title={openRoute ? 'Ouvrir dans ToolBox' : undefined}
+      onPointerDown={(e) => setDown({ x: e.clientX, y: e.clientY })}
+      onClick={(e) => {
+        const target = e.target instanceof Element ? e.target : null;
+        const moved = down ? Math.hypot(e.clientX - down.x, e.clientY - down.y) : 0;
+        setDown(null);
+        if (
+          opensToolBox({
+            route: openRoute,
+            onControl: Boolean(target?.closest(PANEL_CONTROLS)),
+            movedPx: moved,
+          })
+        )
+          window.toolbox?.overlay?.open?.(openRoute!);
+      }}
     >
       {props.children}
+      {onClose && (
+        <button
+          type="button"
+          className="floating-panel__close"
+          aria-label="Fermer"
+          title="Fermer (Échap)"
+          onClick={onClose}
+        >
+          <Icon name="close" size={14} />
+        </button>
+      )}
     </section>
   );
 }

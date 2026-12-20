@@ -714,6 +714,17 @@ export class Hub {
           this.host.showWindow(route);
         },
         setOverlay: (visible) => this.setOverlay(id, visible),
+        windowOpen: () => this.host.mainWindowOpen?.() ?? true,
+        onWindowChange: (listener) => {
+          const off = this.host.onMainWindowChange?.((open) => {
+            try {
+              listener(open);
+            } catch (error) {
+              logger.error('Changement de la fenêtre principale : erreur du module', error);
+            }
+          });
+          if (off) disposers.push(off);
+        },
       },
       images: { normalise: normaliseImage },
       binaries: {

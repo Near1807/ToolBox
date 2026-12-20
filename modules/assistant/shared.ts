@@ -116,6 +116,8 @@ export interface StatusDto {
     mode: 'single' | 'double';
     doubleMs: number;
     speak: boolean;
+    /** v0.55.2: the bar key listened to only while the main window is open. */
+    onlyWhenOpen: boolean;
     /** Same key as the microphone: how the gestures are told apart. */
     conflict: { warning: boolean; text: string } | null;
   };

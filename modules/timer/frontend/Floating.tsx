@@ -14,6 +14,8 @@ const UNDO_MS = 8_000;
 
 export function Overlay() {
   const module = useModule();
+  /** v0.55.2: a click on a panel (not on its buttons) opens the Timer page in ToolBox. */
+  const page = `/m/${module.id}`;
   const [toast, setToast] = useState<(ToastEvent & { at: number }) | null>(null);
   const live = useLiveSession(undefined, (event) => setToast({ ...event, at: Date.now() }));
   useEffect(() => {
@@ -55,7 +57,7 @@ export function Overlay() {
   return (
     <>
       {undo && (
-        <FloatingPanel label="Timer : annuler" interactive>
+        <FloatingPanel label="Timer : annuler" interactive openRoute={page}>
           <div className="tm-float tm-float--undo" role="status">
             <p className="tm-float__question">
               Cochée : <strong>{undo.title}</strong>
@@ -81,7 +83,7 @@ export function Overlay() {
         </FloatingPanel>
       )}
       {toast && !(undo && toast.tone === 'done') && (
-        <FloatingPanel label="Timer : changement">
+        <FloatingPanel label="Timer : changement" openRoute={page}>
           <div
             className={`tm-hud tm-hud--${toast.tone === 'work' ? 'work' : toast.tone === 'break' ? 'break' : 'end'}`}
             role="status"
@@ -92,7 +94,7 @@ export function Overlay() {
         </FloatingPanel>
       )}
       {ended && floating.question && (
-        <FloatingPanel label="Timer : session terminée" interactive>
+        <FloatingPanel label="Timer : session terminée" interactive openRoute={page}>
           <div className="tm-float" role="dialog" aria-label="Session terminée">
             {session.taskId !== null && data.data?.todo !== false ? (
               <>
@@ -146,7 +148,7 @@ export function Overlay() {
         </FloatingPanel>
       )}
       {!session && followUp && floating.question && (
-        <FloatingPanel label="Timer : relancer" interactive>
+        <FloatingPanel label="Timer : relancer" interactive openRoute={page}>
           <div className="tm-float" role="dialog" aria-label="Relancer une session">
             <p className="tm-float__question">
               Pas encore terminée : <strong>{followUp.taskTitle}</strong>
@@ -169,7 +171,7 @@ export function Overlay() {
         </FloatingPanel>
       )}
       {session && state && !ended && floating.timer && (
-        <FloatingPanel label="Timer">
+        <FloatingPanel label="Timer" openRoute={page}>
           <div
             className={`tm-hud tm-hud--${state.phase?.kind === 'work' ? 'work' : 'break'}`}
             role="status"

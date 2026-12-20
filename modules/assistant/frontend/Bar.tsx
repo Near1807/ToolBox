@@ -2,13 +2,13 @@
 // (ToolBox stays hidden): Entrée sends, Échap closes. Same path as the voice
 // without the transcription; the answer is shown here (« Tâche ajoutée : … »
 // with « Annuler »), a confirmation or a « Tu voulais dire … ? » is answered
-// here. It closes by itself a few seconds after a finished answer.
+// here. It closes by itself a few seconds after a finished answer, and never
+// stays without an answer running: without the keyboard it closes after a
+// moment, and it has a cross (bar-life.ts, v0.55.2).
 import { useEffect, useRef, useState } from 'react';
 import { Button, errorMessage, FloatingPanel, useModule } from '@hub/sdk/frontend';
 import type { TurnDto } from '../shared';
-
-/** A finished answer stays this long before the bar closes by itself. */
-const CLOSE_AFTER_MS = 6_000;
+import { ANSWER_TIMEOUT_MS, barCloseDelay } from './bar-life';
 
 export function CommandBar(props: { turn: TurnDto | null; onTurn: (turn: TurnDto) => void }) {
   const module = useModule();
@@ -17,15 +17,23 @@ export function CommandBar(props: { turn: TurnDto | null; onTurn: (turn: TurnDto
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const turn = props.turn;
-  const close = () => void module.api.post('/bar/close').catch(() => {});
+  // Gone at once on screen, whether the backend answers or not (a request
+  // that never comes back can no longer leave the bar on screen).
+  const [gone, setGone] = useState(false);
+  const close = () => {
+    setGone(true);
+    void module.api.post('/bar/close').catch(() => {});
+  };
 
   // Whether the keys come here. The window gets the keyboard a moment after
   // it shows (focus the field then); if the system kept it on the application
   // in front, the bar says so and asks for a click (electron/overlay-focus.ts).
   const [keys, setKeys] = useState<boolean | null>(null);
+  const [hadKeys, setHadKeys] = useState(false);
   useEffect(() => {
     const focus = () => {
       setKeys(true);
+      setHadKeys(true);
       input.current?.focus();
     };
     const blur = () => setKeys(false);
@@ -42,20 +50,35 @@ export function CommandBar(props: { turn: TurnDto | null; onTurn: (turn: TurnDto
       clearTimeout(check);
     };
   }, []);
-  // A finished answer (nothing to confirm): the bar closes by itself, unless typing again.
-  const finished = Boolean(turn && !busy && !turn.pending && text === '');
+  // Closes by itself: after a finished answer or an error, or without the
+  // keyboard; never while an answer runs or a question waits.
+  const delay = barCloseDelay({
+    keys,
+    hadKeys,
+    busy,
+    pending: Boolean(turn?.pending),
+    typing: text !== '',
+    answered: Boolean(turn),
+    error: Boolean(error),
+  });
   useEffect(() => {
-    if (!finished) return;
-    const id = setTimeout(close, CLOSE_AFTER_MS);
+    if (delay === null) return;
+    const id = setTimeout(close, delay);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finished, turn?.id]);
+  }, [delay, turn?.id, error]);
 
   const run = async (request: () => Promise<{ turn: TurnDto | null }>) => {
     setBusy(true);
     setError(null);
     try {
-      const result = await request();
+      // An answer that never comes: an error after a while, so the bar can go.
+      const result = await Promise.race([
+        request(),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Pas de réponse : réessaie.')), ANSWER_TIMEOUT_MS),
+        ),
+      ]);
       if (result.turn) props.onTurn(result.turn);
     } catch (err) {
       setError(errorMessage(err));
@@ -84,12 +107,14 @@ export function CommandBar(props: { turn: TurnDto | null; onTurn: (turn: TurnDto
       )
       .catch((err: unknown) => setError(errorMessage(err)));
 
+  if (gone) return null;
   return (
-    <FloatingPanel label="Barre de commande de l’assistant" focus>
+    <FloatingPanel label="Barre de commande de l’assistant" focus onClose={close}>
       <div className={`as-bar${keys === false ? ' as-bar--no-keys' : ''}`}>
         {keys === false && (
           <p className="as-bar__line as-bar__hint" role="status">
-            Clique dans le champ pour écrire : le clavier est resté sur l’autre application.
+            Clique dans le champ pour écrire : le clavier est resté sur l’autre application. Sans
+            clic, la barre se ferme d’elle-même.
           </p>
         )}
         <input
@@ -104,10 +129,8 @@ export function CommandBar(props: { turn: TurnDto | null; onTurn: (turn: TurnDto
             if (e.key === 'Enter') {
               e.preventDefault();
               send();
-            } else if (e.key === 'Escape') {
-              e.preventDefault();
-              close();
             }
+            // Échap: the panel's own key (FloatingPanel onClose).
           }}
         />
         {busy && <p className="as-bar__line muted">…</p>}

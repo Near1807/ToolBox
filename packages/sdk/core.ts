@@ -1264,6 +1264,15 @@ export interface ModuleUi {
    * module's `Overlay` component (always on top, shared by all modules: MODULES.md §5.16).
    */
   setOverlay(visible: boolean): void;
+  /**
+   * v0.55.2: whether ToolBox's main window is open (shown or minimised in the
+   * taskbar; hidden in the notification area = false). Always true on the
+   * phone (its code runs only while the app is in front) and outside the
+   * desktop app.
+   */
+  windowOpen(): boolean;
+  /** v0.55.2: called when `windowOpen()` changes (never on the phone); removed with the module. */
+  onWindowChange(listener: (open: boolean) => void): void;
 }
 
 export interface ModuleLogger {

@@ -434,7 +434,20 @@ export function Setup(props: { status: StatusDto; reload: () => void }) {
                   Désactiver
                 </Button>
               )}
+              <label className="as-inline">
+                <input
+                  type="checkbox"
+                  checked={status.bar.onlyWhenOpen}
+                  onChange={(e) => void choose({ barOnlyWhenOpen: e.target.checked })}
+                />{' '}
+                Seulement quand la fenêtre de ToolBox est ouverte
+              </label>
             </div>
+            <p className="small muted">
+              {status.bar.onlyWhenOpen
+                ? 'ToolBox caché dans la zone de notification : la touche reste à tes autres applications, aucune barre.'
+                : 'La barre s’ouvre aussi quand ToolBox est caché dans la zone de notification.'}
+            </p>
             <div className="as-row">
               <label className="as-inline">
                 <input

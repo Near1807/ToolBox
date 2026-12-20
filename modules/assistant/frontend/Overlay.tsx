@@ -15,6 +15,8 @@ const LABELS: Record<StateEvent['state'], string> = {
   speaking: 'Je réponds',
 };
 
+/** A waiting state (transcribing, thinking, speaking) never stays longer than this. */
+const WAITING_MS = 120_000;
 /** The last answer stays this long in the floating window. */
 const ANSWER_MS = 6_000;
 
@@ -24,12 +26,16 @@ export function Overlay() {
   const [state, setState] = useState<StateEvent | null>(null);
   const [bar, setBar] = useState(false);
   const [barTurn, setBarTurn] = useState<TurnDto | null>(null);
+  /** Each opening is a new bar (one closed on screen without the backend's answer comes back). */
+  const [barSeq, setBarSeq] = useState(0);
   useEffect(
     () =>
       openEventStream(url, {
         state: (data) => setState(data as StateEvent),
         bar: (data) => {
-          setBar((data as BarEvent).open);
+          const open = (data as BarEvent).open;
+          setBar(open);
+          if (open) setBarSeq((n) => n + 1);
           setBarTurn(null);
         },
         // Updates of the bar's own turn (answer, undo).
@@ -41,17 +47,20 @@ export function Overlay() {
     [url],
   );
   // The bar shows its own answer: no indicator next to it.
-  if (bar) return <CommandBar turn={barTurn} onTurn={setBarTurn} />;
+  if (bar) return <CommandBar key={barSeq} turn={barTurn} onTurn={setBarTurn} />;
   if (!state) return null;
   const idle = state.state === 'idle';
   if (idle && !state.text) return null;
   // Listening / thinking / speaking stays; the last answer goes after a few
   // seconds (a question waits), so that it never sits above the mini-timer.
   const question = idle && /\?\s*$/.test(state.text ?? '');
+  // Transcribing / thinking / speaking that never ends (an engine stuck): gone after a while.
+  const waiting = !idle && state.state !== 'listening';
   return (
     <FloatingPanel
       label="Assistant"
-      lifetimeMs={idle && !question ? ANSWER_MS : undefined}
+      openRoute={`/m/${module.id}`}
+      lifetimeMs={idle && !question ? ANSWER_MS : waiting ? WAITING_MS : undefined}
       contentKey={`${state.state}|${state.text ?? ''}`}
     >
       <div

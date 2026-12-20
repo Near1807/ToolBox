@@ -428,6 +428,14 @@ export default defineBackendModule({
     const micKey = () => parseKey(setting<string>('pushToTalkKey'));
     const barKey = () => parseKey(setting<string>('barKey'));
     const barMode = (): BarMode => (setting<string>('barMode') === 'single' ? 'single' : 'double');
+    /** v0.55.2: « Seulement quand la fenêtre de ToolBox est ouverte » (on by default, Thomas's choice). */
+    const barOnlyWhenOpen = () => setting<boolean>('barOnlyWhenOpen') !== false;
+    /**
+     * Whether the bar key is listened to now: always with the option off;
+     * with it on, only while the main window is shown or minimised (hidden in
+     * the notification area: the key is left to the other applications).
+     */
+    const barListened = () => !barOnlyWhenOpen() || ctx.ui.windowOpen();
     const bindKey = () => {
       for (const g of gestures) g.dispose();
       gestures = [];
@@ -449,7 +457,10 @@ export default defineBackendModule({
           setState('idle', null);
         },
         listening: () => state === 'listening' && toggleMode,
-        openBar: () => setBar(true),
+        // Checked again at the press: the window may have just been hidden.
+        openBar: () => {
+          if (barListened()) setBar(true);
+        },
       };
       const options = {
         holdMs: HOLD_MS,
@@ -460,7 +471,9 @@ export default defineBackendModule({
         clearTimer: (t: unknown) => clearTimeout(t as ReturnType<typeof setTimeout>),
       };
       const mic = micKey();
-      const bar = barKey();
+      // The window closed (option on): the bar key is not bound at all, so the
+      // hook does not even look at it (and stops when nothing else listens).
+      const bar = barListened() ? barKey() : null;
       const shared = sameKey(mic, bar);
       const bind = (key: HotkeySpec | null, role: KeyRole, name: string) => {
         if (!key) return ctx.hotkeys.hold(null, { onPress() {}, onRelease() {} }, name);
@@ -479,8 +492,14 @@ export default defineBackendModule({
       bind(shared ? null : bar, 'bar', 'bar');
     };
     bindKey();
+    // The main window shown, minimised or hidden in the tray: the bar key bound or not
+    // (only when it changes something: the microphone key stays as it is otherwise).
+    ctx.ui.onWindowChange(() => {
+      if (barKey() && barOnlyWhenOpen()) bindKey();
+    });
     ctx.settings.onChange((key) => {
-      if (['pushToTalkKey', 'barKey', 'barMode', 'barDoubleMs'].includes(key)) bindKey();
+      if (['pushToTalkKey', 'barKey', 'barMode', 'barDoubleMs', 'barOnlyWhenOpen'].includes(key))
+        bindKey();
       if (key === 'model') capabilities.clear();
       // The AI switched on: the model is loaded now, not at the first question.
       if ((key === 'ai' || key === 'systemPrompt') && aiOn()) void warmModel();
@@ -780,6 +799,7 @@ export default defineBackendModule({
           mode: barMode(),
           doubleMs: setting<number>('barDoubleMs') ?? 400,
           speak: setting<boolean>('speakTyped') === true,
+          onlyWhenOpen: barOnlyWhenOpen(),
           conflict: conflictOf(sameKey(micKey(), barKey()), barMode()),
         },
         settings: {
@@ -1028,6 +1048,8 @@ export default defineBackendModule({
           Math.round(Math.min(1000, Math.max(150, body.barDoubleMs))),
         );
       if (typeof body.speakTyped === 'boolean') ctx.settings.set('speakTyped', body.speakTyped);
+      if (typeof body.barOnlyWhenOpen === 'boolean')
+        ctx.settings.set('barOnlyWhenOpen', body.barOnlyWhenOpen);
       return status();
     });
 
