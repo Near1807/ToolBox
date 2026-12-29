@@ -50,3 +50,21 @@ export interface TimerLaunchProps {
   /** Smaller button (in a block). */
   compact?: boolean;
 }
+
+/**
+ * v0.56.0: payload of the event « timer:session.ended » (docs/MODULES.md
+ * §5.7), emitted when a session ends (every phase ran) or is stopped
+ * (« Arrêter », or by a synchronisation). Compatible addition: nothing else
+ * changes for the modules that do not listen.
+ */
+export interface SessionEndedEvent {
+  sessionId: string;
+  /** What it was started for in another module (« repartition:<id>:<poste> »), or null. */
+  subject: string | null;
+  /** Seconds of WORK done (breaks not counted). */
+  workSeconds: number;
+  /** true: every phase ran; false: stopped early. */
+  completed: boolean;
+  /** When it ended (ISO): the real end, also for a session that ended while the app was closed. */
+  endedAt: string;
+}

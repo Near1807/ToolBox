@@ -504,6 +504,19 @@ export interface ModuleFiles {
    * save that failed). A deletion the user asked for goes through trash().
    */
   removeFile(path: string): void;
+  /**
+   * v0.56.0, PC: names of the files (not folders) directly in a folder of
+   * dataDir, sorted; [] when the folder does not exist. Refuses any other path.
+   */
+  list(folder: string): string[];
+  /**
+   * v0.56.0, PC: renames (moves) a file inside dataDir, its new folder
+   * created first. With `replace`, an existing target is replaced in one
+   * step (a file written under a temporary name, then put in place: never
+   * half written); without it, an existing target is refused. Refuses any
+   * path outside dataDir.
+   */
+  rename(from: string, to: string, options?: { replace?: boolean }): void;
   /** Read-only files shipped with the module: modules/<id>/assets/ (fonts, images…). */
   readonly assetsDir: string;
   /** Path inside assetsDir; throws if it escapes the folder. */

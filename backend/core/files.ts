@@ -1,4 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import type { ModuleFiles } from '../../packages/sdk/backend';
 import { isRunnable, mountsDisk } from '../../packages/sdk/core';
@@ -87,6 +96,24 @@ export function createModuleFiles(options: {
     },
     removeFile: (target) => {
       unlinkSync(safeJoin(dataDir, path.relative(dataDir, path.resolve(target))));
+    },
+    list: (folder) => {
+      const inside = safeJoin(dataDir, path.relative(dataDir, path.resolve(folder)));
+      if (!existsSync(inside)) return [];
+      return readdirSync(inside, { withFileTypes: true })
+        .filter((e) => e.isFile())
+        .map((e) => e.name)
+        .sort();
+    },
+    rename: (from, to, renameOptions) => {
+      const source = safeJoin(dataDir, path.relative(dataDir, path.resolve(from)));
+      const target = safeJoin(dataDir, path.relative(dataDir, path.resolve(to)));
+      if (source === path.resolve(dataDir) || target === path.resolve(dataDir))
+        throw new Error('Refus : le dossier du module lui-même');
+      if (!renameOptions?.replace && existsSync(target))
+        throw new Error(`Refus : « ${path.basename(target)} » existe déjà`);
+      mkdirSync(path.dirname(target), { recursive: true });
+      renameSync(source, target);
     },
     open: async (target) => {
       // Never run a program, a script, a shortcut or mount a disk image.
