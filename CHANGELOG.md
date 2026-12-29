@@ -4,6 +4,23 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.56.0] — 2026-12-29
+
+**Nouveau module « Répartition »** (Outils, Expérimental, PC) : répartir un temps limité entre des postes, cocher des unités jour après jour, recalcul. Relié au Timer, à l'Agenda et à l'Assistant (tous facultatifs). ADR 0079.
+
+### Ajouté
+
+- **Répartition** : plusieurs répartitions indépendantes (un fichier JSON chacune, écriture sûre), créées à la main (aperçu du calcul de départ), par **import JSON** ou en rouvrant un fichier complet ; aujourd'hui (proposition et unités à cocher en un clic, « Annuler »), état global et alertes, budgets, jours à venir, historique ; rattrapage **recalcul** ou **expansion** (plafond facultatif, « ça ne rentre plus » avec deux choix, rien d'appliqué seul) ; poste terminé ; correction d'un jour passé ; dupliquer, renommer, archiver, supprimer (récupérable), exporter.
+- **Format d'import documenté** : `docs/formats/repartition.md`, schéma JSON `repartition.schema.json`, deux exemples ; dans l'app, « Copier le format d'import » et « Voir le format ».
+- **Timer** : « Lancer un timer » depuis un poste (sujet `repartition:<id>:<poste>`) ; nouvel événement `timer:session.ended` ; à la fin, les unités se cochent (réglage allumé par défaut), notifiées et annulables.
+- **Agenda** : catégorie « Optimisation » (lecture seule), les postes de chaque jour.
+- **Assistant** : « qu'est-ce que je dois faire aujourd'hui », « où j'en suis » ; « coche une unité de … » derrière un droit désactivé par défaut.
+- Socle : `ctx.files.list` et `ctx.files.rename` (PC, dans le dossier de données du module).
+
+### Corrigé
+
+- Agenda : les événements « sur la journée » de jours différents ne se placent plus en escalier dans la rangée « Journée ».
+
 ## [0.55.2] — 2026-12-20
 
 **Barre de commande et fenêtre flottante.**

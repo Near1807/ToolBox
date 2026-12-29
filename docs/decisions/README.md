@@ -97,3 +97,4 @@ Modèle :
 | 0076 | [« Sauvegarde » remplace « Fichiers »](0076-sauvegarde-remplace-fichiers.md)                                                                                     |
 | 0077 | [ToolBox ne supprime plus rien sur YouTube](0077-plus-aucune-suppression-sur-youtube.md)                                                                         |
 | 0078 | [État de la fenêtre principale dans le HostAdapter ; barre écrite seulement fenêtre ouverte](0078-etat-fenetre-principale.md)                                    |
+| 0079 | [Module « Répartition » : fichiers JSON, format d'import v1, recalcul et expansion, liens Timer / Agenda / Assistant](0079-repartition.md)                       |
