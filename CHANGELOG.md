@@ -4,6 +4,21 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.56.1] — 2026-12-30
+
+**Répartition : vue du total, « +1 », rythme global** (maquette `docs/maquettes/repartition-v0.56.1.html`, ADR 0079 § v0.56.1).
+
+### Modifié
+
+- **Page d'une répartition** refaite : en haut « Aujourd'hui » (unités faites sur la capacité du jour, barre en segments de la couleur de chaque coche) et « Sur toute la répartition » (fait / total, jauge du rythme nécessaire, verte ou orange) ; une carte par poste avec **toutes ses unités** (un clic sur la grille coche la suivante), plus de « proposé aujourd'hui » ni de rythme par cours ; sections du bas repliables (état retenu).
+- **Agenda** (« Optimisation ») : jours passés, ce qui a été coché par poste ; jours à venir, une seule ligne « Répartition : N unités ».
+
+### Ajouté
+
+- **« +1 » / « −1 »** : ajouter (ou retirer) une unité de travail à un poste, même règle qu'une durée donnée (recalcul : prise sur les autres postes à poids ; expansion : temps ajouté aux jours suivants, plafond respecté). Dans l'historique.
+- **Couleur par poste** : 8 teintes du thème, un clic sur la pastille pour changer.
+- **« ▶ »** par poste : Timer d'une unité en un clic, clic droit pour 2, 3 ou 4 (prop `play` de `timer.launch`).
+
 ## [0.56.0] — 2026-12-29
 
 **Nouveau module « Répartition »** (Outils, Expérimental, PC) : répartir un temps limité entre des postes, cocher des unités jour après jour, recalcul. Relié au Timer, à l'Agenda et à l'Assistant (tous facultatifs). ADR 0079.
