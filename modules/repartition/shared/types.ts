@@ -60,6 +60,16 @@ export interface Finished {
   le: string;
 }
 
+/**
+ * v0.56.1: one click on « +1 » (unites 1) or « −1 » (unites -1): work added to
+ * a post. A post's added units = the sum of its entries (never below 0).
+ */
+export interface Added {
+  poste: string;
+  unites: number;
+  le: string;
+}
+
 /** A closed day: what was proposed (frozen when it closed) and its capacity. */
 export interface ClosedDay {
   date: string;
@@ -104,6 +114,8 @@ export type HistoryEntry =
     }
   | { type: 'correction'; le: string; date: string; poste: string; unites: number }
   | { type: 'termine'; le: string; poste: string; annule?: string }
+  /** v0.56.1: « +1 » (unites > 0) or « −1 » (unites < 0) on a post. */
+  | { type: 'ajout'; le: string; poste: string; unites: number }
   | { type: 'modification'; le: string; texte: string };
 
 /** Switches of one répartition. */
@@ -123,6 +135,14 @@ export interface Tracking {
   /** The last day closed (its proposal frozen), or null. */
   cloture: string | null;
   reglages: TrackingSettings;
+  /** v0.56.1: units added with « +1 » / « −1 ». Absent in a v0.56.0 file: read as []. */
+  ajouts: Added[];
+  /**
+   * v0.56.1: post id → colour index 0–7 (the theme's `--series-1…8`). A post
+   * without one gets the next free index at display time; it is written only
+   * by the next save Thomas triggers. Absent in a v0.56.0 file: read as {}.
+   */
+  couleurs: Record<string, number>;
   archivee: boolean;
   cree: string;
   modifie: string;
@@ -147,8 +167,46 @@ export function emptyTracking(now: string): Tracking {
     historique: [],
     cloture: null,
     reglages: { ...DEFAULT_SETTINGS },
+    ajouts: [],
+    couleurs: {},
     archivee: false,
     cree: now,
     modifie: now,
   };
+}
+
+/** Number of colours a post can take (the theme's `--series-1` … `--series-8`). */
+export const COLOUR_COUNT = 8;
+
+/**
+ * v0.56.1: the colour index of every post: its own when it has one, else the
+ * next index in list order that no post uses yet (cycling when all 8 are
+ * taken). Pure: nothing is written.
+ */
+export function colourIndexes(
+  posts: Pick<Post, 'id'>[],
+  colours: Record<string, number>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  const used = new Set<number>();
+  for (const p of posts) {
+    const c = colours[p.id];
+    if (Number.isInteger(c) && c! >= 0 && c! < COLOUR_COUNT) {
+      out[p.id] = c!;
+      used.add(c!);
+    }
+  }
+  let next = 0;
+  for (const p of posts) {
+    if (out[p.id] !== undefined) continue;
+    let tries = 0;
+    while (used.has(next % COLOUR_COUNT) && tries < COLOUR_COUNT) {
+      next++;
+      tries++;
+    }
+    out[p.id] = next % COLOUR_COUNT;
+    used.add(next % COLOUR_COUNT);
+    next++;
+  }
+  return out;
 }

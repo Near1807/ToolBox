@@ -412,3 +412,10 @@
   color: var(--accent);
   cursor: pointer;
 }
+
+/* v0.56.1: « ▶ » alone (prop `play`), in a row of small buttons. */
+.tm-launch--play {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

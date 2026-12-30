@@ -5,3 +5,5 @@ package-lock.json
 CHANGELOG.md
 mobile/app/android/
 mobile/app/package-lock.json
+# Mockups kept exactly as Thomas validated them.
+docs/maquettes/

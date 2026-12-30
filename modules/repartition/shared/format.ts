@@ -322,6 +322,8 @@ function readTracking(
     'historique',
     'cloture',
     'reglages',
+    'ajouts',
+    'couleurs',
     'archivee',
     'cree',
     'modifie',
@@ -374,7 +376,33 @@ function readTracking(
   if (typeof v.archivee !== 'boolean') err('suivi.archivee', 'un booléen');
   if (typeof v.cree !== 'string') err('suivi.cree', 'une date ISO');
   if (typeof v.modifie !== 'string') err('suivi.modifie', 'une date ISO');
-  return v as unknown as Tracking;
+  // v0.56.1: « ajouts » and « couleurs », absent from a v0.56.0 file (read as empty).
+  if (v.ajouts !== undefined)
+    (Array.isArray(v.ajouts) ? v.ajouts : [null]).forEach((a, i) => {
+      if (
+        !isObject(a) ||
+        !postIds.has(a.poste) ||
+        !Number.isInteger(a.unites) ||
+        a.unites === 0 ||
+        typeof a.le !== 'string'
+      )
+        err(
+          `suivi.ajouts[${i}]`,
+          '{ "poste": id d’un poste, "unites": entier ≠ 0, "le": date ISO }',
+        );
+    });
+  if (v.couleurs !== undefined) {
+    if (!isObject(v.couleurs)) err('suivi.couleurs', 'un objet { id de poste: 0 à 7 }');
+    else
+      for (const [k, c] of Object.entries(v.couleurs))
+        if (!postIds.has(k) || !Number.isInteger(c) || (c as number) < 0 || (c as number) > 7)
+          err(`suivi.couleurs.${k}`, 'l’id d’un poste et un entier de 0 à 7');
+  }
+  return {
+    ...(v as unknown as Tracking),
+    ajouts: (v.ajouts as Tracking['ajouts'] | undefined) ?? [],
+    couleurs: (v.couleurs as Tracking['couleurs'] | undefined) ?? {},
+  };
 }
 
 /** The input format alone (« Exporter la définition »), in the documented order. */

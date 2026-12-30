@@ -20,12 +20,14 @@ import {
   outlook,
   periodDays,
   planView,
-  proposals,
+  removeAddedProblem,
   startPlan,
   unitsLabel,
 } from '../shared/engine';
 import { definitionJson, fileJson, readRepartition, readText } from '../shared/format';
 import {
+  colourIndexes,
+  COLOUR_COUNT,
   emptyTracking,
   type Check,
   type CheckSource,
@@ -66,6 +68,14 @@ export default defineBackendModule({
     const save = (file: RepartitionFile) => {
       file.suivi.modifie = now();
       store.write(file);
+    };
+    /**
+     * A save Thomas triggered (a click): the colours missing are written too
+     * (until then they were only assigned for display, v0.56.1).
+     */
+    const saveByClick = (file: RepartitionFile) => {
+      file.suivi.couleurs = colourIndexes(file.postes, file.suivi.couleurs);
+      save(file);
     };
     /** One répartition, with the days passed closed (« à l'ouverture de la répartition »). */
     const load = (id: string, close = true): RepartitionFile => {
@@ -111,6 +121,8 @@ export default defineBackendModule({
       start: startPlan(file),
       timer: Boolean(ctx.services.optional('timer')),
       subjects: Object.fromEntries(file.postes.map((p) => [p.id, subjectOf(file.id, p.id)])),
+      /** v0.56.1: the colour index of each post (missing ones assigned for display only). */
+      couleurs: colourIndexes(file.postes, file.suivi.couleurs),
     });
     /** Closes the days passed of every répartition (start, midnight). */
     const closeAll = () => {
@@ -264,7 +276,7 @@ export default defineBackendModule({
       file.suivi.jours = file.suivi.jours.filter((j) => j.date >= next.debut && j.date <= next.fin);
       if (file.suivi.cloture && file.suivi.cloture > next.fin) file.suivi.cloture = next.fin;
       history(file, { type: 'modification', le: now(), texte: 'Définition modifiée' });
-      save(file);
+      saveByClick(file);
       return { ...dto(file), avertissements: result.avertissements };
     });
 
@@ -277,7 +289,7 @@ export default defineBackendModule({
       const [check] = addChecks(file, post.id, date, 1, 'clic');
       if (date < localToday())
         history(file, { type: 'correction', le: now(), date, poste: post.id, unites: 1 });
-      save(file);
+      saveByClick(file);
       return { checkId: check!.id, ...dto(file) };
     });
 
@@ -295,7 +307,7 @@ export default defineBackendModule({
       file.suivi.coches = file.suivi.coches.filter((c) => c.id !== removed.id);
       if (date < localToday())
         history(file, { type: 'correction', le: now(), date, poste: post.id, unites: -1 });
-      save(file);
+      saveByClick(file);
       return { removed: removed.id, ...dto(file) };
     });
 
@@ -315,7 +327,47 @@ export default defineBackendModule({
             ? { type: 'termine', le: now(), poste: post.id }
             : { type: 'modification', le: now(), texte: `« ${post.nom} » n’est plus terminé` },
         );
-      save(file);
+      saveByClick(file);
+      return dto(file);
+    });
+
+    /**
+     * v0.56.1: « +1 » (unites 1) adds a unit of work to a post; « −1 » (unites
+     * -1) takes one added unit back: refused without added units, or below
+     * what is done. Both noted in the history.
+     */
+    ctx.routes.post('/r/:id/ajout', (request) => {
+      const file = load(idOf(request.params));
+      const body = requestBody(request);
+      const post = postOf(file, body.poste);
+      if (body.unites !== 1 && body.unites !== -1) throw new HttpError(400, 'unites : 1 ou -1');
+      if (body.unites === -1) {
+        const problem = removeAddedProblem(file, file.suivi, post.id, localToday());
+        if (problem) throw new HttpError(409, problem);
+      }
+      const le = now();
+      file.suivi.ajouts = [
+        ...(file.suivi.ajouts ?? []),
+        { poste: post.id, unites: body.unites, le },
+      ];
+      history(file, { type: 'ajout', le, poste: post.id, unites: body.unites });
+      saveByClick(file);
+      return dto(file);
+    });
+
+    /** v0.56.1: the colour of a post (an index 0–7 of the theme's series). */
+    ctx.routes.put('/r/:id/couleur', (request) => {
+      const file = load(idOf(request.params));
+      const body = requestBody(request);
+      const post = postOf(file, body.poste);
+      const index = body.couleur;
+      if (!Number.isInteger(index) || (index as number) < 0 || (index as number) >= COLOUR_COUNT)
+        throw new HttpError(400, `couleur : un entier de 0 à ${COLOUR_COUNT - 1}`);
+      file.suivi.couleurs = {
+        ...colourIndexes(file.postes, file.suivi.couleurs),
+        [post.id]: index as number,
+      };
+      saveByClick(file);
       return dto(file);
     });
 
@@ -342,7 +394,7 @@ export default defineBackendModule({
         file.suivi.archivee = body.archivee;
       }
       for (const texte of changes) history(file, { type: 'modification', le: now(), texte });
-      save(file);
+      saveByClick(file);
       return dto(file);
     });
 
@@ -390,7 +442,7 @@ export default defineBackendModule({
       const ids = new Set(entry.coches);
       file.suivi.coches = file.suivi.coches.filter((c) => !ids.has(c.id));
       entry.annule = now();
-      save(file);
+      saveByClick(file);
       return dto(file);
     });
 
@@ -469,30 +521,42 @@ export default defineBackendModule({
       events: (from, to) => {
         const events: CalendarEvent[] = [];
         const today = localToday();
-        for (const file of store.all().items) {
-          if (file.suivi.archivee || !file.suivi.reglages.agenda) continue;
+        const shown = store.all().items.filter((f) => !f.suivi.archivee && f.suivi.reglages.agenda);
+        const running = shown.filter((f) => f.fin >= from && f.debut <= to).length;
+        for (const file of shown) {
           if (file.fin < from || file.debut > to) continue;
-          // Never written here: the days not closed yet are closed in memory only.
-          const tracking = closeDays(file, file.suivi, today, now()).tracking;
-          const view = outlook(file, tracking, today < file.debut ? file.debut : today);
-          const coming = proposals(file, view);
-          const frozen = new Map(tracking.jours.map((j) => [j.date, j.propose]));
+          // Never written here: nothing is closed, nothing is saved (read only).
+          const view = outlook(file, file.suivi, today < file.debut ? file.debut : today);
+          const label = running > 1 ? `Répartition « ${file.nom} »` : 'Répartition';
           for (const day of periodDays(file)) {
             if (day < from || day > to) continue;
-            const proposed = day < today ? (frozen.get(day) ?? {}) : (coming.get(day) ?? {});
-            for (const post of file.postes) {
-              const units = proposed[post.id] ?? 0;
-              const done = tracking.coches.filter(
-                (c) => c.poste === post.id && c.date === day,
-              ).length;
-              if (units === 0 && done === 0) continue;
+            if (day <= today) {
+              // Past days, today included: what was checked, post by post.
+              for (const post of file.postes) {
+                const done = file.suivi.coches.filter(
+                  (c) => c.poste === post.id && c.date === day,
+                ).length;
+                if (done === 0) continue;
+                events.push({
+                  id: `${file.id}:${day}:${post.id}`,
+                  title: `${post.nom} : ${unitsLabel(done, file.uniteMinutes)}`,
+                  start: day,
+                  durationMin: 0,
+                  open: `/m/repartition/r/${file.id}?jour=${day}`,
+                  status: 'fait',
+                });
+              }
+            } else {
+              // Days to come: one line, the day's time (Thomas chooses the posts on the day).
+              const units = view.capacities.get(day) ?? 0;
+              if (units === 0) continue;
               events.push({
-                id: `${file.id}:${day}:${post.id}`,
-                title: `${post.nom} : ${unitsLabel(units, file.uniteMinutes)}`,
+                id: `${file.id}:${day}`,
+                title: `${label} : ${unitsLabel(units, file.uniteMinutes)}`,
                 start: day,
                 durationMin: 0,
-                open: `/m/repartition/r/${file.id}?jour=${day}`,
-                status: `fait ${done}/${units}`,
+                open: `/m/repartition/r/${file.id}`,
+                status: 'à venir',
               });
             }
           }

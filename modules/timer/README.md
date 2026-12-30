@@ -22,7 +22,7 @@ Un timer pour se mettre au travail : **timer simple**, **sessions avec pauses** 
 
 ## Lancer depuis les autres modules (v0.36.0)
 
-Le Timer **prête** le composant `timer.launch` (ADR 0046, props `TimerLaunchProps` dans `contract.ts`) : le bouton « Lancer un timer » de la fiche d'une tâche (To-do, aussi dans l'Agenda) et du panneau d'un rendez-vous de l'Agenda.
+Le Timer **prête** le composant `timer.launch` (ADR 0046, props `TimerLaunchProps` dans `contract.ts`) : le bouton « Lancer un timer » de la fiche d'une tâche (To-do, aussi dans l'Agenda) et du panneau d'un rendez-vous de l'Agenda. Avec la prop `play` (v0.56.1), un seul bouton « ▶ » : un clic lance un timer simple de la durée du bloc, un clic droit propose d'autres durées (Répartition).
 
 - **Choix court** : « durée du bloc » (timer simple de la durée prévue), « pomodoro 25/5 » (4 cycles, les réglages par défaut du Timer), ou un préréglage.
 - **Lien** :

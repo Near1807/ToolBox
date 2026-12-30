@@ -49,6 +49,12 @@ export interface TimerLaunchProps {
   onStarted?: () => void;
   /** Smaller button (in a block). */
   compact?: boolean;
+  /**
+   * v0.56.1, optional: a single « ▶ » button instead of « Lancer un timer »:
+   * a click starts a simple timer of `blockMin` at once; a right click (or
+   * the Menu key) offers these other lengths. `label` is its aria-label.
+   */
+  play?: { label: string; others: { label: string; blockMin: number }[] };
 }
 
 /**

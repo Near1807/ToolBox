@@ -40,14 +40,17 @@ interface Dto {
     postes: {
       id: string;
       budget: number;
+      ajoute: number;
       fait: number;
       proposeAujourdhui: number;
       faitAujourdhui: number;
     }[];
+    total: { fait: number; reste: number; budget: number };
     alertes: { kind: string; texte: string }[];
   };
   timer: boolean;
   subjects: Record<string, string>;
+  couleurs: Record<string, number>;
 }
 
 describe('Répartition', () => {
@@ -264,6 +267,60 @@ describe('Répartition', () => {
     expect((await hub!.request('POST', `${API}/create`, { text })).status).toBe(400);
   });
 
+  it('« +1 » / « −1 »: added units, history, refused without added units; colours', async () => {
+    await open();
+    const id = await create(reference({ rattrapage: 'expansion' }));
+    const plus = await hub!.request<Dto>('POST', `${API}/r/${id}/ajout`, { poste: 'b', unites: 1 });
+    expect(plus.status).toBe(200);
+    await hub!.request('POST', `${API}/r/${id}/ajout`, { poste: 'b', unites: 1 });
+    let dto = await get(id);
+    expect(dto.view.postes[1]).toMatchObject({ budget: 17, ajoute: 2 });
+    expect(dto.file.suivi.historique.at(-1)).toMatchObject({
+      type: 'ajout',
+      poste: 'b',
+      unites: 1,
+    });
+    await hub!.request('POST', `${API}/r/${id}/ajout`, { poste: 'b', unites: -1 });
+    await hub!.request('POST', `${API}/r/${id}/ajout`, { poste: 'b', unites: -1 });
+    const refused = await hub!.request<{ error: string }>('POST', `${API}/r/${id}/ajout`, {
+      poste: 'b',
+      unites: -1,
+    });
+    expect(refused.status).toBe(409);
+    expect(JSON.stringify(refused.body)).toContain('n’a plus d’unité ajoutée à retirer');
+    dto = await get(id);
+    expect(dto.view.postes[1]).toMatchObject({ budget: 15, ajoute: 0 });
+    // Colours: one per post in list order; written by Thomas's clicks; changed by hand.
+    expect(dto.couleurs).toEqual({ algo: 0, b: 1, c: 2, sport: 3 });
+    expect(dto.file.suivi.couleurs).toEqual({ algo: 0, b: 1, c: 2, sport: 3 });
+    const coloured = await hub!.request<Dto>('PUT', `${API}/r/${id}/couleur`, {
+      poste: 'c',
+      couleur: 6,
+    });
+    expect(coloured.body.couleurs).toMatchObject({ c: 6 });
+    expect(
+      (await hub!.request('PUT', `${API}/r/${id}/couleur`, { poste: 'c', couleur: 8 })).status,
+    ).toBe(400);
+  });
+
+  it('a v0.56.0 file (no « ajouts », no « couleurs ») opens, and nothing is written on opening', async () => {
+    await open();
+    const id = await create();
+    const file = path.join(folder(), `${id}.json`);
+    const old = JSON.parse(readFileSync(file, 'utf8'));
+    delete old.suivi.ajouts;
+    delete old.suivi.couleurs;
+    // Its first day is today: nothing to close, so nothing to write.
+    const text = `${JSON.stringify(old, null, 2)}\n`;
+    writeFileSync(file, text);
+    const dto = await get(id);
+    expect(dto.view.postes.map((p) => p.budget)).toEqual([30, 15, 15, 20]);
+    expect(dto.couleurs).toEqual({ algo: 0, b: 1, c: 2, sport: 3 });
+    await hub!.request('GET', `${API}/list`);
+    await hub!.request('GET', '/api/core/calendar?from=2027-01-04&to=2027-01-10');
+    expect(readFileSync(file, 'utf8')).toBe(text);
+  });
+
   describe('with the Timer', () => {
     const end = async (minutes: number, subject: string | null) => {
       await hub!.request('POST', `${TIMER}/start`, {
@@ -275,6 +332,26 @@ describe('Répartition', () => {
       await hub!.request('GET', `${TIMER}/state`); // the Timer sees its end
       await new Promise((r) => setTimeout(r, 20));
     };
+
+    it('v0.56.1: the Timer and the Assistant check into the added units', async () => {
+      await open(['timer', 'repartition']);
+      // One day of 60 min, one post: 2 units; « +1 » in expansion → 3 to do.
+      const id = await create(
+        reference({
+          fin: '2027-01-04',
+          minutesParJour: 60,
+          rattrapage: 'expansion',
+          postes: [{ id: 'algo', nom: 'Algorithmique', poids: 1 }],
+        }),
+      );
+      await hub!.request('POST', `${API}/r/${id}/ajout`, { poste: 'algo', unites: 1 });
+      await end(60, (await get(id)).subjects.algo!);
+      expect((await get(id)).view.postes[0]).toMatchObject({ budget: 3, ajoute: 1, fait: 2 });
+      hub!.hub.assistant.setRight('repartition.check-units', true);
+      await hub!.hub.assistant.run('repartition.check-unit', { poste: 'algorithmique' });
+      expect((await get(id)).view.postes[0]).toMatchObject({ budget: 3, fait: 3 });
+      expect((await get(id)).view.total).toMatchObject({ reste: 0 });
+    });
 
     it('« Lancer un timer » runs with the post’s subject; 65 min with a unit of 30 → 2 units, undoable', async () => {
       await open(['timer', 'repartition']);
@@ -330,10 +407,12 @@ describe('Répartition', () => {
   });
 
   describe('with the Agenda (source « Optimisation »)', () => {
-    it('one all-day event per post proposed that day; archived or switched off → nothing', async () => {
+    it('past days (today included): what was checked per post; days to come: one line, the day’s time', async () => {
       await open(['repartition']);
       const id = await create();
       await hub!.request('POST', `${API}/r/${id}/check`, { poste: 'algo' });
+      await hub!.request('POST', `${API}/r/${id}/check`, { poste: 'algo' });
+      await hub!.request('POST', `${API}/r/${id}/check`, { poste: 'sport' });
       const read = async () =>
         (
           await hub!.request<{
@@ -348,16 +427,13 @@ describe('Répartition', () => {
           }>('GET', '/api/core/calendar?from=2027-01-04&to=2027-01-05')
         ).body.events;
       const events = await read();
-      const today = events.filter((e) => e.start === '2027-01-04');
-      expect(today.map((e) => e.title)).toEqual([
-        'Algorithmique : 3 unités (1 h 30)',
-        'Physique : 2 unités (1 h)',
-        'Anglais : 1 unité (30 min)',
-        'Sport : 2 unités (1 h)',
+      expect(events.map((e) => [e.start, e.title, e.status])).toEqual([
+        ['2027-01-04', 'Algorithmique : 2 unités (1 h)', 'fait'],
+        ['2027-01-04', 'Sport : 1 unité (30 min)', 'fait'],
+        ['2027-01-05', 'Répartition : 8 unités (4 h)', 'à venir'],
       ]);
-      expect(today[0]).toMatchObject({
+      expect(events[0]).toMatchObject({
         moduleId: 'repartition',
-        status: 'fait 1/3',
         open: `/m/repartition/r/${id}?jour=2027-01-04`,
       });
       expect(events.every((e) => e.start >= '2027-01-04' && e.start <= '2027-01-05')).toBe(true);
@@ -374,7 +450,8 @@ describe('Répartition', () => {
     it('its category is « Optimisation » for the Agenda', async () => {
       await open(['repartition']);
       await create();
-      const all = await hub!.hub.calendar.query('2027-01-04', '2027-01-04');
+      const all = await hub!.hub.calendar.query('2027-01-04', '2027-01-08');
+      expect(all.events.length).toBe(4);
       expect(new Set(all.events.map((e) => e.category))).toEqual(new Set(['Optimisation']));
     });
   });

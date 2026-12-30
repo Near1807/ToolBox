@@ -1,6 +1,5 @@
 /* Répartition (prefix rpt-): layout only, colours from the theme tokens. */
 .rpt-list,
-.rpt-today,
 .rpt-history {
   list-style: none;
   margin: 0;
@@ -145,79 +144,6 @@
   color: var(--text-3);
 }
 
-.rpt-post {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-}
-
-.rpt-post__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.rpt-units {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.rpt-unit {
-  width: 30px;
-  height: 30px;
-  display: inline-grid;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--text-on-accent);
-  cursor: pointer;
-}
-
-.rpt-unit:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.rpt-unit--done,
-.rpt-unit--done:hover:not(:disabled) {
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
-.rpt-unit--more {
-  border-style: dashed;
-  color: var(--text-2);
-}
-
-.rpt-unit:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.rpt-launch .input {
-  width: auto;
-}
-
-.rpt-stats {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 6px 14px;
-  margin: 0;
-}
-
-.rpt-stats dt {
-  color: var(--text-2);
-}
-
-.rpt-stats dd {
-  margin: 0;
-}
-
 .rpt-alert {
   display: flex;
   flex-wrap: wrap;
@@ -244,4 +170,313 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+/* v0.56.1: the page (maquette docs/maquettes/repartition-v0.56.1.html).
+   A post's colour: one of the theme's 8 series (readable in light and dark,
+   docs/THEMES.md), given to a card as « --rpt-c ». */
+.rpt-page {
+  --rpt-c0: var(--series-1);
+  --rpt-c1: var(--series-2);
+  --rpt-c2: var(--series-3);
+  --rpt-c3: var(--series-4);
+  --rpt-c4: var(--series-5);
+  --rpt-c5: var(--series-6);
+  --rpt-c6: var(--series-7);
+  --rpt-c7: var(--series-8);
+  --rpt-c: var(--accent);
+  --rpt-empty: color-mix(in srgb, var(--text-3) 22%, transparent);
+  display: grid;
+  gap: 12px;
+}
+
+.rpt-page > p {
+  margin: 0;
+}
+
+.rpt-top {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+  padding: 16px 20px;
+}
+
+.rpt-top > div {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.rpt-top__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rpt-top__head .input {
+  width: auto;
+  padding: 2px 6px;
+}
+
+.rpt-big {
+  font-size: 1.65rem;
+  font-weight: 500;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.rpt-segments {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+}
+
+.rpt-segments span {
+  flex: 1;
+  min-width: 3px;
+  border-radius: 4px;
+  background: var(--rpt-empty);
+}
+
+.rpt-segments .rpt-segments__done {
+  background: var(--rpt-c);
+}
+
+.rpt-gauge {
+  position: relative;
+  height: 8px;
+  margin: 4px 0 2px;
+  border-radius: 4px;
+  background: var(--rpt-empty);
+}
+
+.rpt-gauge i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+}
+
+.rpt-gauge .rpt-gauge__ok {
+  background: var(--success);
+}
+
+.rpt-gauge .rpt-gauge__short {
+  background: var(--warning);
+}
+
+.rpt-gauge__cap {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  background: var(--text);
+}
+
+.rpt-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 760px) {
+  .rpt-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rpt-card.card {
+  padding: 14px 16px;
+  margin: 0;
+}
+
+.rpt-card--over {
+  opacity: 0.6;
+}
+
+.rpt-card__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rpt-card__head .button {
+  min-width: 32px;
+  justify-content: center;
+}
+
+.rpt-card__name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  font-size: 1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rpt-hidden {
+  visibility: hidden;
+}
+
+.rpt-dot-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.rpt-dot,
+.rpt-swatch {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--rpt-c);
+  cursor: pointer;
+}
+
+.rpt-swatch {
+  width: 20px;
+  height: 20px;
+}
+
+.rpt-swatch[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--rpt-c);
+}
+
+.rpt-swatches {
+  position: absolute;
+  top: 20px;
+  left: -6px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(4, 20px);
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.rpt-cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 12px 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.rpt-cells--off {
+  cursor: default;
+}
+
+.rpt-cells:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.rpt-cell {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  border: 1.5px solid color-mix(in srgb, var(--rpt-c) 40%, transparent);
+}
+
+.rpt-cell--done,
+.rpt-cell--today {
+  border-color: var(--rpt-c);
+  background: var(--rpt-c);
+}
+
+.rpt-cell--today {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 3.5px var(--rpt-c);
+}
+
+.rpt-cell--added {
+  border: 1.5px dashed var(--rpt-c);
+}
+
+.rpt-track {
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--rpt-empty);
+}
+
+.rpt-track i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--rpt-c);
+}
+
+.rpt-card__foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.rpt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.rpt-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rpt-legend .rpt-cell {
+  width: 14px;
+  height: 14px;
+}
+
+.rpt-live {
+  min-height: 1.2em;
+}
+
+.rpt-fold.card {
+  margin: 0;
+  padding: 0;
+}
+
+.rpt-fold__title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.rpt-fold__title button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rpt-fold__body {
+  display: grid;
+  gap: 10px;
+  padding: 0 16px 14px;
+}
+
+.rpt-fold__body .rpt-alert {
+  margin: 0;
 }

@@ -198,6 +198,8 @@ ToolBox enregistre chaque répartition dans un fichier `<id>.json` du dossier de
 | `archivee`        | booléen        | archivée (n'apparaît plus dans l'Agenda)                                                                                                                                                                                   |
 | `cree`, `modifie` | dates ISO      | création et dernière modification                                                                                                                                                                                          |
 
+Depuis la v0.56.1, `suivi` contient aussi `ajouts` (unités ajoutées avec « +1 » / « −1 ») et `couleurs` (couleur de chaque poste), écrits par ToolBox : un fichier d'import ne doit pas les fournir.
+
 « Rouvrir un fichier » accepte ce fichier complet et restaure exactement son état, dans une **nouvelle** répartition si une répartition porte déjà cet `id`.
 
 ## Évolution du format

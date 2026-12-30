@@ -140,6 +140,18 @@ export function doneByPost(tracking: Pick<Tracking, 'coches'>, before?: string, 
   return done;
 }
 
+/**
+ * v0.56.1: units added with « +1 » / « −1 » per post (the sum of its
+ * entries, never below 0). A tracking part without `ajouts` (v0.56.0) adds
+ * nothing.
+ */
+export function addedByPost(tracking: Pick<Tracking, 'ajouts'>): Record<string, number> {
+  const sum: Record<string, number> = {};
+  for (const a of tracking.ajouts ?? []) sum[a.poste] = (sum[a.poste] ?? 0) + a.unites;
+  for (const k of Object.keys(sum)) sum[k] = Math.max(0, sum[k]!);
+  return sum;
+}
+
 /** The budgets and the time of the days to come, as of a day. */
 export interface Outlook {
   /** The day the outlook starts at (« today »). */
@@ -175,6 +187,13 @@ export interface Outlook {
  *   never past the ceiling; what fits nowhere is « missing ».
  *
  * A post marked finished keeps only what it has done.
+ *
+ * v0.56.1, units added with « +1 » (the same rule as a duration given by
+ * hand): in « expansion » they raise the post's budget, and the time
+ * missing is added to the days to come as above; in « recalcul » they are
+ * owed first (before the weights share the rest), so the other weighted
+ * posts receive less. On a weighted post, the units it has done count
+ * first towards its added units, then towards its weighted share.
  */
 export function outlook(def: Definition, tracking: Tracking, asOf: string): Outlook {
   const base = baseCapacities(def);
@@ -187,6 +206,8 @@ export function outlook(def: Definition, tracking: Tracking, asOf: string): Outl
   const capRem = days.reduce((a, d) => a + base.get(d)!, 0);
   const budgets: Record<string, number> = {};
   const doneOf = (id: string) => done[id] ?? 0;
+  const added = addedByPost(tracking);
+  const addedOf = (id: string) => (finished.has(id) ? 0 : (added[id] ?? 0));
   const result = (manque: number, libre: number): Outlook => ({
     asOf,
     mode: def.rattrapage,
@@ -201,14 +222,14 @@ export function outlook(def: Definition, tracking: Tracking, asOf: string): Outl
 
   if (start.erreur) {
     for (const p of def.postes)
-      budgets[p.id] = finished.has(p.id) ? doneOf(p.id) : start.budgets[p.id]!;
+      budgets[p.id] = finished.has(p.id) ? doneOf(p.id) : start.budgets[p.id]! + addedOf(p.id);
     return result(0, 0);
   }
 
   if (def.rattrapage === 'expansion') {
     let remaining = 0;
     for (const p of def.postes) {
-      budgets[p.id] = finished.has(p.id) ? doneOf(p.id) : start.budgets[p.id]!;
+      budgets[p.id] = finished.has(p.id) ? doneOf(p.id) : start.budgets[p.id]! + addedOf(p.id);
       remaining += Math.max(0, budgets[p.id]! - doneOf(p.id));
     }
     const surplus = remaining - capRem;
@@ -236,41 +257,47 @@ export function outlook(def: Definition, tracking: Tracking, asOf: string): Outl
   let owed = 0;
   for (const p of def.postes)
     if (!isWeighted(p)) {
-      budgets[p.id] = finished.has(p.id) ? doneOf(p.id) : start.budgets[p.id]!;
+      budgets[p.id] = finished.has(p.id) ? doneOf(p.id) : start.budgets[p.id]! + addedOf(p.id);
       owed += Math.max(0, budgets[p.id]! - doneOf(p.id));
     }
+  // Added units of a weighted post: owed first; what it has done fills them first.
+  const wDone = (id: string) => Math.max(0, doneOf(id) - addedOf(id));
+  for (const p of def.postes)
+    if (isWeighted(p) && !finished.has(p.id)) owed += Math.max(0, addedOf(p.id) - doneOf(p.id));
   const forWeights = Math.max(0, capRem - owed);
   const manque = Math.max(0, owed - capRem);
   let active = def.postes.filter((p) => isWeighted(p) && !finished.has(p.id));
   for (const p of def.postes) if (isWeighted(p) && finished.has(p.id)) budgets[p.id] = doneOf(p.id);
+  /** Budget of a weighted post given what its share brings: its added units, then the rest. */
+  const weightedBudget = (id: string, share: number) => addedOf(id) + wDone(id) + share;
   // Set aside every post that already has its target, then share again.
   for (;;) {
     const sum = active.reduce((a, p) => a + p.poids!, 0);
-    const pool = active.reduce((a, p) => a + doneOf(p.id), 0) + forWeights;
-    const over = active.filter((p) => (p.poids! / sum) * pool <= doneOf(p.id) + EPSILON);
+    const pool = active.reduce((a, p) => a + wDone(p.id), 0) + forWeights;
+    const over = active.filter((p) => (p.poids! / sum) * pool <= wDone(p.id) + EPSILON);
     if (over.length === 0 || over.length === active.length) {
       if (over.length === active.length) {
-        for (const p of active) budgets[p.id] = doneOf(p.id);
+        for (const p of active) budgets[p.id] = weightedBudget(p.id, 0);
         active = [];
       }
       break;
     }
-    for (const p of over) budgets[p.id] = doneOf(p.id);
+    for (const p of over) budgets[p.id] = weightedBudget(p.id, 0);
     active = active.filter((p) => !over.includes(p));
   }
   if (active.length === 0) return result(manque, forWeights);
   const sum = active.reduce((a, p) => a + p.poids!, 0);
-  const pool = active.reduce((a, p) => a + doneOf(p.id), 0) + forWeights;
+  const pool = active.reduce((a, p) => a + wDone(p.id), 0) + forWeights;
   const receive = largestRemainder(
     active.map((p) => ({
       key: p.id,
-      value: (p.poids! / sum) * pool - doneOf(p.id),
+      value: (p.poids! / sum) * pool - wDone(p.id),
       weight: p.poids!,
       index: def.postes.indexOf(p),
     })),
     forWeights,
   );
-  for (const p of active) budgets[p.id] = doneOf(p.id) + receive.get(p.id)!;
+  for (const p of active) budgets[p.id] = weightedBudget(p.id, receive.get(p.id)!);
   return result(manque, 0);
 }
 
@@ -331,7 +358,10 @@ export interface PostView {
   poids?: number;
   dureeMinutes?: number;
   termine: boolean;
+  /** Total to do, added units included. */
   budget: number;
+  /** v0.56.1: units added with « +1 » (0 for a finished post). */
+  ajoute: number;
   /** All units checked. */
   fait: number;
   reste: number;
@@ -364,6 +394,7 @@ export function planView(def: Definition, tracking: Tracking, today: string): Pl
   const onToday = doneByPost(tracking, undefined, today);
   const finished = new Set(tracking.termines.map((t) => t.poste));
   const todayProps = props.get(today) ?? {};
+  const added = addedByPost(tracking);
   const postes: PostView[] = def.postes.map((p) => {
     const fait = all[p.id] ?? 0;
     const budget = finished.has(p.id) ? fait : (view.budgets[p.id] ?? 0);
@@ -374,6 +405,7 @@ export function planView(def: Definition, tracking: Tracking, today: string): Pl
       ...(p.dureeMinutes !== undefined ? { dureeMinutes: p.dureeMinutes } : {}),
       termine: finished.has(p.id),
       budget,
+      ajoute: finished.has(p.id) ? 0 : (added[p.id] ?? 0),
       fait,
       reste: Math.max(0, budget - fait),
       proposeAujourdhui: todayProps[p.id] ?? 0,
@@ -490,11 +522,39 @@ export function closeDays(
   return { tracking: next, closed };
 }
 
-/** « 3 unités (1 h 30) ». */
-export function unitsLabel(units: number, unitMinutes: number): string {
-  const minutes = units * unitMinutes;
+/** « 1 h 30 », « 2 h », « 30 min ». */
+export function timeLabel(minutes: number): string {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
-  const time = h ? `${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}` : `${m} min`;
-  return `${units} unité${units > 1 ? 's' : ''} (${time})`;
+  return h ? `${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}` : `${m} min`;
+}
+
+/** « 3 unités (1 h 30) ». */
+export function unitsLabel(units: number, unitMinutes: number): string {
+  return `${units} unité${units > 1 ? 's' : ''} (${timeLabel(units * unitMinutes)})`;
+}
+
+/**
+ * v0.56.1: why « −1 » cannot be done on a post right now, or null when it
+ * can: the post has no added unit left, or its budget would fall below what
+ * it has done already.
+ */
+export function removeAddedProblem(
+  def: Definition,
+  tracking: Tracking,
+  poste: string,
+  today: string,
+): string | null {
+  const post = def.postes.find((p) => p.id === poste);
+  if (!post) return 'Poste introuvable.';
+  if ((addedByPost(tracking)[poste] ?? 0) <= 0)
+    return `« ${post.nom} » n’a plus d’unité ajoutée à retirer.`;
+  const next: Tracking = {
+    ...tracking,
+    ajouts: [...(tracking.ajouts ?? []), { poste, unites: -1, le: '' }],
+  };
+  const after = planView(def, next, today).postes.find((p) => p.id === poste)!;
+  if (after.budget < after.fait)
+    return `« ${post.nom} » : ${after.fait} unités sont déjà faites, le total ne peut pas descendre en dessous.`;
+  return null;
 }

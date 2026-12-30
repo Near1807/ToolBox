@@ -5,6 +5,7 @@ import {
   outlook,
   planView,
   proposals,
+  removeAddedProblem,
   startPlan,
 } from '../shared/engine';
 import { emptyTracking, type Check, type Definition, type Tracking } from '../shared/types';
@@ -289,5 +290,109 @@ describe('day change (D.3, D.4)', () => {
       before.postes.map((p) => p.proposeAujourdhui),
     );
     expect(after.postes[0]!.faitAujourdhui).toBe(3);
+  });
+});
+
+describe('units added with « +1 » / « −1 » (v0.56.1)', () => {
+  const plus = (poste: string, unites: number) => ({
+    poste,
+    unites,
+    le: '2027-01-04T10:00:00.000Z',
+  });
+  const withAdded = (t: Tracking, ...added: ReturnType<typeof plus>[]): Tracking => ({
+    ...t,
+    ajouts: added,
+  });
+
+  it('+1 then −1 is exactly the state before, in both modes', () => {
+    for (const mode of ['recalcul', 'expansion'] as const) {
+      const def = reference({ rattrapage: mode });
+      const t = tracking(checks('2027-01-04', 'A', 2));
+      const before = planView(def, t, '2027-01-05');
+      const after = planView(def, withAdded(t, plus('A', 1), plus('A', -1)), '2027-01-05');
+      expect(after).toEqual(before);
+    }
+  });
+
+  it('recalcul: +2 on a post is owed first, only the other weighted posts get less', () => {
+    const def = reference();
+    const t = tracking(checks('2027-01-04', 'A', 2));
+    const before = outlook(def, t, '2027-01-05').budgets;
+    const after = outlook(def, withAdded(t, plus('B', 2)), '2027-01-05').budgets;
+    expect(before).toEqual({ S: 20, A: 27, B: 14, C: 13 });
+    // 72 units left: Sport owes 20, B's +2 owed → 50 for the weights (pool 52):
+    // A 26, B 13 (+2 = 15), C 13 (ties: bigger weight, then the list).
+    expect(after).toEqual({ S: 20, A: 26, B: 15, C: 13 });
+    expect(after.S).toBe(before.S);
+    expect(after.A! + after.C!).toBeLessThan(before.A! + before.C!);
+    expect(sum(after)).toBe(sum(before)); // the time stays the same
+  });
+
+  it('a duration post: the added units add to its duration', () => {
+    const def = reference();
+    const view = outlook(def, withAdded(tracking(), plus('S', 3)), '2027-01-04');
+    expect(view.budgets.S).toBe(23);
+    expect(sum(view.budgets)).toBe(80);
+  });
+
+  it('expansion: +2 raises the budget and the capacity of the days that follow', () => {
+    const def = reference({ rattrapage: 'expansion' });
+    const view = outlook(def, withAdded(tracking(), plus('A', 2)), '2027-01-04');
+    expect(view.budgets).toEqual({ S: 20, A: 32, B: 15, C: 15 });
+    expect([...view.extras]).toEqual([
+      ['2027-01-04', 1],
+      ['2027-01-05', 1],
+    ]);
+  });
+
+  it('expansion: +2 respects the ceiling (it fits nowhere → missing)', () => {
+    const def = reference({ rattrapage: 'expansion', plafondMinutesParJour: 240 });
+    const view = planView(def, withAdded(tracking(), plus('A', 2)), '2027-01-04');
+    expect(view.jours.every((j) => j.capacite <= 8)).toBe(true);
+    expect(view.alertes[0]).toMatchObject({ kind: 'plafond' });
+    expect(view.alertes[0]!.texte).toContain('il manque 2 unités');
+  });
+
+  it('PostView: « ajoute » next to the budget (total to do, added included)', () => {
+    const def = reference({ rattrapage: 'expansion' });
+    const view = planView(def, withAdded(tracking(), plus('A', 1), plus('A', 1)), '2027-01-04');
+    expect(view.postes[0]).toMatchObject({ id: 'A', budget: 32, ajoute: 2 });
+    expect(view.postes[1]).toMatchObject({ id: 'B', ajoute: 0 });
+  });
+
+  it('−1 is refused without added units, and below what is done', () => {
+    const def = reference({ rattrapage: 'expansion' });
+    expect(removeAddedProblem(def, tracking(), 'A', '2027-01-04')).toBe(
+      '« A » n’a plus d’unité ajoutée à retirer.',
+    );
+    // A did all its 30 units and 1 more (+1): −1 would leave 30 < 31.
+    const t = withAdded(tracking(checks('2027-01-04', 'A', 31)), plus('A', 1));
+    expect(removeAddedProblem(def, t, 'A', '2027-01-04')).toBe(
+      '« A » : 31 unités sont déjà faites, le total ne peut pas descendre en dessous.',
+    );
+    const ok = withAdded(tracking(checks('2027-01-04', 'A', 3)), plus('A', 1));
+    expect(removeAddedProblem(def, ok, 'A', '2027-01-04')).toBeNull();
+  });
+
+  it('the sum never goes below 0', () => {
+    const view = planView(reference(), withAdded(tracking(), plus('A', -3)), '2027-01-04');
+    expect(view.postes[0]).toMatchObject({ budget: 30, ajoute: 0 });
+  });
+
+  it('an old file (v0.56.0, no « ajouts ») gives the same result as before', () => {
+    const t = tracking(checks('2027-01-04', 'A', 2));
+    const old = { ...t } as Partial<Tracking>;
+    delete old.ajouts;
+    delete old.couleurs;
+    for (const mode of ['recalcul', 'expansion'] as const) {
+      const def = reference({ rattrapage: mode });
+      expect(planView(def, old as Tracking, '2027-01-05')).toEqual(planView(def, t, '2027-01-05'));
+    }
+    expect(outlook(reference(), old as Tracking, '2027-01-05').budgets).toEqual({
+      S: 20,
+      A: 27,
+      B: 14,
+      C: 13,
+    });
   });
 });
