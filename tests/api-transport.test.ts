@@ -64,20 +64,31 @@ describe('API transport', () => {
     expect(error).toMatchObject({ status: 404, message: 'Tâche introuvable' });
   });
 
-  it('SSE by default: a single-use ticket, then EventSource on the path', async () => {
+  it('SSE by default: one shared connection per window (ADR 0080), with a single-use ticket', async () => {
     vi.stubGlobal('window', { toolbox: { token: 'secret' } });
     vi.stubGlobal('EventSource', FakeEventSource);
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response(JSON.stringify({ ticket: 'abc' }), { status: 200 })),
     );
-    const got: unknown[] = [];
-    const close = openEventStream('/api/modules/timer/events', { session: (d) => got.push(d) });
+    const timer: unknown[] = [];
+    const jobs: unknown[] = [];
+    const closeTimer = openEventStream('/api/modules/timer/events', {
+      session: (d) => timer.push(d),
+    });
+    const closeJobs = openEventStream('/api/core/jobs/stream', { job: (d) => jobs.push(d) });
     await vi.waitFor(() => expect(FakeEventSource.last).not.toBeNull());
-    expect(FakeEventSource.last!.url).toBe('/api/modules/timer/events?ticket=abc');
-    FakeEventSource.last!.listeners.get('session')!({ data: '{"status":"running"}' });
-    expect(got).toEqual([{ status: 'running' }]);
-    close();
+    expect(FakeEventSource.last!.url).toBe(
+      '/api/core/streams?p=%2Fapi%2Fcore%2Fjobs%2Fstream&p=%2Fapi%2Fmodules%2Ftimer%2Fevents&ticket=abc',
+    );
+    const message = FakeEventSource.last!.listeners.get('m')!;
+    message({ data: '{"p":"/api/modules/timer/events","e":"session","d":{"status":"running"}}' });
+    message({ data: '{"p":"/api/core/jobs/stream","e":"job","d":{"id":"1"}}' });
+    expect(timer).toEqual([{ status: 'running' }]);
+    expect(jobs).toEqual([{ id: '1' }]);
+    closeTimer();
+    expect(FakeEventSource.last!.closed).toBe(false);
+    closeJobs();
     expect(FakeEventSource.last!.closed).toBe(true);
   });
 

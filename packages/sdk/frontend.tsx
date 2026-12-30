@@ -342,48 +342,94 @@ export const httpTransport: ApiTransport = {
     return fetch(path, { ...init, headers });
   },
   /**
-   * EventSource cannot send the token header, so each connection first
-   * obtains a single-use ticket; on error the stream reconnects with a fresh
-   * ticket.
+   * v0.56.2 (ADR 0080): every stream of the window shares ONE connection
+   * (`sharedStreams`): a browser keeps at most 6 connections to the server,
+   * and one stream each could take them all (every request then waited).
    */
-  openEventStream: (path, handlers) => {
-    let source: EventSource | null = null;
-    let retryTimer: ReturnType<typeof setTimeout> | null = null;
-    let closed = false;
-
-    const connect = async () => {
-      try {
-        const { ticket } = await api.post<{ ticket: string }>('/api/core/stream-tickets');
-        if (closed) return;
-        const separator = path.includes('?') ? '&' : '?';
-        source = new EventSource(`${path}${separator}ticket=${encodeURIComponent(ticket)}`);
-        for (const [event, handler] of Object.entries(handlers)) {
-          source.addEventListener(event, (message) =>
-            handler(JSON.parse((message as MessageEvent<string>).data)),
-          );
-        }
-        source.onerror = () => {
-          // The ticket is spent: never let EventSource retry by itself.
-          source?.close();
-          scheduleRetry();
-        };
-      } catch {
-        scheduleRetry();
-      }
-    };
-    const scheduleRetry = () => {
-      if (closed) return;
-      retryTimer = setTimeout(() => void connect(), 2000);
-    };
-
-    void connect();
-    return () => {
-      closed = true;
-      if (retryTimer) clearTimeout(retryTimer);
-      source?.close();
-    };
-  },
+  openEventStream: (path, handlers) => sharedStreams.subscribe(path, handlers),
 };
+
+/**
+ * The window's one connection for all its streams (`GET /api/core/streams`,
+ * backend/core/stream-mux.ts). EventSource cannot send the token header, so
+ * each connection first obtains a single-use ticket; on error it reconnects
+ * with a fresh ticket. A new subscriber reconnects it (debounced), so that
+ * every stream sends its current state again; a leaving one does not.
+ */
+const sharedStreams = (() => {
+  const subscribers = new Map<
+    number,
+    { path: string; handlers: Record<string, (data: unknown) => void> }
+  >();
+  let nextId = 0;
+  let source: EventSource | null = null;
+  let generation = 0;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  /** The distinct paths asked for, in a stable order. */
+  const paths = () => [...new Set([...subscribers.values()].map((s) => s.path))].sort();
+  /** Closes the current connection (and forgets a pending attempt). */
+  const disconnect = () => {
+    generation++;
+    if (timer) clearTimeout(timer);
+    timer = null;
+    source?.close();
+    source = null;
+  };
+  /** Opens the connection for the paths asked for now (none: stays closed). */
+  const connect = async () => {
+    disconnect();
+    const wanted = paths();
+    if (wanted.length === 0) return;
+    const mine = generation;
+    try {
+      const { ticket } = await api.post<{ ticket: string }>('/api/core/stream-tickets');
+      if (mine !== generation) return;
+      const query = wanted.map((p) => `p=${encodeURIComponent(p)}`).join('&');
+      const opened = new EventSource(
+        `/api/core/streams?${query}&ticket=${encodeURIComponent(ticket)}`,
+      );
+      source = opened;
+      opened.addEventListener('m', (message) => {
+        const { p, e, d } = JSON.parse((message as MessageEvent<string>).data) as {
+          p: string;
+          e: string;
+          d: unknown;
+        };
+        for (const s of [...subscribers.values()]) if (s.path === p) s.handlers[e]?.(d);
+      });
+      opened.onerror = () => {
+        // The ticket is spent: never let EventSource retry by itself.
+        if (mine !== generation) return;
+        opened.close();
+        source = null;
+        later(2000);
+      };
+    } catch {
+      if (mine === generation) later(2000);
+    }
+  };
+  /** (Re)connects after `ms`, once (calls in between are merged). */
+  const later = (ms: number) => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = null;
+      void connect();
+    }, ms);
+  };
+
+  return {
+    subscribe(path: string, handlers: Record<string, (data: unknown) => void>): () => void {
+      const id = nextId++;
+      subscribers.set(id, { path, handlers });
+      later(20);
+      return () => {
+        subscribers.delete(id);
+        if (subscribers.size === 0) disconnect();
+      };
+    },
+  };
+})();
 
 let transport: ApiTransport = httpTransport;
 

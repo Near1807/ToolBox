@@ -98,3 +98,4 @@ Modèle :
 | 0077 | [ToolBox ne supprime plus rien sur YouTube](0077-plus-aucune-suppression-sur-youtube.md)                                                                         |
 | 0078 | [État de la fenêtre principale dans le HostAdapter ; barre écrite seulement fenêtre ouverte](0078-etat-fenetre-principale.md)                                    |
 | 0079 | [Module « Répartition » : fichiers JSON, format d'import v1, recalcul et expansion, liens Timer / Agenda / Assistant](0079-repartition.md)                       |
+| 0080 | [Un seul flux en direct par fenêtre (`/api/core/streams`) : les 6 connexions du navigateur ne sont plus prises par les flux](0080-flux-commun.md)                |

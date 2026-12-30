@@ -4,6 +4,12 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.56.2] — 2026-12-30
+
+### Corrigé
+
+- **App lente, page qui ne se met à jour qu'après l'avoir quittée** : les flux en direct (Timer, Assistant, tâches, synchro, fenêtre flottante) prenaient les 6 connexions que le navigateur garde vers ToolBox, et toute autre requête attendait. Ils passent maintenant par **une seule connexion par fenêtre** (`/api/core/streams`, ADR 0080).
+
 ## [0.56.1] — 2026-12-30
 
 **Répartition : vue du total, « +1 », rythme global** (maquette `docs/maquettes/repartition-v0.56.1.html`, ADR 0079 § v0.56.1).
