@@ -23,7 +23,7 @@ import {
   syncJournalSql,
 } from '@hub/sdk/core';
 import type { TodoService } from '../../todo/contract';
-import type { TimerService } from '../contract';
+import type { SessionEndedEvent, TimerService } from '../contract';
 import { endNotice, phaseNotice } from '../shared/notices';
 import {
   buildPlan,
@@ -351,19 +351,48 @@ export default defineBackendModule({
       if (setting<boolean>('notify', true)) ctx.notifications.notify({ title, body, path: '' });
     };
 
+    /**
+     * v0.56.0: « timer:session.ended » (docs/MODULES.md §5.7), emitted when a
+     * session ends or is stopped. Held until the hub has started, so that a
+     * session that ended while the app was closed reaches the modules that
+     * listen (they all have registered by then). No bus on the phone: nothing.
+     */
+    let hubStarted = false;
+    const held: SessionEndedEvent[] = [];
+    const emitEnded = (event: SessionEndedEvent) => {
+      if (!hubStarted) return void held.push(event);
+      try {
+        ctx.events.emit('session.ended', event);
+      } catch {
+        /* No event bus here (the phone): nobody to tell. */
+      }
+    };
+    ctx.onStarted(() => {
+      hubStarted = true;
+      for (const event of held.splice(0)) emitEnded(event);
+    });
+
     /** Finishes a session: every phase ran (« ended », the question waits) or stopped early. */
     const finish = (row: SessionRow, how: 'ended' | 'stopped', now = Date.now()) => {
       const phases = phasesOf(row);
       const state = stateAt(phases, elapsedOf(row, now));
       // The real end time (the app may have been closed when it happened).
       const overrun = how === 'ended' ? Math.max(0, elapsedOf(row, now) - state.elapsed) : 0;
+      const endedAt = new Date(now - overrun * 1000).toISOString();
       set(row.id, {
         status: how,
         resumed_at: null,
         elapsed_before: state.elapsed,
         last_index: phases.length,
-        ended_at: new Date(now - overrun * 1000).toISOString(),
+        ended_at: endedAt,
         work_sec: state.workDone,
+      });
+      emitEnded({
+        sessionId: row.id,
+        subject: row.subject ?? null,
+        workSeconds: state.workDone,
+        completed: how === 'ended',
+        endedAt,
       });
     };
 

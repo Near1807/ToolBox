@@ -1,0 +1,11 @@
+{
+  "id": "repartition",
+  "name": "Répartition",
+  "description": "Répartit un temps limité entre des postes (cours, tâches, sport), puis suit les unités cochées jour après jour et recalcule. Ni horaire ni agenda : seulement le temps de chaque jour.",
+  "version": "1.0.0",
+  "section": "Outils",
+  "icon": "pie-chart",
+  "order": 22,
+  "experimental": true,
+  "dependsOn": { "optionalServices": ["timer"] }
+}

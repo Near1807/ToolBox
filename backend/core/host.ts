@@ -56,6 +56,14 @@ export interface HostAdapter {
   setLaunchAtStartup(enabled: boolean): void;
   /** Shows the main window (restored, focused) and opens a UI route. */
   showWindow(target?: string): void;
+  /**
+   * v0.55.2: whether the main window is open — shown, or minimised in the
+   * taskbar. Hidden in the notification area (or not shown yet, started with
+   * Windows) = closed. Absent (tests, standalone backend): always open.
+   */
+  mainWindowOpen?(): boolean;
+  /** v0.55.2: called on each change of `mainWindowOpen` (show, hide, minimise, restore); returns the unsubscribe. */
+  onMainWindowChange?(listener: (open: boolean) => void): () => void;
   /** Shows or hides the floating indicator window (always on top, never takes the focus). */
   setOverlayVisible(visible: boolean): void;
   /**

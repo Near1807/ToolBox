@@ -158,6 +158,14 @@
       "hidden": true
     },
     {
+      "key": "barOnlyWhenOpen",
+      "type": "boolean",
+      "label": "Barre écrite : seulement quand la fenêtre de ToolBox est ouverte",
+      "description": "Coché : ToolBox caché dans la zone de notification, la touche de la barre n'est plus écoutée (elle sert normalement dans tes autres applications).",
+      "default": true,
+      "hidden": true
+    },
+    {
       "key": "barMode",
       "type": "select",
       "label": "Barre écrite : déclencheur",

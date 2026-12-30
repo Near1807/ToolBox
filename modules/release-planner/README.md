@@ -62,7 +62,11 @@ Le calendrier de sortie de chaque morceau, tous morceaux confondus.
 9. **Fichiers** : chaque élément pointe vers son fichier via `ctx.outputs` (sujet `music-library:track:<id>`).
    - Fichier supprimé ou introuvable : l'élément est marqué, avec « Régénérer » (rendu relancé par le module d'origine) ou « Retirer du planning ».
    - Une nouvelle vidéo YouTube générée remplace automatiquement celle qui a disparu.
-10. **Retirer** un élément ou un morceau du planning ne supprime jamais une vidéo déjà en ligne sans choix explicite : « Retirer du planning seulement » ou « Supprimer aussi sur YouTube » (confirmé).
+10. **ToolBox ne supprime jamais rien sur YouTube** (ADR 0077, v0.55.1).
+    - **Retirer** un élément ou un morceau le retire seulement du planning ; la vidéo reste telle quelle sur YouTube.
+    - **Annuler la sortie** (vidéo programmée, pas encore sortie ; confirmation avec les titres) : la vidéo reste en **privé** sur YouTube, sans date. Réversible ; la supprimer se fait dans YouTube Studio.
+    - **Déjà publiée** : ToolBox n'y touche jamais (« à gérer dans YouTube Studio »). Les écrans séparent « Déjà publiées (N) » et « Programmées, pas encore sorties (N) ».
+11. **Vidéos supprimées de YouTube** (bouton en haut de la page) : les vidéos supprimées par une version d'avant la v0.55.1, retrouvées dans les journaux et dans les sauvegardes automatiques de la base (lues sur une copie, jamais ouvertes). Pour chacune : titre, date de sortie d'origine, fichier vidéo sur le PC (chemin) ; **« Renvoyer »** fait un nouvel envoi en privé avec le titre et la description d'origine (nouveau lien), sur clic seulement. La liste est gardée dans `videos-supprimees.json` (données du module).
 
 ## Mise en place du compte Google (une seule fois)
 
@@ -123,7 +127,7 @@ Si Google est injoignable (réseau coupé), l'envoi est retenté 15 minutes plus
 8. **Programmation** : sur un deuxième élément, une Short de test par exemple, laisse la visibilité **« Programmée »** avec une date dans 2 jours. Envoie, puis vérifie dans Studio « Programmée » et l'heure.
    - Glisse l'élément sur un autre jour du calendrier : Studio doit montrer la nouvelle date.
    - Si l'élément passe « À programmer dans Studio » avec l'avertissement « projet non audité », YouTube bloque ton projet en privé : voir ci-dessous.
-9. **Nettoyage** : « Retirer » › « Supprimer aussi sur YouTube » efface les vidéos de test.
+9. **Nettoyage** : « Retirer » retire les éléments de test du planning ; supprime les vidéos de test toi-même dans YouTube Studio (ToolBox ne supprime rien sur YouTube).
 
 ## YouTube : règles vérifiées (octobre 2026)
 

@@ -8,7 +8,15 @@
 // confirmation.
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Button, ErrorMessage, errorMessage, Icon, useApi, useModule } from '@hub/sdk/frontend';
+import {
+  Button,
+  ErrorMessage,
+  errorMessage,
+  Icon,
+  useApi,
+  useContextMenu,
+  useModule,
+} from '@hub/sdk/frontend';
 import type { TimerChoice, TimerLaunchProps } from '../contract';
 import { DEFAULT_POMODORO, duration, type PlanConfig } from '../shared/plan';
 import type { StateDto } from '../shared/types';
@@ -28,6 +36,7 @@ export function TimerLaunch(props: TimerLaunchProps) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const menu = useContextMenu();
   if (!data) return null;
   const running = data.session && data.session.status !== 'ended' ? data.session : null;
   const mine =
@@ -62,7 +71,8 @@ export function TimerLaunch(props: TimerLaunchProps) {
     return { config: preset!.config, name: named(preset!.name) };
   };
 
-  const launch = async (choice: TimerChoice) => {
+  /** Starts `choice` (`blockMin` overrides the block's length: « ▶ » and its menu). */
+  const launch = async (choice: TimerChoice, blockMin = props.blockMin) => {
     setError(null);
     setMessage(null);
     if (running) {
@@ -74,7 +84,13 @@ export function TimerLaunch(props: TimerLaunchProps) {
     setBusy(true);
     try {
       if (running) await module.api.post('/stop');
-      const { config, name } = configOf(choice);
+      const { config, name } =
+        choice.kind === 'block'
+          ? {
+              config: { mode: 'simple', workMin: Math.max(1, blockMin) } as PlanConfig,
+              name: configOf(choice).name,
+            }
+          : configOf(choice);
       await module.api.post('/start', {
         config,
         name,
@@ -83,7 +99,7 @@ export function TimerLaunch(props: TimerLaunchProps) {
       });
       if (associate && props.onPreferredChange) await props.onPreferredChange(choice);
       setOpen(false);
-      setMessage(`Timer lancé : ${choiceLabel(choice, props.blockMin)}`);
+      setMessage(props.play ? null : `Timer lancé : ${choiceLabel(choice, blockMin)}`);
       reload();
       props.onStarted?.();
     } catch (e) {
@@ -98,6 +114,47 @@ export function TimerLaunch(props: TimerLaunchProps) {
     { kind: 'pomodoro' },
     ...data.presets.map((p): TimerChoice => ({ kind: 'preset', presetId: p.id, name: p.name })),
   ];
+
+  // v0.56.1: one « ▶ » button (a right click: the other lengths).
+  if (props.play) {
+    const play = props.play;
+    return (
+      <span className="tm-launch tm-launch--play">
+        {mine ? (
+          <Link
+            to="/m/timer"
+            className="button button--secondary button--small"
+            aria-label="Son timer tourne : ouvrir le Timer"
+            title="Son timer tourne : ouvrir le Timer"
+          >
+            <Icon name="timer" />
+          </Link>
+        ) : (
+          <Button
+            small
+            variant="secondary"
+            disabled={busy}
+            aria-label={play.label}
+            title={`${play.label} (clic droit : plus long)`}
+            onClick={() => void launch({ kind: 'block' })}
+            {...menu.bind(
+              () =>
+                play.others.map((o) => ({
+                  label: o.label,
+                  icon: 'timer' as const,
+                  onSelect: () => void launch({ kind: 'block' }, o.blockMin),
+                })),
+              'Lancer un timer',
+            )}
+          >
+            <Icon name="play" />
+          </Button>
+        )}
+        {menu.node}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
+      </span>
+    );
+  }
 
   return (
     <div className={`tm-launch${props.compact ? ' tm-launch--compact' : ''}`}>

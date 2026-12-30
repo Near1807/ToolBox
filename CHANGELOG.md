@@ -4,6 +4,75 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), ver
 
 ## [Non publié]
 
+## [0.56.2] — 2026-12-30
+
+### Corrigé
+
+- **App lente, page qui ne se met à jour qu'après l'avoir quittée** : les flux en direct (Timer, Assistant, tâches, synchro, fenêtre flottante) prenaient les 6 connexions que le navigateur garde vers ToolBox, et toute autre requête attendait. Ils passent maintenant par **une seule connexion par fenêtre** (`/api/core/streams`, ADR 0080).
+
+## [0.56.1] — 2026-12-30
+
+**Répartition : vue du total, « +1 », rythme global** (maquette `docs/maquettes/repartition-v0.56.1.html`, ADR 0079 § v0.56.1).
+
+### Modifié
+
+- **Page d'une répartition** refaite : en haut « Aujourd'hui » (unités faites sur la capacité du jour, barre en segments de la couleur de chaque coche) et « Sur toute la répartition » (fait / total, jauge du rythme nécessaire, verte ou orange) ; une carte par poste avec **toutes ses unités** (un clic sur la grille coche la suivante), plus de « proposé aujourd'hui » ni de rythme par cours ; sections du bas repliables (état retenu).
+- **Agenda** (« Optimisation ») : jours passés, ce qui a été coché par poste ; jours à venir, une seule ligne « Répartition : N unités ».
+
+### Ajouté
+
+- **« +1 » / « −1 »** : ajouter (ou retirer) une unité de travail à un poste, même règle qu'une durée donnée (recalcul : prise sur les autres postes à poids ; expansion : temps ajouté aux jours suivants, plafond respecté). Dans l'historique.
+- **Couleur par poste** : 8 teintes du thème, un clic sur la pastille pour changer.
+- **« ▶ »** par poste : Timer d'une unité en un clic, clic droit pour 2, 3 ou 4 (prop `play` de `timer.launch`).
+
+## [0.56.0] — 2026-12-29
+
+**Nouveau module « Répartition »** (Outils, Expérimental, PC) : répartir un temps limité entre des postes, cocher des unités jour après jour, recalcul. Relié au Timer, à l'Agenda et à l'Assistant (tous facultatifs). ADR 0079.
+
+### Ajouté
+
+- **Répartition** : plusieurs répartitions indépendantes (un fichier JSON chacune, écriture sûre), créées à la main (aperçu du calcul de départ), par **import JSON** ou en rouvrant un fichier complet ; aujourd'hui (proposition et unités à cocher en un clic, « Annuler »), état global et alertes, budgets, jours à venir, historique ; rattrapage **recalcul** ou **expansion** (plafond facultatif, « ça ne rentre plus » avec deux choix, rien d'appliqué seul) ; poste terminé ; correction d'un jour passé ; dupliquer, renommer, archiver, supprimer (récupérable), exporter.
+- **Format d'import documenté** : `docs/formats/repartition.md`, schéma JSON `repartition.schema.json`, deux exemples ; dans l'app, « Copier le format d'import » et « Voir le format ».
+- **Timer** : « Lancer un timer » depuis un poste (sujet `repartition:<id>:<poste>`) ; nouvel événement `timer:session.ended` ; à la fin, les unités se cochent (réglage allumé par défaut), notifiées et annulables.
+- **Agenda** : catégorie « Optimisation » (lecture seule), les postes de chaque jour.
+- **Assistant** : « qu'est-ce que je dois faire aujourd'hui », « où j'en suis » ; « coche une unité de … » derrière un droit désactivé par défaut.
+- Socle : `ctx.files.list` et `ctx.files.rename` (PC, dans le dossier de données du module).
+
+### Corrigé
+
+- Agenda : les événements « sur la journée » de jours différents ne se placent plus en escalier dans la rangée « Journée ».
+
+## [0.55.2] — 2026-12-20
+
+**Barre de commande et fenêtre flottante.**
+
+### Corrigé
+
+- **Barre écrite bloquée** quand ToolBox était caché dans la zone de notification : Windows refusait le clavier à la fenêtre flottante, et le panneau restait à l'écran sans durée de vie ni moyen de le fermer. La barre se ferme maintenant seule (8 s sans clavier, 1,5 s si elle le perd, 6 s après une réponse ou une erreur), a une croix, se ferme avec Échap et se cache tout de suite à la fermeture ; une réponse qui ne vient pas en 2 min donne « Pas de réponse : réessaie. ».
+- L'indicateur de l'Assistant ne reste plus affiché plus de 2 min en attente.
+
+### Ajouté
+
+- Assistant : **« Seulement quand la fenêtre de ToolBox est ouverte »** (coché par défaut) : ToolBox caché dans la zone de notification, la touche de la barre n'est plus écoutée. La touche du micro est inchangée.
+- Fenêtre flottante : **un clic sur un panneau ouvre ToolBox sur sa page** (mini-timer et questions → Timer, indicateur → Assistant) ; les boutons gardent leur action, un glisser n'ouvre rien.
+- SDK : `FloatingPanel` gagne `onClose` (croix + Échap) et `openRoute` ; `ctx.ui.windowOpen()` / `onWindowChange()` ; `HostAdapter.mainWindowOpen` / `onMainWindowChange` (ADR 0078).
+
+## [0.55.1] — 2026-12-19
+
+**Urgence : suppressions YouTube et versions perdues.** ToolBox ne supprime plus jamais rien sur YouTube (ADR 0077), et aide à retrouver ce qui a été perdu.
+
+### Corrigé
+
+- **Planning des sorties** : « Retirer » ne propose plus « Supprimer aussi sur YouTube », qui supprimait aussi des vidéos **déjà publiées**. Retirer ne fait que retirer du planning. Plus aucun chemin de l'app ne peut supprimer une vidéo sur YouTube (test).
+- **Analyse du master** : supprimer un morceau de la Bibliothèque avec ses fichiers générés effaçait aussi les versions du master (copies à la Corbeille, lignes effacées). Les copies de tes fichiers (masters importés, vidéos importées) n'en font plus jamais partie ; la case est décochée par défaut. « Retirer de la liste » garde la version.
+
+### Ajouté
+
+- Planning : **« Annuler la sortie »** pour une vidéo programmée (elle reste en privé sur YouTube, sans date) ; une vidéo déjà publiée n'est jamais touchée. Écrans séparés « Déjà publiées (N) » / « Programmées, pas encore sorties (N) ».
+- Planning : page **« Vidéos supprimées de YouTube »** (journaux + sauvegardes de la base lues sur une copie) avec **« Renvoyer »** (nouvel envoi en privé, sur clic).
+- Analyse du master : **« Versions retrouvées »** et **« Rattacher les versions retrouvées »** (base + sauvegardes, sur clic, après sauvegarde) ; **fusion** du projet d'un morceau supprimé avec celui du morceau recréé.
+- Socle : `ctx.db.readBackups` (sauvegardes lues sur une copie, jamais ouvertes), `ctx.logger.history` ; journaux gardés **90 jours** (au lieu de 14) ; sauvegardes présentes à l'installation gardées hors rotation (`backups/garder.txt`).
+
 ## [0.55.0] — 2026-12-16
 
 **Nettoyage complet du code**, sans changement de ce que fait l'application, sauf un point de Sauvegarde.

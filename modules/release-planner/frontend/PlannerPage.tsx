@@ -15,12 +15,33 @@ import {
 import { Calendar, calendarRange, type CalendarView } from './Calendar';
 import { AddCustomReelDialog } from './AddCustomReelDialog';
 import { addDays, addMonths, longDate, monthTitle, startOfWeek } from './dates';
+import { DeletedVideos } from './DeletedVideos';
 import { GoogleAccount } from './GoogleAccount';
 import { ItemPanel } from './ItemPanel';
 import { PlatformIcon, trackColor } from './ItemParts';
 import { PlanDialog } from './PlanDialog';
 import { TodayView } from './TodayView';
 import type { PlannerItem, Release, Summary } from './types';
+
+/** Name of a YouTube element in a confirmation: its title, or its label. */
+function titleOf(item: PlannerItem): string {
+  return item.title?.trim() || `${item.label} — ${item.trackTitle}`;
+}
+
+/** One group of videos already on YouTube, by title, in the « Retirer » summary. */
+function OnlineList(props: { title: string; note: string; items: PlannerItem[] }) {
+  return (
+    <div className="rp-remove-group">
+      <strong>{props.title}</strong>
+      <ul className="small">
+        {props.items.map((item) => (
+          <li key={item.id}>{titleOf(item)}</li>
+        ))}
+      </ul>
+      <p className="muted small">{props.note}</p>
+    </div>
+  );
+}
 
 function ReleaseRow(props: {
   release: Release;
@@ -34,9 +55,10 @@ function ReleaseRow(props: {
   const [error, setError] = useState<string | null>(null);
   const youtube = release.items.filter((i) => i.platform === 'youtube');
   const toSend = youtube.filter((i) => i.state === 'planned' || i.state === 'failed');
-  const online = youtube.filter(
-    (i) => i.youtube && ['scheduled', 'to-schedule', 'published'].includes(i.state),
-  );
+  const published = youtube.filter((i) => i.youtube && i.state === 'published');
+  const scheduled = youtube.filter((i) => i.youtube && i.state === 'scheduled');
+  const privateUndated = youtube.filter((i) => i.youtube && i.state === 'to-schedule');
+  const online = [...published, ...scheduled, ...privateUndated];
   const done = release.items.filter((i) => i.status === 'published').length;
 
   const run = async (
@@ -51,22 +73,38 @@ function ReleaseRow(props: {
       setError(errorMessage(err));
     }
   };
-  const remove = (mode?: 'keep' | 'delete') => {
+  /** Removes from the planning only: nothing is ever deleted on YouTube (ADR 0077). */
+  const remove = () => {
     if (
-      !mode &&
+      online.length === 0 &&
       !window.confirm(
         `Retirer « ${release.trackTitle} » du planning ? Les fichiers générés ne sont pas touchés.`,
       )
     )
       return;
+    void run(
+      () => module.api.delete(`/releases/${release.id}`),
+      () => 'Morceau retiré du planning. Rien n’a été supprimé sur YouTube.',
+    );
+  };
+  /** « Annuler la sortie » of the scheduled videos: they stay private on YouTube, without a date. */
+  const cancelScheduled = () => {
     if (
-      mode === 'delete' &&
-      !window.confirm(`Supprimer définitivement ${online.length} vidéo(s) de YouTube ?`)
+      !window.confirm(
+        `Annuler la sortie de ${scheduled.length} vidéo(s) programmée(s) ?\n\n${scheduled
+          .map((i) => `- ${titleOf(i)}`)
+          .join(
+            '\n',
+          )}\n\nElles restent sur YouTube en privé, sans date : rien n’est supprimé, tu peux les reprogrammer.`,
+      )
     )
       return;
     void run(
-      () => module.api.delete(`/releases/${release.id}${mode ? `?online=${mode}` : ''}`),
-      () => 'Morceau retiré du planning.',
+      () => module.api.post(`/releases/${release.id}/cancel-release`),
+      (result) => {
+        const r = result as { cancelled: string[]; refused: string[] };
+        return [`Sortie annulée pour ${r.cancelled.length} vidéo(s).`, ...r.refused].join(' ');
+      },
     );
   };
 
@@ -102,14 +140,40 @@ function ReleaseRow(props: {
         )}
         {error && <ErrorMessage>{error}</ErrorMessage>}
         {removing && (
-          <div className="rp-note rp-note--warning">
-            {online.length} vidéo(s) déjà sur YouTube.
+          <div className="rp-note rp-note--warning" data-remove-summary>
+            <p>
+              « Retirer » enlève ce morceau du planning seulement : rien n’est supprimé sur YouTube
+              ni sur le PC.
+            </p>
+            {published.length > 0 && (
+              <OnlineList
+                title={`Déjà publiées (${published.length})`}
+                note="Déjà publiée : à gérer dans YouTube Studio. ToolBox n’y touche jamais."
+                items={published}
+              />
+            )}
+            {scheduled.length > 0 && (
+              <OnlineList
+                title={`Programmées, pas encore sorties (${scheduled.length})`}
+                note="Elles sortiront quand même à leur date si tu n’annules pas leur sortie."
+                items={scheduled}
+              />
+            )}
+            {privateUndated.length > 0 && (
+              <OnlineList
+                title={`En privé sans date sur YouTube (${privateUndated.length})`}
+                note="Elles restent en privé : rien ne sortira."
+                items={privateUndated}
+              />
+            )}
             <div className="inline-form">
-              <Button small variant="secondary" onClick={() => remove('keep')}>
-                Retirer du planning seulement
-              </Button>
-              <Button small variant="danger" onClick={() => remove('delete')}>
-                Supprimer aussi sur YouTube
+              {scheduled.length > 0 && (
+                <Button small variant="secondary" onClick={cancelScheduled}>
+                  Annuler la sortie ({scheduled.length})
+                </Button>
+              )}
+              <Button small variant="danger" onClick={remove}>
+                Retirer du planning
               </Button>
               <Button small variant="secondary" onClick={() => setRemoving(false)}>
                 Annuler
@@ -195,7 +259,9 @@ function ReconnectBanner(props: { queue: number; onDone: (message?: string) => v
 export function PlannerPage() {
   const module = useModule();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'compte' ? 'compte' : 'calendrier';
+  const asked = params.get('tab');
+  const tab: 'calendrier' | 'compte' | 'supprimees' =
+    asked === 'compte' || asked === 'supprimees' ? asked : 'calendrier';
   const summary = useApi<Summary>(module.url('/summary'));
   const today = summary.data?.today ?? null;
   const [view, setView] = useState<CalendarView>('month');
@@ -253,9 +319,9 @@ export function PlannerPage() {
     else next.delete('item');
     setParams(next, { replace: true });
   };
-  const setTab = (value: 'calendrier' | 'compte') => {
+  const setTab = (value: 'calendrier' | 'compte' | 'supprimees') => {
     const next = new URLSearchParams(params);
-    if (value === 'compte') next.set('tab', 'compte');
+    if (value !== 'calendrier') next.set('tab', value);
     else next.delete('tab');
     setParams(next, { replace: true });
   };
@@ -322,6 +388,12 @@ export function PlannerPage() {
           >
             {tab === 'compte' ? 'Retour au calendrier' : 'Compte Google'}
           </Button>
+          <Button
+            variant={tab === 'supprimees' ? 'primary' : 'secondary'}
+            onClick={() => setTab(tab === 'supprimees' ? 'calendrier' : 'supprimees')}
+          >
+            {tab === 'supprimees' ? 'Retour au calendrier' : 'Vidéos supprimées de YouTube'}
+          </Button>
           {tab === 'calendrier' && account?.connected && (
             <Button
               variant="secondary"
@@ -343,6 +415,8 @@ export function PlannerPage() {
       {message && <p className="rp-note rp-note--info">{message}</p>}
       {tab === 'compte' ? (
         <GoogleAccount onChanged={reloadAll} />
+      ) : tab === 'supprimees' ? (
+        <DeletedVideos onChanged={changed} />
       ) : (
         <>
           {account?.connected && account.needsReconnect && (

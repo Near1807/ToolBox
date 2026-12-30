@@ -178,6 +178,8 @@ Une API sur `localhost` est joignable par tout process local et par toute page w
 
 Un ticket ne vaut donc que pour ouvrir un flux, et ne peut être ni rejoué ni utilisé sur une autre route. Pour se reconnecter après une coupure, l'interface redemande un ticket (la reconnexion automatique d'`EventSource` réutiliserait un ticket consommé : le client gère la reconnexion lui-même).
 
+**Un seul flux par fenêtre** (v0.56.2, ADR 0080) : un navigateur ne garde que 6 connexions vers le serveur, et chaque flux en tient une. L'interface n'ouvre donc qu'**une** connexion par fenêtre, `GET /api/core/streams?p=<chemin>&p=…`, qui porte tous ses flux (`backend/core/stream-mux.ts`, `sharedStreams` dans `packages/sdk/frontend.tsx`). Toute route `GET` déclarée `streamTicket: true` y est ajoutée automatiquement ; un module n'a rien à faire de plus.
+
 ### Ce que le preload expose
 
 L'interface n'a accès qu'à six choses hors de l'API REST (`electron/preload.ts`) :
@@ -276,7 +278,7 @@ sequenceDiagram
 | Fichiers des modules                  | `%APPDATA%\ToolBox\modules\<id>\`                                                                                                                                     |
 | Dossiers laissés par un module retiré | `%APPDATA%\ToolBox\<id>-ancien-<date>\` (le Coffre, v0.52.0 ; Fichiers, v0.54.0) : renommés, jamais supprimés par ToolBox                                             |
 | Sauvegardes automatiques              | `%APPDATA%\ToolBox\backups\` (deux rotations séparées : 10 dernières avant migration, 10 dernières avant suppression via `ctx.db.backup`)                             |
-| Journaux                              | `%APPDATA%\ToolBox\logs\` (14 jours)                                                                                                                                  |
+| Journaux                              | `%APPDATA%\ToolBox\logs\` (90 jours)                                                                                                                                  |
 | Comptes connectés                     | table `core__accounts` (jetons OAuth chiffrés par safeStorage) ; client OAuth dans `core__settings` (portée `accounts`, secret chiffré)                               |
 | Fichiers générés (vidéos…)            | dossier de sortie réglable (par défaut `Vidéos\ToolBox\<id>\`), registre `core__outputs` (vérifié au démarrage et à chaque affichage ; suppression vers la Corbeille) |
 | Application                           | dossier d'installation, en lecture seule                                                                                                                              |

@@ -1,7 +1,13 @@
 import { app, BrowserWindow, dialog, powerSaveBlocker, safeStorage, shell } from 'electron';
 import path from 'node:path';
 import type { HostAdapter } from '../backend/core/host';
-import { notify, setLaunchAtStartup, showWindow } from './desktop';
+import {
+  mainWindowOpen,
+  notify,
+  onMainWindowChange,
+  setLaunchAtStartup,
+  showWindow,
+} from './desktop';
 import { createGlobalKeys } from './global-keys';
 import { setOverlayVisible } from './overlay';
 
@@ -73,6 +79,8 @@ export function createElectronHost(): HostAdapter {
     notify,
     setLaunchAtStartup,
     showWindow,
+    mainWindowOpen,
+    onMainWindowChange,
     setOverlayVisible,
     globalKeys: createGlobalKeys(),
     isEncryptionAvailable: () => safeStorage.isEncryptionAvailable(),

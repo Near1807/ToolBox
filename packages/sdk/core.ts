@@ -244,6 +244,21 @@ export interface ModuleDatabase {
    */
   backup(reason: string): string;
   /**
+   * PC only, read only: reads each automatic backup of the database, newest
+   * first, through a read-only copy (the backup itself is never opened).
+   * `read` gets SELECT access to that copy and returns undefined when it finds
+   * nothing there. To recover what was lost (MODULES.md §6).
+   */
+  readBackups?<T>(
+    read: (backup: {
+      name: string;
+      createdAt: string;
+      all(sql: string, ...params: unknown[]): Record<string, unknown>[];
+    }) => T | undefined,
+    /** Called before each backup: true ends the reading (everything found). */
+    stopWhen?: () => boolean,
+  ): { name: string; createdAt: string; result: T }[];
+  /**
    * The synchronisation's clock (ADR 0044), given by the hub to the modules
    * that declare `sync` (SyncStore writes it in the journal). Absent elsewhere.
    */
@@ -489,6 +504,19 @@ export interface ModuleFiles {
    * save that failed). A deletion the user asked for goes through trash().
    */
   removeFile(path: string): void;
+  /**
+   * v0.56.0, PC: names of the files (not folders) directly in a folder of
+   * dataDir, sorted; [] when the folder does not exist. Refuses any other path.
+   */
+  list(folder: string): string[];
+  /**
+   * v0.56.0, PC: renames (moves) a file inside dataDir, its new folder
+   * created first. With `replace`, an existing target is replaced in one
+   * step (a file written under a temporary name, then put in place: never
+   * half written); without it, an existing target is refused. Refuses any
+   * path outside dataDir.
+   */
+  rename(from: string, to: string, options?: { replace?: boolean }): void;
   /** Read-only files shipped with the module: modules/<id>/assets/ (fonts, images…). */
   readonly assetsDir: string;
   /** Path inside assetsDir; throws if it escapes the folder. */
@@ -572,7 +600,11 @@ export interface ModuleOutputs {
   onRemoved(handler: OutputRemovedHandler): void;
   /** Records of every module about a subject (e.g. all files made from a track). */
   bySubject(subject: string): OutputRecord[];
-  /** Deletes the files of every module about a subject; each owner cleans its data. */
+  /**
+   * Deletes the files every module generated about a subject; each owner cleans
+   * its data. Records of kind « source » (copies of the user's own files, such
+   * as imported masters) are never included.
+   */
   deleteBySubject(subject: string): Promise<number>;
   /**
    * Records of every module without a project: no subject, or one for which
@@ -1245,6 +1277,15 @@ export interface ModuleUi {
    * module's `Overlay` component (always on top, shared by all modules: MODULES.md §5.16).
    */
   setOverlay(visible: boolean): void;
+  /**
+   * v0.55.2: whether ToolBox's main window is open (shown or minimised in the
+   * taskbar; hidden in the notification area = false). Always true on the
+   * phone (its code runs only while the app is in front) and outside the
+   * desktop app.
+   */
+  windowOpen(): boolean;
+  /** v0.55.2: called when `windowOpen()` changes (never on the phone); removed with the module. */
+  onWindowChange(listener: (open: boolean) => void): void;
 }
 
 export interface ModuleLogger {
@@ -1252,6 +1293,11 @@ export interface ModuleLogger {
   info(message: string, data?: unknown): void;
   warn(message: string, data?: unknown): void;
   error(message: string, data?: unknown): void;
+  /**
+   * PC only: this module's entries still kept in the log files (90 days),
+   * oldest first, whose message contains `contains`. Read only.
+   */
+  history?(contains?: string): { ts: string; level: string; message: string }[];
 }
 
 // ---------------------------------------------------------------------------

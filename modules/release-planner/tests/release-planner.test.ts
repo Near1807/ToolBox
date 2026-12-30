@@ -4,7 +4,18 @@
 // The youtube-video / instagram-video / video-engine services are small fakes
 // (as MODULES.md §8 suggests): no rendering needed here.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import ffmpegPath from 'ffmpeg-static';
@@ -625,18 +636,60 @@ describe('release-planner (mock YouTube)', () => {
     expect(refused.status).toBe(400);
   });
 
-  it('never deletes an online video without an explicit choice', async () => {
-    const short1 = first.items.find((i) => i.label === 'Short 1')!;
-    const asked = await hub.request<{ error: string }>('DELETE', `${API}/items/${short1.id}`);
-    expect(asked.status).toBe(409);
-    expect(asked.body.error).toContain('Supprimer aussi sur YouTube');
-    expect((await hub.request('DELETE', `${API}/items/${short1.id}?online=keep`)).status).toBe(200);
-    expect(google.videos.has(short1.youtube!.id)).toBe(true);
+  it('« Annuler la sortie »: a scheduled video goes private without a date, a published one is refused', async () => {
+    const video = first.items.find((i) => i.kind === 'youtube')!;
+    const before = { ...google.videos.get(video.youtube!.id)!.status };
+    const refused = await hub.request<{ error: string }>(
+      'POST',
+      `${API}/items/${video.id}/cancel-release`,
+    );
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toContain('Déjà publiée : à gérer dans YouTube Studio.');
+    expect(google.videos.get(video.youtube!.id)!.status).toEqual(before);
+
     const short3 = first.items.find((i) => i.label === 'Short 3')!;
-    expect((await hub.request('DELETE', `${API}/items/${short3.id}?online=delete`)).status).toBe(
+    const cancelled = await hub.request<{ cancelled: string[] }>(
+      'POST',
+      `${API}/items/${short3.id}/cancel-release`,
+    );
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body.cancelled).toHaveLength(1);
+    const status = google.videos.get(short3.youtube!.id)!.status;
+    expect(status.privacyStatus).toBe('private');
+    expect(status.publishAt).toBeUndefined();
+    first = await release(first.id);
+    expect(first.items.find((i) => i.label === 'Short 3')).toMatchObject({
+      state: 'to-schedule',
+    });
+  });
+
+  /** Automatic backup of the test hub, as the hub writes them (hub-<timestamp>-<reason>.db). */
+  let backupFile = '';
+  const md5 = (file: string) => createHash('md5').update(readFileSync(file)).digest('hex');
+
+  it('takes a backup while the Shorts are on YouTube (as before the losses)', () => {
+    backupFile = path.join(hub.dataDir, 'backups', 'hub-2026-12-18T10-00-00-000Z-test-avant.db');
+    hub.hub.handle.db.prepare('VACUUM INTO ?').run(backupFile);
+    expect(statSync(backupFile).size).toBeGreaterThan(0);
+  });
+
+  /** YouTube id of Short 1, removed from the planning below (still on YouTube then). */
+  let removedShort1 = '';
+
+  it('« Retirer » an element online only removes it from the planning (even asked the old way)', async () => {
+    const short1 = first.items.find((i) => i.label === 'Short 1')!;
+    removedShort1 = short1.youtube!.id;
+    const before = { ...google.videos.get(short1.youtube!.id)!.status };
+    expect((await hub.request('DELETE', `${API}/items/${short1.id}`)).status).toBe(200);
+    expect(google.videos.get(short1.youtube!.id)!.status).toEqual(before);
+    // An older page asking « online=delete »: nothing is deleted all the same.
+    const short2 = first.items.find((i) => i.label === 'Short 2')!;
+    expect((await hub.request('DELETE', `${API}/items/${short2.id}?online=delete`)).status).toBe(
       200,
     );
-    expect(google.videos.has(short3.youtube!.id)).toBe(false);
+    expect(google.videos.has(short2.youtube!.id)).toBe(true);
+    expect(google.log.filter((line) => line.startsWith('DELETE'))).toEqual([]);
+    first = await release(first.id);
   });
 
   let second: Release;
@@ -865,12 +918,8 @@ describe('release-planner (mock YouTube)', () => {
     await hub.request('PUT', '/api/core/settings/release-planner', { allowedDays: null });
   });
 
-  it('removes a whole release, keeping what is online when asked', async () => {
-    const refused = await hub.request('DELETE', `${API}/releases/${second.id}`);
-    expect(refused.status).toBe(409);
-    expect((await hub.request('DELETE', `${API}/releases/${second.id}?online=keep`)).status).toBe(
-      200,
-    );
+  it('removes a whole release from the planning, whatever is online', async () => {
+    expect((await hub.request('DELETE', `${API}/releases/${second.id}`)).status).toBe(200);
     expect((await hub.request('GET', `${API}/releases/${second.id}`)).status).toBe(404);
   });
 
@@ -1103,6 +1152,96 @@ describe('release-planner (mock YouTube)', () => {
       `${API}/releases/${third.id}`,
     );
     expect(left.body.thumbnailUrl).toBeNull();
+  });
+
+  it('finds a video deleted by an older version (log + backup) and « Renvoyer » sends it in private', async () => {
+    // As up to v0.55.0: Short 1 deleted from YouTube, its log line written.
+    expect((await release(first.id)).items.find((i) => i.label === 'Short 1')).toBeUndefined();
+    const videoId = removedShort1;
+    const original = google.videos.get(videoId)!;
+    google.videos.delete(videoId);
+    const logFile = path.join(
+      hub.dataDir,
+      'logs',
+      `toolbox-${new Date().toISOString().slice(0, 10)}.log`,
+    );
+    appendFileSync(
+      logFile,
+      JSON.stringify({
+        ts: '2026-12-19T09:30:00.000Z',
+        level: 'info',
+        source: 'release-planner',
+        message: `Vidéo ${videoId} supprimée de YouTube (demande explicite)`,
+      }) + '\n',
+    );
+    const before = md5(backupFile);
+    interface Deleted {
+      videoId: string;
+      backup: string | null;
+      label: string | null;
+      scheduledAt: string | null;
+      file: { exists: boolean; path: string | null };
+      resent: { itemId: number } | null;
+    }
+    const found = await hub.request<Deleted[]>('POST', `${API}/deleted-videos/search`);
+    expect(found.status).toBe(200);
+    const entry = found.body.find((v) => v.videoId === videoId)!;
+    expect(entry).toMatchObject({
+      backup: path.basename(backupFile),
+      label: 'Short 1',
+      file: { exists: true },
+      resent: null,
+    });
+    expect(entry.scheduledAt).toBe('2030-01-15T17:00:00.000Z');
+    // The backup itself was only read through a copy, left as it was.
+    expect(md5(backupFile)).toBe(before);
+    expect(
+      existsSync(path.join(hub.dataDir, 'modules', 'release-planner', '.lecture'))
+        ? readdirSync(path.join(hub.dataDir, 'modules', 'release-planner', '.lecture'))
+        : [],
+    ).toEqual([]);
+
+    // The earlier tests used the day's uploads: room for this one.
+    await hub.request('PUT', '/api/core/settings/release-planner', { uploadsPerDay: 100 });
+    const sent = await hub.request<Deleted>(
+      'POST',
+      `${API}/deleted-videos/${encodeURIComponent(videoId)}/resend`,
+    );
+    expect(sent.status).toBe(200);
+    const itemId = sent.body.resent!.itemId;
+    const resent = await waitFor(
+      async () => (await release(first.id)).items.find((i) => i.id === itemId)!,
+      (item) => item.state === 'to-schedule' || item.state === 'failed',
+    );
+    expect(resent.state).toBe('to-schedule');
+    const uploaded = google.videos.get(resent.youtube!.id)!;
+    expect(uploaded.status.privacyStatus).toBe('private');
+    expect(uploaded.status.publishAt).toBeUndefined();
+    expect(uploaded.snippet.title).toBe(original.snippet.title);
+    expect(uploaded.snippet.description).toBe(original.snippet.description);
+    // A second click does not send it twice.
+    expect(
+      (await hub.request('POST', `${API}/deleted-videos/${encodeURIComponent(videoId)}/resend`))
+        .status,
+    ).toBe(409);
+    first = await release(first.id);
+  });
+
+  it('« Retirer » a whole release with published and private videos: nothing touched on YouTube', async () => {
+    const current = await release(first.id);
+    const online = current.items.filter((i) => i.youtube);
+    expect(online.some((i) => i.state === 'published')).toBe(true);
+    const before = new Map(
+      online.map((i) => [i.youtube!.id, JSON.stringify(google.videos.get(i.youtube!.id)!.status)]),
+    );
+    expect((await hub.request('DELETE', `${API}/releases/${first.id}?online=delete`)).status).toBe(
+      200,
+    );
+    for (const [id, status] of before) {
+      expect(JSON.stringify(google.videos.get(id)?.status)).toBe(status);
+    }
+    // No request of the whole session ever asked YouTube to delete anything.
+    expect(google.log.filter((line) => line.startsWith('DELETE'))).toEqual([]);
   });
 });
 

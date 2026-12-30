@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette Répartition v0.56.1 (vue du total)</title>
+<!--
+  MAQUETTE validée par Thomas le 30/12/2026 — référence visuelle pour la session v0.56.1.
+  C'est une maquette : les chiffres sont en dur et le calcul est simplifié.
+  - Le rythme global ici = ce qui reste / jours restants, sans le vrai moteur.
+    Dans l'app : utiliser PlanView.rythme (engine.ts) et le vrai calcul des « +1 ».
+  - Les couleurs sont des exemples : dans l'app, prendre les teintes du thème.
+  - Le bouton ▶ ne fait rien ici : dans l'app il lance le Timer existant.
+  À reprendre : la disposition, les cases, les états visuels, les textes.
+-->
+<style>
+:root{--bg:#f6f6f4;--surface-2:#fff;--border:#e2e1dc;--bg-neutral:#ebeae5;--text-primary:#1f1e1b;--text-secondary:#6b6a64;--text-success:#1D9E75;--text-warning:#D85A30;--border-accent:#378ADD}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1b19;--surface-2:#262624;--border:#3a3936;--bg-neutral:#34332f;--text-primary:#ecebe6;--text-secondary:#a09f98;--border-accent:#6aa9ee}}
+body{margin:0;padding:24px;background:var(--bg);color:var(--text-primary);font:14px/1.45 system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto}
+h1{font-size:20px;font-weight:600;margin:0 0 4px}
+button{font:inherit;color:inherit;background:var(--bg-neutral);border:0.5px solid var(--border);border-radius:6px;cursor:pointer}
+button:hover{filter:brightness(.95)}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px;padding:1rem 1.25rem;background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;margin:.75rem 0 1rem}
+.big{font-size:26px;font-weight:500;line-height:1}
+.sub{font-size:13px;color:var(--text-secondary)}
+.bar{display:flex;gap:3px;height:12px;margin-top:8px}
+.bar span{flex:1;border-radius:4px;background:var(--bg-neutral)}
+.gauge{position:relative;height:8px;border-radius:4px;background:var(--bg-neutral);margin-top:10px}
+.gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:4px}
+.cap{position:absolute;top:-4px;width:2px;height:16px;background:var(--text-primary)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.card{background:var(--surface-2);border:0.5px solid var(--border);border-radius:12px;padding:14px 16px}
+.hd{display:flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.nm{font-weight:500;font-size:15px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{height:28px;min-width:30px;padding:0 8px;font-size:13px;display:flex;align-items:center;justify-content:center}
+.cells{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0;cursor:pointer;border-radius:6px}
+.cells:focus-visible{outline:2px solid var(--border-accent);outline-offset:3px}
+.c{width:20px;height:20px;border-radius:5px;box-sizing:border-box}
+.tw{height:6px;border-radius:3px;background:var(--bg-neutral);overflow:hidden}
+.tw i{display:block;height:100%;border-radius:3px}
+.ft{display:flex;justify-content:space-between;font-size:12px;margin-top:8px;color:var(--text-secondary)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px;font-size:12px;color:var(--text-secondary)}
+.legend span{display:flex;align-items:center;gap:6px}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Blocus janvier</h1>
+<div class="sub">Clique sur les cases d'un cours pour cocher l'unité suivante.</div>
+<div class="top">
+  <div><div class="sub">Aujourd'hui · mer. 30 déc.</div><div class="big" id="dn" style="margin-top:4px">0 / 10</div><div class="bar" id="db"></div><div class="sub" style="margin-top:6px" id="dt"></div></div>
+  <div><div class="sub">Sur toute la répartition</div><div class="big" id="gn" style="margin-top:4px"></div><div class="gauge"><i id="gi"></i><span class="cap" id="gc" title="Ton temps par jour"></span></div><div class="sub" style="margin-top:6px" id="gt"></div></div>
+</div>
+<div class="grid" id="g"></div>
+<div class="legend">
+  <span><span class="c" style="background:#7F77DD;width:14px;height:14px"></span>fait</span>
+  <span><span class="c" style="background:#7F77DD;width:14px;height:14px;box-shadow:0 0 0 2px var(--surface-2),0 0 0 3.5px #7F77DD"></span>fait aujourd'hui</span>
+  <span><span class="c" style="border:1.5px solid #7F77DD66;width:14px;height:14px"></span>à faire</span>
+  <span><span class="c" style="border:1.5px dashed #7F77DD;width:14px;height:14px"></span>ajoutée avec +1</span>
+</div>
+<p id="live" aria-live="polite" aria-atomic="true" class="sub" style="min-height:18px;margin-top:8px"></p>
+</div>
+<script>
+const P=[
+ {n:'Réseaux informatiques',c:'#7F77DD',base:18,add:0,prev:4},
+ {n:'Algorithms and optimization',c:'#1D9E75',base:18,add:0,prev:5},
+ {n:'GPU Programming',c:'#D85A30',base:6,add:0,prev:1},
+ {n:'Software Architecture',c:'#D4537E',base:6,add:0,prev:2},
+ {n:'Project Management',c:'#378ADD',base:6,add:0,prev:0},
+ {n:'Image Processing',c:'#BA7517',base:6,add:0,prev:1}];
+const today=P.map(()=>0),order=[];const CAP=10,DAYS_LEFT=5;
+const g=document.getElementById('g'),live=document.getElementById('live');
+P.forEach((p,i)=>{
+ const d=document.createElement('div');d.className='card';
+ d.innerHTML='<div class="hd"><span class="dot" style="background:'+p.c+'"></span><span class="nm" title="'+p.n+'">'+p.n+'</span>'+
+ '<button class="ib" data-a="plus" title="Ajouter une unité de travail">+1</button>'+
+ '<button class="ib" data-a="minus" title="Retirer une unité ajoutée">−1</button>'+
+ '<button class="ib" data-a="undo" title="Décocher la dernière d’aujourd’hui">↶</button>'+
+ '<button class="ib" title="Lancer un timer (1 unité) — clic droit : plusieurs unités">▶</button></div>'+
+ '<div class="cells" role="button" tabindex="0"></div><div class="tw"><i></i></div><div class="ft"><span class="a"></span><span class="b"></span></div>';
+ d.querySelector('[data-a=plus]').onclick=()=>{p.add++;live.textContent='Une unité de travail ajoutée à '+p.n+'.';draw()};
+ d.querySelector('[data-a=minus]').onclick=()=>{if(p.add>0&&p.base+p.add-1>=p.prev+today[i]){p.add--;draw()}};
+ d.querySelector('[data-a=undo]').onclick=()=>{if(today[i]>0){today[i]--;order.splice(order.lastIndexOf(i),1);draw()}};
+ const cl=d.querySelector('.cells');cl.onclick=()=>check(i);cl.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();check(i)}};
+ g.appendChild(d)});
+function check(i){const p=P[i];if(p.prev+today[i]<p.base+p.add){today[i]++;order.push(i);draw()}else live.textContent=p.n+' : tout est fait.'}
+function draw(){
+ const db=document.getElementById('db');db.innerHTML='';
+ for(let k=0;k<Math.max(CAP,order.length);k++){const s=document.createElement('span');if(k<order.length)s.style.background=P[order[k]].c;db.appendChild(s)}
+ const n=order.length;document.getElementById('dn').textContent=n+' / '+CAP;
+ document.getElementById('dt').textContent=n===0?'Rien ne presse : choisis par où commencer.':n<CAP?((CAP-n)/2).toLocaleString('fr-FR')+' h restantes aujourd’hui':n===CAP?'Journée bouclée.':'Journée bouclée, + '+(n-CAP)+' en plus.';
+ let tot=0,done=0;P.forEach((p,i)=>{tot+=p.base+p.add;done+=p.prev+today[i]});
+ const left=tot-done,capLeft=CAP*DAYS_LEFT-n;
+ const need=Math.max(0,left/Math.max(1,capLeft/CAP));const needR=Math.round(need*10)/10;
+ document.getElementById('gn').textContent=done+' / '+tot;
+ const max=Math.max(CAP*1.5,need);document.getElementById('gi').style.width=Math.min(100,100*need/max)+'%';
+ document.getElementById('gi').style.background=need>CAP?'var(--text-warning)':'var(--text-success)';
+ document.getElementById('gc').style.left='calc('+(100*CAP/max)+'% - 1px)';
+ document.getElementById('gt').textContent=(need<=CAP?'Tout rentre : ':'Il manque du temps : ')+'il faut '+needR.toLocaleString('fr-FR')+' unités par jour, tu en as '+CAP+'.';
+ P.forEach((p,i)=>{const d=g.children[i],cl=d.querySelector('.cells');cl.innerHTML='';const dn=p.prev+today[i],t=p.base+p.add;
+  for(let k=0;k<t;k++){const c=document.createElement('span');c.className='c';
+   if(k<p.prev)c.style.background=p.c;
+   else if(k<dn){c.style.background=p.c;c.style.boxShadow='0 0 0 2px var(--surface-2), 0 0 0 3.5px '+p.c}
+   else if(k>=p.base)c.style.border='1.5px dashed '+p.c;
+   else c.style.border='1.5px solid '+p.c+'66';
+   cl.appendChild(c)}
+  cl.setAttribute('aria-label','Cocher une unité de '+p.n+' : '+dn+' faites sur '+t+', dont '+today[i]+' aujourd’hui');
+  d.querySelector('[data-a=minus]').style.visibility=p.add>0?'visible':'hidden';
+  d.querySelector('.tw i').style.cssText='width:'+Math.round(100*dn/t)+'%;background:'+p.c;
+  d.querySelector('.a').textContent=dn+' / '+p.base+(p.add?' + '+p.add:'');
+  d.querySelector('.b').textContent=dn>=t?'terminé':'reste '+(t-dn);});
+}
+draw();
+</script>
+</body></html>

@@ -13,10 +13,10 @@ Application de bureau Windows personnelle de Thomas : un **hub** (accueil + barr
 Modules :
 
 - **Musique** (PC) : `music-library` (bibliothèque, vue projet d'un morceau), `master-analysis` (analyse du master, jamais modifié), `video-engine` (moteur FFmpeg et canvas partagé, sans page), `youtube-video` (vidéo 16:9), `instagram-video` (pack Insta), `custom-reels` (Reels avec les vidéos de l'utilisateur), `release-planner` (planning de sortie, upload YouTube), `youtube-stats` (statistiques YouTube en local).
-- **Outils** : `agenda`, `todo`, `ideas` (Boîte à idées), `timer` (synchronisés avec le téléphone), `sauvegarde` (copie vérifiée vers un disque externe, PC, jamais rien supprimé du disque, ignore les dossiers `node_modules`), `assistant` (assistant vocal 100 % local, PC).
+- **Outils** : `agenda`, `todo`, `ideas` (Boîte à idées), `timer` (synchronisés avec le téléphone), `repartition` (répartir un temps limité entre des postes, un fichier JSON par répartition, format `docs/formats/repartition.md`, PC), `sauvegarde` (copie vérifiée vers un disque externe, PC, jamais rien supprimé du disque, ignore les dossiers `node_modules`), `assistant` (assistant vocal 100 % local, PC).
 - **Vie perso** : `sport`, `courses` (synchronisés).
 
-Socle, en plus du chargeur de modules : tâches de fond (`ctx.jobs`, `JobCard`), recherche des outils (Ctrl+K), barre « Ajouter » (`quickAdd`), menu contextuel commun (`useContextMenu`), fenêtre flottante partagée (`FloatingPanel`), fichiers générés (`ctx.outputs`), comptes connectés (`ctx.accounts`), notifications, calendrier commun (`ctx.calendar`), synchro avec le téléphone, sauvegardes de la base et restauration, retrait des anciens modules (`RETIRED_MODULES` : Coffre, Fichiers). Détail : `docs/MODULES.md` et `docs/ARCHITECTURE.md`.
+Socle, en plus du chargeur de modules : tâches de fond (`ctx.jobs`, `JobCard`), recherche des outils (Ctrl+K), barre « Ajouter » (`quickAdd`), menu contextuel commun (`useContextMenu`), fenêtre flottante partagée (`FloatingPanel`), fichiers générés (`ctx.outputs`), comptes connectés (`ctx.accounts`), notifications, flux en direct partagés (une seule connexion par fenêtre, `/api/core/streams`, ADR 0080), calendrier commun (`ctx.calendar`), synchro avec le téléphone, sauvegardes de la base et restauration, retrait des anciens modules (`RETIRED_MODULES` : Coffre, Fichiers). Détail : `docs/MODULES.md` et `docs/ARCHITECTURE.md`.
 
 ## Contrôle et sécurité (prioritaire sur toute autre considération)
 
@@ -27,6 +27,7 @@ Socle, en plus du chargeur de modules : tâches de fond (`ctx.jobs`, `JobCard`),
   - modifier quelque chose déjà en ligne ou programmé ;
   - écraser une donnée existante ;
   - lancer une mise à jour de l'app ou d'un modèle.
+- **ToolBox ne supprime jamais rien en ligne** (YouTube ni autre) : retirer du planning, ou laisser en privé (« Annuler la sortie »). Une vidéo publiée n'est jamais touchée (ADR 0077).
 - **Toute action qui modifie quelque chose est visible** (confirmation à l'écran ou à voix haute) et, quand c'est possible, **annulable**.
 - **Droits ajoutés un par un.** L'assistant vocal et toute automatisation future (envoi automatique, tâches planifiées…) n'obtiennent de nouveaux droits qu'un par un, sur décision explicite de Thomas, après une période de test. Par défaut, toute nouvelle capacité est **désactivée ou en lecture seule**.
 - **Livré désactivé.** Toute nouvelle fonctionnalité qui agit seule est d'abord livrée **désactivée par défaut**, avec un réglage clair pour l'activer.

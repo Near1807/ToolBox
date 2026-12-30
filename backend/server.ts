@@ -8,6 +8,7 @@ import { MEDIA_PREFIX } from './core/media';
 import { watchPool } from './core/pool-watch';
 import { loadRendererFiles, registerRendererFiles } from './core/renderer-files';
 import { registerSecurity, StreamTicketStore } from './core/security';
+import { mountStreamMux } from './core/stream-mux';
 import { registerCoreRoutes } from './routes/core';
 import { registerSyncRoutes } from './routes/sync';
 import { SyncServer } from './core/sync/server';
@@ -92,6 +93,11 @@ export async function buildServer(
     if (status >= 500) hub.logger.error(`Erreur sur ${request.method} ${request.url}`, error);
     void reply.code(status).send({ error: error.message });
   });
+
+  // v0.56.2 (ADR 0080): every stream route is kept, to be carried on one shared connection.
+  mountStreamMux(app, (path, error) =>
+    hub.logger.error(`Flux ${path} indisponible dans le flux commun`, error),
+  );
 
   app.get('/api/health', async () => ({ status: 'ok' }));
   registerCoreRoutes(app, hub, options.appVersion);

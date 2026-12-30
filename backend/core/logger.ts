@@ -14,7 +14,8 @@ interface LogEntry {
 }
 
 const LEVELS: LogLevel[] = ['debug', 'info', 'warn', 'error'];
-const RETENTION_DAYS = 14;
+/** v0.55.1: 90 days (14 before), so the traces of a loss stay long enough to recover. */
+const RETENTION_DAYS = 90;
 
 function serializeData(data: unknown): unknown {
   if (data instanceof Error) return { name: data.name, message: data.message, stack: data.stack };
@@ -22,7 +23,7 @@ function serializeData(data: unknown): unknown {
 }
 
 /**
- * Logs as JSON lines in <userData>/logs/toolbox-YYYY-MM-DD.log (kept 14 days).
+ * Logs as JSON lines in <userData>/logs/toolbox-YYYY-MM-DD.log (kept 90 days).
  * Files, not SQLite: logs must survive a database restore after a failed migration.
  */
 export class LogStore {
@@ -56,7 +57,30 @@ export class LogStore {
       info: (message, data) => this.write(source, 'info', message, data),
       warn: (message, data) => this.write(source, 'warn', message, data),
       error: (message, data) => this.write(source, 'error', message, data),
+      history: (contains) => this.history(source, contains),
     };
+  }
+
+  /** Every entry still kept of one source whose message contains `contains`, oldest first. */
+  history(source: string, contains = ''): { ts: string; level: LogLevel; message: string }[] {
+    const result: { ts: string; level: LogLevel; message: string }[] = [];
+    const files = readdirSync(this.dir)
+      .filter((name) => /^toolbox-\d{4}-\d{2}-\d{2}\.log$/.test(name))
+      .sort();
+    for (const name of files) {
+      for (const line of readFileSync(path.join(this.dir, name), 'utf8').split('\n')) {
+        if (!line || (contains && !line.includes(contains))) continue;
+        try {
+          const entry = JSON.parse(line) as LogEntry;
+          if (entry.source === source && entry.message.includes(contains)) {
+            result.push({ ts: entry.ts, level: entry.level, message: entry.message });
+          }
+        } catch {
+          // A line cut by a crash: skipped.
+        }
+      }
+    }
+    return result;
   }
 
   /** Most recent entries first, filtered by source and minimum level. */

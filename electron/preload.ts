@@ -51,6 +51,8 @@ contextBridge.exposeInMainWorld('toolbox', {
     /** Settings page: the position (read, or changed when `value` is given). */
     position: (value?: unknown): Promise<unknown> =>
       ipcRenderer.invoke('toolbox:overlay-position', value),
+    /** v0.55.2: a panel clicked: the main window, in front, on this route. */
+    open: (route: string): void => ipcRenderer.send('toolbox:overlay-open', route),
   },
   // v0.53.2: the local problem page (no server): try the page again, open the logs' folder.
   startup: {

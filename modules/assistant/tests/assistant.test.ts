@@ -82,6 +82,13 @@ describe('assistant', () => {
   const opened: string[] = [];
   const overlay: boolean[] = [];
   let listener: ((event: HostKeyEvent) => void) | null = null;
+  /** v0.55.2: the main window (shown / minimised = open, hidden in the tray = closed). */
+  let windowOpen = true;
+  const windowListeners = new Set<(open: boolean) => void>();
+  const setWindow = (open: boolean) => {
+    windowOpen = open;
+    for (const l of windowListeners) l(open);
+  };
   let heard = 'ajoute finir le mix pour demain';
   const prompts: string[] = [];
 
@@ -107,6 +114,11 @@ describe('assistant', () => {
       host: createTestHost({
         showWindow: (target) => opened.push(target ?? ''),
         setOverlayVisible: (visible) => overlay.push(visible),
+        mainWindowOpen: () => windowOpen,
+        onMainWindowChange: (l) => {
+          windowListeners.add(l);
+          return () => windowListeners.delete(l);
+        },
         globalKeys: {
           start: (next) => (listener = next),
           stop: () => (listener = null),
@@ -691,6 +703,61 @@ describe('assistant', () => {
       expect(
         (await hub.request<StatusDto>('GET', `${API}/status`)).body.bar.conflict,
       ).toMatchObject({ warning: true });
+      await settings({ barKey: '' });
+    });
+
+    it('ToolBox hidden in the tray: the bar key is ignored; shown or minimised: it opens (v0.55.2)', async () => {
+      await settings({ barKey: '57+ctrl|Ctrl + Espace', barMode: 'single' });
+      const status = (await hub.request<StatusDto>('GET', `${API}/status`)).body;
+      expect(status.bar.onlyWhenOpen).toBe(true); // Thomas's choice, on by default
+      const press = () => {
+        key('down', 29);
+        key('down', 57);
+        key('up', 57);
+        key('up', 29);
+      };
+      // Hidden in the notification area: no bar, no floating window (so nothing takes the keyboard).
+      setWindow(false);
+      overlay.length = 0;
+      press();
+      expect((await live()).bar).toBe(false);
+      expect(overlay).toEqual([]);
+      // The microphone key is unchanged: held = talk, in every state of the window.
+      key('down', 106);
+      expect((await live()).state).toBe('listening');
+      await hub.request('POST', `${API}/listen/cancel`);
+      key('up', 106);
+      // Shown again (or minimised in the taskbar: open too): the bar opens.
+      setWindow(true);
+      press();
+      expect((await live()).bar).toBe(true);
+      await hub.request('POST', `${API}/bar/close`);
+      // Option off: the behaviour before v0.55.2, the bar opens even hidden.
+      await hub.request('PUT', `${API}/choices`, { barOnlyWhenOpen: false });
+      setWindow(false);
+      press();
+      expect((await live()).bar).toBe(true);
+      await hub.request('POST', `${API}/bar/close`);
+      key('down', 106);
+      expect((await live()).state).toBe('listening');
+      await hub.request('POST', `${API}/listen/cancel`);
+      key('up', 106);
+      await hub.request('PUT', `${API}/choices`, { barOnlyWhenOpen: true });
+      setWindow(true);
+      await settings({ barKey: '' });
+    });
+
+    it('same key as the microphone, window hidden: only the microphone (v0.55.2)', async () => {
+      await settings({ barKey: '106|Touche Copilot', barMode: 'double', barDoubleMs: 400 });
+      setWindow(false);
+      key('down', 106);
+      key('up', 106);
+      key('down', 106);
+      key('up', 106);
+      // Two taps: tap to talk, tap again to finish — never the bar.
+      expect(await live()).toMatchObject({ bar: false, state: 'transcribing' });
+      await hub.request('POST', `${API}/listen/cancel`);
+      setWindow(true);
       await settings({ barKey: '' });
     });
 

@@ -1,7 +1,7 @@
 {
   "name": "toolbox",
   "productName": "ToolBox",
-  "version": "0.55.0",
+  "version": "0.56.2",
   "description": "Hub d'outils personnel : application de bureau Windows modulaire.",
   "author": "Thomas",
   "license": "UNLICENSED",
@@ -58,6 +58,7 @@
     "@types/yauzl": "^2.10.3",
     "@types/yazl": "^3.3.1",
     "@vitejs/plugin-react": "^6.1.2",
+    "ajv": "^8.20.0",
     "bonjour-service": "1.4.4",
     "electron": "^44.10.0",
     "electron-builder": "^26.18.0",

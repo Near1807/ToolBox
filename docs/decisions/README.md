@@ -94,3 +94,8 @@ Modèle :
 | 0073 | [Fichiers : agir sur les vrais fichiers (renommer, déplacer, créer, Corbeille, Annuler)](0073-fichiers-agir.md)                                                  |
 | 0074 | [Fichiers : déplacer sans écrasement possible, ranger les Téléchargements](0074-fichiers-ranger-sans-ecrasement.md)                                              |
 | 0075 | [Démarrage : la page d'abord, jamais d'écran noir muet](0075-demarrage-jamais-muet.md)                                                                           |
+| 0076 | [« Sauvegarde » remplace « Fichiers »](0076-sauvegarde-remplace-fichiers.md)                                                                                     |
+| 0077 | [ToolBox ne supprime plus rien sur YouTube](0077-plus-aucune-suppression-sur-youtube.md)                                                                         |
+| 0078 | [État de la fenêtre principale dans le HostAdapter ; barre écrite seulement fenêtre ouverte](0078-etat-fenetre-principale.md)                                    |
+| 0079 | [Module « Répartition » : fichiers JSON, format d'import v1, recalcul et expansion, liens Timer / Agenda / Assistant](0079-repartition.md)                       |
+| 0080 | [Un seul flux en direct par fenêtre (`/api/core/streams`) : les 6 connexions du navigateur ne sont plus prises par les flux](0080-flux-commun.md)                |

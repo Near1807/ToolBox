@@ -34,6 +34,13 @@ Mesure un master **pendant la production**, sans jamais le modifier : sonie, cr�
 
 Sans la Bibliothèque : analyses libres seulement. Sans ce module : rien n'est bloqué ailleurs (`precheckTrack` du SDK répond « rien à signaler »). Pour les Reels perso, la vérification suit le mode de son : en « Son de la vidéo », le master n'est pas entendu, donc pas vérifié, et l'interface le dit.
 
+## Versions perdues, retrouvées (v0.55.1)
+
+- **Cause de la perte de 2026-12** : supprimer un morceau de la Bibliothèque avec « supprimer aussi les fichiers générés » (coché par défaut) envoyait aussi les copies des masters à la Corbeille et effaçait les versions ; « Retirer de la liste » (fichier introuvable) les effaçait aussi. Le morceau recréé (nouvel identifiant) laissait deux projets du même nom, à 0 version.
+- **Corrigé** : les copies de fichiers de l'utilisateur (`kind: 'source'`) ne font jamais partie de cette suppression ; la case est décochée par défaut ; « Retirer de la liste » ne garde plus que la version (son fichier marqué introuvable).
+- **« Versions retrouvées »** (bouton en haut de la page) : les versions dont le projet a disparu, et celles d'une sauvegarde automatique de la base absentes aujourd'hui (même contenu audio = déjà là). Lecture seule sur une copie de chaque sauvegarde. **« Rattacher les versions retrouvées »** (clic, sauvegarde `avant-rattacher-versions` d'abord) les remet dans le projet choisi (proposé : celui du même morceau, ou du même nom). Une copie absente du disque : la restaurer depuis la Corbeille de Windows, puis « Relancer ». Dernière recherche gardée dans `versions-retrouvees.json`.
+- **Projet d'un morceau supprimé** (« morceau supprimé de la Bibliothèque ») : « Fusionner avec le projet du morceau » le réunit au projet du morceau recréé, sans perte.
+
 ## Service `masterAnalysis` (`contract.ts`)
 
 `analyseTrack(trackId)`, `trackStatus(trackId)`, `quickCheck(audioPath, trackId?)` (mis en cache par contenu ; réglage « Vérification rapide » désactivable), `pagePath(trackId)`.
@@ -51,20 +58,21 @@ Sans la Bibliothèque : analyses libres seulement. Sans ce module : rien n'est b
 
 ## API
 
-| Méthode             | Route                                                                                                          | Rôle                                                                                  |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| GET                 | `/state`                                                                                                       | Projets, versions, morceaux non analysés, profils, réglages                           |
-| POST                | `/versions` `{ paths, groupId? \| trackId? \| groupName? }`                                                    | Nouvelle(s) version(s) (copie + analyse)                                              |
-| POST                | `/tracks/:id/analyse`                                                                                          | Fichier actuel d'un morceau de la Bibliothèque                                        |
-| GET                 | `/versions/:id/analysis`                                                                                       | Analyse complète (courbes en base64), sections, plateformes                           |
-| PUT / POST / DELETE | `/versions/:id` · `/versions/:id/retry` · `/versions/:id`                                                      | Renommer · relancer · supprimer (Corbeille)                                           |
-| PUT · POST          | `/versions/:id/sections` · `/versions/:id/sections/reset`                                                      | Sections modifiées · retour à l'automatique                                           |
-| GET · PUT           | `/compare?a=&b=&offset=` · `/versions/:id/offset`                                                              | Comparaison alignée · décalage gardé                                                  |
-| PUT · POST          | `/groups/:id` · `/groups/:id/attach`                                                                           | Renommer un projet libre · le rattacher à un morceau                                  |
-| POST/PUT/DELETE     | `/profiles` · `/profiles/:id` · `/profiles/:id/references` · `/references/:id`                                 | Profils et références                                                                 |
-| GET                 | `/references/compare?version=&profile=`                                                                        | Comparaison à sonie égale, gains A/B                                                  |
-| POST · GET          | `/versions/:id/export` {format html\|data, compareTo, profileId} · `/versions/:id/summary?compareTo=&profile=` | Rapport ou données via « Enregistrer sous » ({path} ou {cancelled}) · résumé Markdown |
-| POST                | `/watch/scan`                                                                                                  | Passage du dossier (la vérification rapide passe par le service `masterAnalysis`)     |
+| Méthode             | Route                                                                                                          | Rôle                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| GET                 | `/state`                                                                                                       | Projets, versions, morceaux non analysés, profils, réglages                                                  |
+| POST                | `/versions` `{ paths, groupId? \| trackId? \| groupName? }`                                                    | Nouvelle(s) version(s) (copie + analyse)                                                                     |
+| POST                | `/tracks/:id/analyse`                                                                                          | Fichier actuel d'un morceau de la Bibliothèque                                                               |
+| GET                 | `/versions/:id/analysis`                                                                                       | Analyse complète (courbes en base64), sections, plateformes                                                  |
+| PUT / POST / DELETE | `/versions/:id` · `/versions/:id/retry` · `/versions/:id`                                                      | Renommer · relancer · supprimer (Corbeille)                                                                  |
+| PUT · POST          | `/versions/:id/sections` · `/versions/:id/sections/reset`                                                      | Sections modifiées · retour à l'automatique                                                                  |
+| GET · PUT           | `/compare?a=&b=&offset=` · `/versions/:id/offset`                                                              | Comparaison alignée · décalage gardé                                                                         |
+| PUT · POST          | `/groups/:id` · `/groups/:id/attach`                                                                           | Renommer un projet libre · le rattacher à un morceau                                                         |
+| POST/PUT/DELETE     | `/profiles` · `/profiles/:id` · `/profiles/:id/references` · `/references/:id`                                 | Profils et références                                                                                        |
+| GET                 | `/references/compare?version=&profile=`                                                                        | Comparaison à sonie égale, gains A/B                                                                         |
+| POST · GET          | `/versions/:id/export` {format html\|data, compareTo, profileId} · `/versions/:id/summary?compareTo=&profile=` | Rapport ou données via « Enregistrer sous » ({path} ou {cancelled}) · résumé Markdown                        |
+| POST                | `/watch/scan`                                                                                                  | Passage du dossier (la vérification rapide passe par le service `masterAnalysis`)                            |
+| GET · POST          | `/recovery` · `/recovery/search` · `/recovery/attach` `{ keys, groupId }`                                      | Versions retrouvées (base et sauvegardes, lecture seule) · les rattacher (clic, après sauvegarde de la base) |
 
 ## Tests
 

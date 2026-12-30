@@ -11,6 +11,7 @@ import {
 } from './overlay-layout';
 import { takeKeyboard, type FocusOutcome } from './overlay-focus';
 import { canTapAlt, tapAlt } from './global-keys';
+import { showWindow } from './desktop';
 
 // The one floating window of the hub: transparent, always on top, visible
 // over the application in use even when ToolBox is minimised. It shows the
@@ -185,6 +186,16 @@ ipcMain.on('toolbox:overlay-layout', (event, value: unknown) => {
   if (!next) return;
   layout = next;
   apply();
+});
+
+// v0.55.2: a panel with a page was clicked (not on its buttons, not dragged):
+// the main window comes back — from the notification area or the taskbar —
+// in front, on that route. The click is an input of ToolBox, so Windows lets it
+// take the foreground.
+ipcMain.on('toolbox:overlay-open', (event, route: unknown) => {
+  if (!overlay || event.sender !== overlay.webContents) return;
+  if (typeof route !== 'string' || !route.startsWith('/') || route.length > 200) return;
+  showWindow(route);
 });
 
 // The grip hovered: the window takes the mouse, so that the system can drag it

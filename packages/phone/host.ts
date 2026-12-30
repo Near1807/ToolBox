@@ -464,6 +464,9 @@ export class PhoneHub {
       hotkeys: unavailable('hotkeys'),
       ui: partly<ModuleContext['ui']>('ui', {
         setOverlay: (visible) => this.setOverlay(id, visible),
+        // The phone's code runs only while the app is in front: always open, never changes.
+        windowOpen: () => true,
+        onWindowChange: () => {},
       }),
       images: partly<ModuleContext['images']>(
         'images',

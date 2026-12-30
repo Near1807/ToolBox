@@ -388,16 +388,6 @@ export async function addToPlaylist(
   await response.body?.cancel();
 }
 
-export async function deleteVideo(fetch: AuthorizedFetch, videoId: string): Promise<void> {
-  const response = await fetch(`/youtube/v3/videos?id=${encodeURIComponent(videoId)}`, {
-    method: 'DELETE',
-  });
-  if (!response.ok && response.status !== 404) {
-    throw await apiError(response, 'Suppression sur YouTube refusée');
-  }
-  await response.body?.cancel();
-}
-
 /** Name of the channel of the connected account. */
 export async function myChannel(
   fetch: AuthorizedFetch,

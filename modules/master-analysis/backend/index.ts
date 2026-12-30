@@ -50,6 +50,13 @@ import {
 } from '../shared/types';
 import { analyseFile } from './analyze';
 import { dataZip, type ExportInput, htmlReport, markdownSummary } from './export';
+import {
+  findLostVersions,
+  loadFound,
+  saveFound,
+  suggestedGroup,
+  type FoundVersion,
+} from './recovery';
 import { MasterStore, MIGRATION_V1, type GroupRow, type RefRow, type VersionRow } from './store';
 import {
   badgeOf,
@@ -585,8 +592,12 @@ export default defineBackendModule({
       if (!track) throw new HttpError(404, 'Morceau introuvable');
       const ids = ctx.outputs.list({ parent: `group:${g.id}` }).map((r) => r.id);
       if (ids.length) ctx.outputs.attach(ids, `music-library:track:${track.id}`);
-      else moveGroupToTrack(g, track.id);
-      return { ok: true, groupId: store.groupOfTrack(track.id)?.id ?? null };
+      // What the hub did not move (a copy missing from the disk, a project
+      // whose track was deleted): merged into the track's project, nothing lost.
+      if (store.group(g.id)) moveGroupToTrack(g, track.id);
+      const target = store.groupOfTrack(track.id);
+      if (target) for (const v of store.versions(target.id)) registerVersion(v);
+      return { ok: true, groupId: target?.id ?? null };
     });
 
     const moveGroupToTrack = (g: GroupRow, trackId: number) => {
@@ -630,8 +641,11 @@ export default defineBackendModule({
       }
     });
 
-    ctx.outputs.onRemoved((records) => {
+    ctx.outputs.onRemoved((records, reason) => {
       for (const record of records) {
+        // « Retirer de la liste » forgets the file entry only: the version and
+        // the reference stay (v0.55.1; before, their rows were deleted).
+        if (reason === 'forgotten') continue;
         if (record.ref.startsWith('version:')) {
           const v = store.version(Number(record.ref.slice('version:'.length)));
           if (v) forgetVersion(v);
@@ -643,6 +657,104 @@ export default defineBackendModule({
           }
         }
       }
+    });
+
+    // Versions found again (v0.55.1) ------------------------------------------------------
+
+    const titleOfGroup = (g: GroupRow) => trackOf(g.track_id)?.title ?? g.name;
+    const foundDto = (f: FoundVersion) => ({
+      key: f.key,
+      origin: f.origin,
+      backup: f.backup,
+      name: f.row.name,
+      originalName: f.row.original_name,
+      createdAt: f.row.created_at,
+      projectName: f.groupName,
+      filePath: f.row.file_path,
+      fileExists: existsSync(f.row.file_path),
+      suggestedGroupId: suggestedGroup(f, store.groups(), titleOfGroup)?.id ?? null,
+    });
+    /** The last search (nothing read again). */
+    ctx.routes.get('/recovery', () => loadFound(ctx).map(foundDto));
+    /** Reads the base and a copy of each automatic backup; changes nothing. */
+    ctx.routes.post('/recovery/search', () => {
+      const found = findLostVersions(ctx, store, { withBackups: true });
+      saveFound(ctx, found);
+      ctx.logger.info(`Versions retrouvées : ${found.length} (base et sauvegardes, lecture seule)`);
+      return found.map(foundDto);
+    });
+    /**
+     * « Rattacher les versions retrouvées » (Thomas's click): the chosen versions
+     * go back to a project, after a backup of the base. Nothing is deleted. A
+     * version whose copy is missing comes back « à relancer » (Recycle Bin).
+     */
+    ctx.routes.post('/recovery/attach', (request) => {
+      const { keys, groupId } = requestBody(request);
+      if (!Array.isArray(keys) || keys.length === 0)
+        throw new HttpError(400, 'Choisis des versions');
+      const group = typeof groupId === 'number' ? store.group(groupId) : null;
+      if (!group) throw new HttpError(404, 'Projet introuvable');
+      const all = loadFound(ctx);
+      const chosen = all
+        .filter((f) => keys.includes(f.key))
+        .sort((a, b) => a.row.created_at.localeCompare(b.row.created_at));
+      if (chosen.length === 0)
+        throw new HttpError(404, 'Versions introuvables : relance la recherche');
+      ctx.db.backup('avant-rattacher-versions');
+      const done = new Set<string>();
+      let moved = 0;
+      const insert = ctx.db.prepare(
+        `INSERT INTO ${store.t.versions} (id, group_id, number, name, file_path, original_name, original_path, hash, size, source, status, error, sections, align_offset, created_at)
+         VALUES (@id, @group_id, @number, @name, @file_path, @original_name, @original_path, @hash, @size, @source, @status, @error, @sections, @align_offset, @created_at)`,
+      );
+      const analyse: VersionRow[] = [];
+      for (const f of chosen) {
+        let id: number;
+        if (f.origin === 'orphan') {
+          const v = store.version(f.row.id);
+          // Gone, or already back in a project (e.g. by a merge): nothing to do.
+          if (!v || store.group(v.group_id)) {
+            done.add(f.key);
+            continue;
+          }
+          ctx.db
+            .prepare(`UPDATE ${store.t.versions} SET group_id = ?, number = ? WHERE id = ?`)
+            .run(group.id, store.nextNumber(group.id), v.id);
+          id = v.id;
+        } else {
+          if (store.versionsWithHash(f.row.hash).length) {
+            done.add(f.key);
+            continue;
+          }
+          const exists = existsSync(f.row.file_path);
+          id = Number(
+            insert.run({
+              ...f.row,
+              id: store.version(f.row.id) ? null : f.row.id,
+              group_id: group.id,
+              number: store.nextNumber(group.id),
+              status: exists ? 'queued' : 'error',
+              error: exists
+                ? null
+                : 'Copie introuvable : restaure-la depuis la Corbeille de Windows, puis « Relancer ».',
+            }).lastInsertRowid,
+          );
+        }
+        done.add(f.key);
+        moved++;
+        const v = store.version(id)!;
+        registerVersion(v);
+        if (existsSync(v.file_path)) analyse.push(v);
+      }
+      for (const v of analyse) enqueue({ target: 'version', id: v.id }, v.name);
+      saveFound(
+        ctx,
+        all.filter((f) => !done.has(f.key)),
+      );
+      ctx.logger.info(
+        `Versions retrouvées rattachées à « ${titleOfGroup(group)} » : ${moved} (clic de l’utilisateur)`,
+      );
+      return { attached: moved, project: projectDto(store.group(group.id)!) };
     });
 
     // References -------------------------------------------------------------------------
